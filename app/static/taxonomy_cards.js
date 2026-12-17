@@ -100,6 +100,17 @@ function buildClassCard(lbl, allowedSubset, idPrefix, state, callbacks) {
   defSpan.textContent = lbl.definition || "";
   labelEl.append(head, defSpan);
   top.append(cb, labelEl);
+  if (isChecked && !isLocked && callbacks.onCertaintyToggle) {
+    const entry = state.selected.get(lbl.code);
+    const isProb = entry?.certainty === "probable";
+    const certBtn = document.createElement("button");
+    certBtn.type = "button";
+    certBtn.className = `cert-pill-btn${isProb ? " is-probable" : ""}`;
+    certBtn.textContent = isProb ? "Prob" : "Clear";
+    certBtn.title = "Click to toggle Clear vs. Probable certainty";
+    certBtn.addEventListener("click", () => callbacks.onCertaintyToggle(lbl.code));
+    top.appendChild(certBtn);
+  }
   card.appendChild(top);
 
   if (exItems.length > 0) {
@@ -126,11 +137,12 @@ export function renderTaxonomyPanels(state, els, searchQuery, callbacks) {
   let totalClasses = 0;
 
   state.taxonomy.axes.forEach((axis, idx) => {
-    totalClasses += axis.labels.length;
+    const visibleLabels = axis.labels.filter((l) => l.ui_placement !== "footer_safety_valve");
+    totalClasses += visibleLabels.length;
     const panelInner = document.getElementById(`panelInner-${idx}`);
     panelInner.textContent = "";
 
-    const matching = axis.labels.filter((lbl) => {
+    const matching = visibleLabels.filter((lbl) => {
       if (!q) return true;
       const hay = [
         lbl.code,
@@ -143,12 +155,15 @@ export function renderTaxonomyPanels(state, els, searchQuery, callbacks) {
       return hay.includes(q);
     });
 
-    const checkedCount = axis.labels.filter((l) => state.selected.has(l.code)).length;
+    const checkedCount = visibleLabels.filter((l) => state.selected.has(l.code)).length;
     if (checkedCount > 0) codedAxesCount += 1;
     const tabEl = document.getElementById(`tab-${idx}`);
     const countEl = document.getElementById(`tabCount-${idx}`);
-    if (countEl) countEl.textContent = `${checkedCount}/${axis.labels.length}`;
-    if (tabEl) tabEl.classList.toggle("has-hits", checkedCount > 0);
+    if (countEl) countEl.textContent = `${checkedCount}/${visibleLabels.length}`;
+    if (tabEl) {
+      tabEl.classList.toggle("has-hits", checkedCount > 0);
+      tabEl.classList.toggle("is-visited", Boolean(state.visitedTabs?.has(String(idx))));
+    }
 
     const banner = document.createElement("div");
     banner.className = "axis-banner";
@@ -157,7 +172,7 @@ export function renderTaxonomyPanels(state, els, searchQuery, callbacks) {
     bLeft.textContent = axis.label;
     const bRight = document.createElement("span");
     bRight.className = "meta-text";
-    bRight.textContent = `${checkedCount} selected of ${axis.labels.length}`;
+    bRight.textContent = `${checkedCount} selected of ${visibleLabels.length}`;
     banner.append(bLeft, bRight);
     panelInner.appendChild(banner);
 

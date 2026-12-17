@@ -11,7 +11,7 @@ from pathlib import Path
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent
 STATIC_DIR = PACKAGE_DIR / "static"
-DEFAULT_TAXONOMY_PATH = PACKAGE_DIR / "defaults" / "taxonomy_v3_2_2.json"
+DEFAULT_TAXONOMY_PATH = PACKAGE_DIR / "defaults" / "taxonomy_v3_2_3.json"
 
 
 def load_dotenv_if_present(env_path: Path | None = None) -> None:

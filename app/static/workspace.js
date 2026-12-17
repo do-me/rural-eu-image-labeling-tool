@@ -5,13 +5,17 @@ import {
   executeAnnotationSave,
   setAutoSaveIndicator,
 } from "/static/autosave.js";
-import { clearLocalDraft, loadLocalDraft } from "/static/drafts.js";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  populateFormFromSource,
+  resetEmptyWorkspace,
+} from "/static/drafts.js";
 import { renderTaxonomyPanels } from "/static/taxonomy_cards.js";
 import {
   getSelectedRadio,
   openExemplarModal,
   renderSelectedSummary,
-  setSelectedRadio,
 } from "/static/taxonomy_ui.js";
 import { bindWorkspaceEvents } from "/static/workspace_events.js";
 
@@ -40,10 +44,20 @@ function hideBanner(els) {
 
 function selectTab(state, els, tabKey, shouldScrollTab = true) {
   state.activeTab = String(tabKey);
+  if (state.visitedTabs) {
+    if (state.activeTab === "all") {
+      (state.taxonomy?.axes || []).forEach((_, idx) => state.visitedTabs.add(String(idx)));
+    } else {
+      state.visitedTabs.add(state.activeTab);
+    }
+  }
   for (const tab of els.axisTablist.querySelectorAll(".axis-tab")) {
     const isActive = tab.dataset.axisIdx === state.activeTab;
     tab.setAttribute("aria-selected", String(isActive));
     tab.tabIndex = isActive ? 0 : -1;
+    if (tab.dataset.axisIdx !== "all") {
+      tab.classList.toggle("is-visited", Boolean(state.visitedTabs?.has(tab.dataset.axisIdx)));
+    }
     const panel = document.getElementById(`panel-${tab.dataset.axisIdx}`);
     if (panel) panel.hidden = isActive ? false : "until-found";
     if (isActive && shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -72,88 +86,78 @@ function updateProgressUI(state, els) {
     state.filtered.length === 0 ? "0 in filter" : `#${state.currentIndex + 1} / ${state.filtered.length.toLocaleString()}`;
 }
 
-function resetEmptyWorkspace(state, els, refreshViews) {
-  els.blindIdBadge.textContent = "NONE";
-  els.savedBadge.textContent = "Empty";
-  els.savedBadge.className = "badge badge-muted";
-  els.activePhoto.removeAttribute("src");
-  els.prevBtn.disabled = true;
-  els.nextBtn.disabled = true;
-  els.zoomBtn.disabled = true;
-  els.activePhotoBtn.disabled = true;
-  els.saveStayBtn.disabled = true;
-  els.saveNextBtn.disabled = true;
-  state.selected.clear();
-  state.dominantCode = "";
-  els.flagUncertain.checked = false;
-  if (els.unmappedFeature) els.unmappedFeature.checked = false;
-  els.notesInput.value = "";
-  state.dirty = false;
-  refreshViews();
-}
-
-function populateFormFromSource(state, els, source) {
-  state.selected.clear();
-  state.dominantCode = "";
-  els.taxonomySearch.value = "";
-  if (source) {
-    setSelectedRadio("stage0_usability", source.stage0_usability || "");
-    setSelectedRadio("stage0_viewpoint", source.stage0_viewpoint || "");
-    for (const [code, details] of Object.entries(source.labels || {})) {
-      state.selected.set(code, {
-        certainty: details.certainty || "clear",
-        subtypes: new Set(details.subtypes || []),
-      });
-    }
-    state.dominantCode = source.dominant_code || "";
-    els.flagUncertain.checked = Boolean(source.flagged_uncertain);
-    if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);
-    els.notesInput.value = source.notes || "";
-  } else {
-    setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
-    setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
-    els.flagUncertain.checked = false;
-    if (els.unmappedFeature) els.unmappedFeature.checked = false;
-    els.notesInput.value = "";
-  }
+function syncQa00FooterButton(state, els) {
+  if (!els.qa00FooterBtn) return;
+  const gate = getSelectedRadio("stage0_usability");
+  const disabled = state.nonOutdoorGates.has(gate) || state.restrictedGates.has(gate);
+  const active = state.selected.has("QA00");
+  els.qa00FooterBtn.disabled = disabled;
+  els.qa00FooterBtn.classList.toggle("is-active", active);
+  els.qa00FooterBtn.setAttribute("aria-pressed", String(active));
 }
 
 function refreshTaxonomyViews(ctx) {
   const { state, els } = ctx;
-  const refreshSelected = () =>
+  const refreshSelected = () => {
     renderSelectedSummary(
       state,
       els,
       (code) => {
         state.dominantCode = code;
+        state.dominantExplicit = true;
         ctx.markDirty();
+        refreshSelected();
       },
       (entry, certainty) => {
         entry.certainty = certainty;
         ctx.markDirty();
+        refreshTaxonomyViews(ctx);
       }
     );
+    syncQa00FooterButton(state, els);
+  };
 
   const callbacks = {
     onFeatureToggle(code, checked, checkboxId) {
       ctx.markDirty();
       hideBanner(els);
-      if (checked) state.selected.set(code, { certainty: "clear", subtypes: new Set() });
-      else {
+      if (checked) {
+        if (state.selected.has("QA00") && code !== "QA00") state.selected.delete("QA00");
+        state.selected.set(code, { certainty: "clear", subtypes: new Set() });
+        if (state.selected.size === 1) {
+          state.dominantCode = code;
+          state.dominantExplicit = true;
+        }
+      } else {
         state.selected.delete(code);
-        if (state.dominantCode === code) state.dominantCode = "";
+        if (state.dominantCode === code) {
+          state.dominantCode = "";
+          state.dominantExplicit = false;
+        }
       }
       refreshTaxonomyViews(ctx);
       const refocus = document.getElementById(checkboxId);
       if (refocus) refocus.focus({ preventScroll: true });
     },
+    onCertaintyToggle(code) {
+      const entry = state.selected.get(code);
+      if (!entry) return;
+      entry.certainty = entry.certainty === "clear" ? "probable" : "clear";
+      ctx.markDirty();
+      refreshTaxonomyViews(ctx);
+    },
     onSubtypeToggle(code, entry, slug, checked) {
       ctx.markDirty();
       hideBanner(els);
-      if (checked) entry.subtypes.add(slug);
-      else entry.subtypes.delete(slug);
+      if (checked) {
+        if (slug === "type_unclear") entry.subtypes.clear();
+        else entry.subtypes.delete("type_unclear");
+        entry.subtypes.add(slug);
+      } else {
+        entry.subtypes.delete(slug);
+      }
       for (const box of els.tabPanelsHost.querySelectorAll('input[type="checkbox"][data-code][data-subtype]')) {
-        if (box.dataset.code === code && box.dataset.subtype === slug) box.checked = checked;
+        if (box.dataset.code === code) box.checked = entry.subtypes.has(box.dataset.subtype);
       }
       refreshSelected();
     },
@@ -169,8 +173,10 @@ function applyStage0Locking(ctx) {
   const gate = getSelectedRadio("stage0_usability");
   const isNonOutdoor = state.nonOutdoorGates.has(gate);
   const allowedSubset = state.restrictedGates.get(gate) || null;
+  const vpOptional = state.viewpointOptionalGates?.has(gate) || false;
 
   els.viewpointFieldset.inert = isNonOutdoor;
+  if (els.viewpointReqStar) els.viewpointReqStar.hidden = isNonOutdoor || vpOptional;
   els.axisTablistWrap.inert = isNonOutdoor;
   els.layer1ScrollArea.inert = isNonOutdoor;
   els.closeupLockNotice.hidden = allowedSubset === null;
@@ -178,11 +184,15 @@ function applyStage0Locking(ctx) {
   if (isNonOutdoor) {
     state.selected.clear();
     state.dominantCode = "";
+    state.dominantExplicit = false;
   } else if (allowedSubset !== null) {
     for (const code of state.selected.keys()) {
       if (!allowedSubset.has(code)) {
         state.selected.delete(code);
-        if (state.dominantCode === code) state.dominantCode = "";
+        if (state.dominantCode === code) {
+          state.dominantCode = "";
+          state.dominantExplicit = false;
+        }
       }
     }
     if (state.taxonomy.axes.length >= 5) selectTab(state, els, "4");
@@ -245,6 +255,8 @@ function loadCurrentImage(ctx) {
   els.saveNextBtn.disabled = false;
 
   populateFormFromSource(state, els, useDraft ? draft : saved);
+  state.visitedTabs = new Set(["0"]);
+  state.omissionNudgeDismissedFor = null;
   state.imageOpenedAt = Date.now();
   state.dirty = useDraft;
   state.pendingRequestId = useDraft ? draft.client_request_id || null : null;
@@ -376,6 +388,21 @@ export function createWorkspaceController(state, els, zoomCtrl, hooks = {}) {
     saveAnnotation: (advanceNext) => saveAnnotation(ctx, { advanceNext, isAuto: false }),
     selectTab: (k, scroll) => selectTab(state, els, k, scroll),
     showBanner: (msg, type, action) => showBanner(els, msg, type, action),
+    toggleQa00() {
+      ctx.markDirty();
+      hideBanner(els);
+      if (state.selected.has("QA00")) {
+        state.selected.delete("QA00");
+        state.dominantCode = "";
+        state.dominantExplicit = false;
+      } else {
+        state.selected.clear();
+        state.selected.set("QA00", { certainty: "clear", subtypes: new Set() });
+        state.dominantCode = "QA00";
+        state.dominantExplicit = true;
+      }
+      refreshTaxonomyViews(ctx);
+    },
   };
 
   return {

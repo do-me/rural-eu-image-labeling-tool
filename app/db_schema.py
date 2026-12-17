@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
     description TEXT NOT NULL DEFAULT '',
     taxonomy_json TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
-    default_batch_size INTEGER NOT NULL DEFAULT 200,
+    default_batch_size INTEGER NOT NULL DEFAULT 50,
     lease_ttl_hours INTEGER NOT NULL DEFAULT 72,
     created_at TEXT NOT NULL
 );
@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS annotations (
     dominant_code TEXT,
     flagged_uncertain INTEGER NOT NULL DEFAULT 0,
     unmapped_feature INTEGER NOT NULL DEFAULT 0,
+    historic_or_archival_photo INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'submitted',
     notes TEXT NOT NULL DEFAULT '',
     elapsed_ms INTEGER NOT NULL DEFAULT 0,
@@ -145,6 +146,10 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     if "unmapped_feature" not in ann_cols:
         conn.execute(
             "ALTER TABLE annotations ADD COLUMN unmapped_feature INTEGER NOT NULL DEFAULT 0"
+        )
+    if "historic_or_archival_photo" not in ann_cols:
+        conn.execute(
+            "ALTER TABLE annotations ADD COLUMN historic_or_archival_photo INTEGER NOT NULL DEFAULT 0"
         )
     img_cols = {
         row["name"]
@@ -200,6 +205,9 @@ def build_event_payload(cleaned: dict[str, Any]) -> dict[str, Any]:
         "dominant_code": cleaned["dominant_code"],
         "flagged_uncertain": bool(cleaned["flagged_uncertain"]),
         "unmapped_feature": bool(cleaned.get("unmapped_feature", False)),
+        "historic_or_archival_photo": bool(
+            cleaned.get("historic_or_archival_photo", False)
+        ),
         "notes": cleaned["notes"],
         "elapsed_ms": int(cleaned["elapsed_ms"]),
     }
@@ -223,6 +231,9 @@ def row_to_annotation(row: sqlite3.Row) -> dict[str, Any]:
         "flagged_uncertain": bool(row["flagged_uncertain"]),
         "unmapped_feature": bool(row["unmapped_feature"])
         if "unmapped_feature" in keys
+        else False,
+        "historic_or_archival_photo": bool(row["historic_or_archival_photo"])
+        if "historic_or_archival_photo" in keys
         else False,
         "notes": row["notes"],
         "elapsed_ms": int(row["elapsed_ms"]),

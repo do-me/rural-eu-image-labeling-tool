@@ -9,7 +9,7 @@ from typing import Any
 from app.config import DEFAULT_TAXONOMY_PATH
 
 DEFAULT_REQUIRED_SUBTYPE_PARENTS = frozenset(
-    {"LC05", "LC06", "BF05", "BF11b", "BF18", "CM08"}
+    {"LC04", "LC05", "BF09", "BF14", "BF15", "BF18", "CM05", "CM08"}
 )
 DEFAULT_NON_OUTDOOR_GATES = frozenset(
     {
@@ -20,7 +20,47 @@ DEFAULT_NON_OUTDOOR_GATES = frozenset(
     }
 )
 DEFAULT_CLOSEUP_CODES = frozenset(
-    {"BF15", "CM07", "CM09", "OR01", "OR02", "OR03a", "OR03b"}
+    {
+        "LC05",
+        "LC06",
+        "LC07",
+        "LC14",
+        "LC15",
+        "BF03",
+        "BF04",
+        "BF05",
+        "BF06",
+        "BF07",
+        "BF08",
+        "BF09",
+        "BF10",
+        "BF11a",
+        "BF11b",
+        "BF12",
+        "BF14",
+        "BF15",
+        "BF16",
+        "BF17",
+        "BF18",
+        "BF19",
+        "BF20",
+        "BF21",
+        "CM01",
+        "CM02",
+        "CM03",
+        "CM04",
+        "CM05",
+        "CM06",
+        "CM07",
+        "CM08",
+        "CM09",
+        "CM10",
+        "CM11",
+        "OR01",
+        "OR02",
+        "OR03a",
+        "OR03b",
+    }
 )
 
 
@@ -111,6 +151,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
     non_outdoor_gates: set[str] = set()
     restricted_gates: dict[str, set[str]] = {}
     requires_layer1_gates: set[str] = set()
+    viewpoint_optional_gates: set[str] = set()
 
     for opt in usability_opts:
         code = str(opt["code"])
@@ -118,6 +159,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
         proceed = opt.get("proceed_to_layer_1")
         if proceed is False or (proceed is None and code in DEFAULT_NON_OUTDOOR_GATES):
             non_outdoor_gates.add(code)
+            viewpoint_optional_gates.add(code)
         elif (
             proceed in ("organisms_and_foreground_only", "restricted_foreground_only")
             or isinstance(opt.get("allowed_foreground_codes"), list)
@@ -129,6 +171,8 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
                 if isinstance(allowed, list)
                 else set(DEFAULT_CLOSEUP_CODES)
             )
+            if opt.get("viewpoint_optional") is True or code == "PG_OUTDOOR_CLOSEUP":
+                viewpoint_optional_gates.add(code)
         elif proceed is True or code == "PG_OUTDOOR_SCENE":
             requires_layer1_gates.add(code)
 
@@ -168,6 +212,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
         "non_outdoor_gates": non_outdoor_gates,
         "restricted_gates": restricted_gates,
         "requires_layer1_gates": requires_layer1_gates,
+        "viewpoint_optional_gates": viewpoint_optional_gates,
         "valid_vps": valid_vps,
         "valid_codes": valid_codes,
         "required_subtypes": required_subtypes,
@@ -209,8 +254,12 @@ def validate_annotation_payload(
         cleaned_labels: dict[str, dict[str, Any]] = {}
         dominant_code = None
     else:
-        if not is_draft and viewpoint not in rules["valid_vps"]:
-            return None, "Select a Stage 0 camera viewpoint for usable outdoor photos."
+        if (
+            not is_draft
+            and usability not in rules["viewpoint_optional_gates"]
+            and viewpoint not in rules["valid_vps"]
+        ):
+            return None, "Select a Stage 0 camera viewpoint for usable outdoor scenes."
         cleaned_labels, label_err = _clean_layer1_labels(
             raw_labels, usability, rules, is_draft=is_draft
         )
@@ -241,6 +290,9 @@ def validate_annotation_payload(
         "dominant_code": dominant_code,
         "flagged_uncertain": bool(payload.get("flagged_uncertain", False)),
         "unmapped_feature": bool(payload.get("unmapped_feature", False)),
+        "historic_or_archival_photo": bool(
+            payload.get("historic_or_archival_photo", False)
+        ),
         "notes": str(payload.get("notes") or "").strip()[:600],
         "elapsed_ms": elapsed_ms,
     }, None

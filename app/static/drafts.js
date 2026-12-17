@@ -1,6 +1,6 @@
 // Offline draft storage, payload assembly, and client-side annotation validation
 
-import { getSelectedRadio } from "/static/taxonomy_ui.js";
+import { getSelectedRadio, setSelectedRadio } from "/static/taxonomy_ui.js";
 import { storageGet, storageRemove, storageSet } from "/static/theme.js";
 
 function generateRequestId() {
@@ -54,6 +54,7 @@ export function buildAnnotationPayload(state, els, status = "submitted") {
     dominant_code: isNonOutdoor ? null : state.dominantCode || null,
     flagged_uncertain: els.flagUncertain.checked,
     unmapped_feature: Boolean(els.unmappedFeature?.checked),
+    historic_or_archival_photo: Boolean(els.historicArchival?.checked),
     notes: els.notesInput.value.trim(),
     elapsed_ms: Math.min(3_600_000, Math.max(0, Date.now() - state.imageOpenedAt)),
   };
@@ -65,12 +66,18 @@ export function validateAnnotationPayload(payload, state, els, selectTab) {
   }
   if (state.nonOutdoorGates.has(payload.stage0_usability)) return null;
 
-  if (!payload.stage0_viewpoint) {
+  if (!state.viewpointOptionalGates.has(payload.stage0_usability) && !payload.stage0_viewpoint) {
     return { msg: "Select a Stage 0 camera viewpoint.", focusEl: els.viewpointOptions.querySelector("input") };
   }
   const selectedCodes = Object.keys(payload.labels);
   if (state.requiresLayer1Gates.has(payload.stage0_usability) && selectedCodes.length === 0) {
     return { msg: "For Outdoor scene, select at least one visible Layer 1 feature.", focusEl: els.taxonomySearch };
+  }
+  if (selectedCodes.length >= 2 && !payload.dominant_code && !state.dominantExplicit) {
+    return {
+      msg: "Choose one dominant feature or actively click 'No single dominant' before confirming.",
+      focusEl: els.dominantNone,
+    };
   }
   if (selectedCodes.length > 1) {
     for (const fb of state.exclusiveFallbackCodes || []) {
@@ -104,4 +111,56 @@ export function validateAnnotationPayload(payload, state, els, selectTab) {
     }
   }
   return null;
+}
+
+export function resetEmptyWorkspace(state, els, refreshViews) {
+  els.blindIdBadge.textContent = "NONE";
+  els.savedBadge.textContent = "Empty";
+  els.savedBadge.className = "badge badge-muted";
+  els.activePhoto.removeAttribute("src");
+  els.prevBtn.disabled = true;
+  els.nextBtn.disabled = true;
+  els.zoomBtn.disabled = true;
+  els.activePhotoBtn.disabled = true;
+  els.saveStayBtn.disabled = true;
+  els.saveNextBtn.disabled = true;
+  state.selected.clear();
+  state.dominantCode = "";
+  state.dominantExplicit = false;
+  if (els.historicArchival) els.historicArchival.checked = false;
+  els.flagUncertain.checked = false;
+  if (els.unmappedFeature) els.unmappedFeature.checked = false;
+  els.notesInput.value = "";
+  state.dirty = false;
+  refreshViews();
+}
+
+export function populateFormFromSource(state, els, source) {
+  state.selected.clear();
+  state.dominantCode = "";
+  state.dominantExplicit = false;
+  els.taxonomySearch.value = "";
+  if (source) {
+    setSelectedRadio("stage0_usability", source.stage0_usability || "");
+    setSelectedRadio("stage0_viewpoint", source.stage0_viewpoint || "");
+    for (const [code, details] of Object.entries(source.labels || {})) {
+      state.selected.set(code, {
+        certainty: details.certainty || "clear",
+        subtypes: new Set(details.subtypes || []),
+      });
+    }
+    state.dominantCode = source.dominant_code || "";
+    state.dominantExplicit = Boolean(source.dominant_code) || source.status === "submitted";
+    if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
+    els.flagUncertain.checked = Boolean(source.flagged_uncertain);
+    if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);
+    els.notesInput.value = source.notes || "";
+  } else {
+    setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
+    setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
+    if (els.historicArchival) els.historicArchival.checked = false;
+    els.flagUncertain.checked = false;
+    if (els.unmappedFeature) els.unmappedFeature.checked = false;
+    els.notesInput.value = "";
+  }
 }

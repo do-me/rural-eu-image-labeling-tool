@@ -38,7 +38,7 @@ function syncEntryQuotaControls(state, els) {
   els.quotaFieldGroup.hidden = false;
   els.initialQuotaInput.disabled = false;
   const maxN = camp.image_count;
-  const defN = Math.min(camp.default_batch_size || 200, maxN);
+  const defN = Math.min(camp.default_batch_size || 50, maxN);
   els.initialQuotaInput.max = String(maxN);
   els.initialQuotaInput.value = String(defN);
   els.initialQuotaInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -102,7 +102,7 @@ async function submitEntryLookup(state, els, hooks, e) {
   }
   const requestedCount = !els.quotaFieldGroup.hidden
     ? validateQuotaInput(els.initialQuotaInput, camp.image_count)
-    : Math.min(camp.default_batch_size || 200, camp.image_count);
+    : Math.min(camp.default_batch_size || 50, camp.image_count);
   if (requestedCount === null) return;
   const allRemaining = requestedCount >= camp.image_count;
 

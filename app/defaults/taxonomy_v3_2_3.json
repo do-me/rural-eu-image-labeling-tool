@@ -1,0 +1,1100 @@
+{
+  "name": "GRANULAR Rural Europe Visual Evidence Taxonomy",
+  "version": "3.2.3-freeze-candidate",
+  "date": "2026-12-17",
+  "unit_of_observation": "One photograph. A code records at least one visible instance in the frame. It is not a site count, land-cover share, or direct measurement of local function.",
+  "annotation_principle": "Choose Stage 0 usability actively on every image (and viewpoint on outdoor scenes; no preselected defaults). Check all five axes before confirming. Apply the 2-second legibility rule: code clearly visible physical evidence at normal viewing scale without pixel-peeping for tiny edge specks or blurred foreign text. Never infer unseen ownership, economic viability, legal access, or person identity. An unchecked box means unrecorded, never verified local absence.",
+  "ui_subtype_policy": "For the 8 required subtype parents (LC04, LC05, BF09, BF14, BF15, BF18, CM05, CM08), select every clearly supported subtype, or choose type_unclear alone if the parent is recognisable but no subtype can be resolved. Optional subtypes may simply be left blank when unclear.",
+  "epistemic_architecture": {
+    "layer_0_photo_gate": "Frame usability, camera viewpoint (optional on close-ups), and non-exclusive frame flags (historic_or_archival_photo, unmapped_feature, flagged_uncertain)",
+    "layer_1_visible_evidence": "Multi-label visible features and cues across 5 axes; QA00 is an exclusive no-match flag",
+    "layer_2_interpreted_signal": "Independently validated indicators at compatible spatial and temporal support",
+    "layer_3_compass_dimension": "Residential, Productive, Environmental, and Recreational functions (held strictly in hidden research_metadata; evaluated using non-overlapping cues and external outcomes)"
+  },
+  "explicitly_unobservable_from_single_photos": [
+    "housing_affordability_or_tenure",
+    "legal_vacancy_or_second_home_ownership",
+    "demographic_ageing_or_migration_rates",
+    "household_income_or_gdp_economic_performance",
+    "broadband_speed_or_digital_literacy",
+    "healthcare_or_education_service_quality",
+    "land_ownership_concentration",
+    "causal_climate_change_attribution",
+    "true_tourism_demand_or_multilocal_residence_duration",
+    "individuals_personal_identity_age_or_ethnicity",
+    "resident_or_visitor_identity",
+    "business_viability_and_service_availability",
+    "legal_access_or_public_ownership",
+    "ecological_quality_or_species_richness",
+    "management_intensity_or_land_use_history",
+    "hazard_cause_or_timing",
+    "energy_output_or_network_quality"
+  ],
+  "stage_0_photo_gate": {
+    "scene_usability": {
+      "selection_mode": "single_select_required",
+      "options": [
+        {
+          "code": "PG_OUTDOOR_SCENE",
+          "label": "Outdoor landscape, streetscape, or rural place",
+          "proceed_to_layer_1": true,
+          "allowed_axes": [
+            "land_cover_or_surface",
+            "built_feature",
+            "visible_activity",
+            "visible_condition_or_management",
+            "organism"
+          ],
+          "definition": "Use when the outdoor setting or activity is interpretable, even if a person or object is prominent. Retain stitched 360-degree panoramas, low-light scenes, historic photos, or lightly masked views if readable. Review all five axes."
+        },
+        {
+          "code": "PG_OUTDOOR_CLOSEUP",
+          "label": "Outdoor detail or isolated subject (no readable setting)",
+          "proceed_to_layer_1": "restricted_foreground_only",
+          "allowed_axes": [
+            "land_cover_or_surface",
+            "built_feature",
+            "visible_condition_or_management",
+            "organism"
+          ],
+          "allowed_foreground_codes": [
+            "LC05",
+            "LC06",
+            "LC07",
+            "LC14",
+            "LC15",
+            "BF03",
+            "BF04",
+            "BF05",
+            "BF06",
+            "BF07",
+            "BF08",
+            "BF09",
+            "BF10",
+            "BF11a",
+            "BF11b",
+            "BF12",
+            "BF14",
+            "BF15",
+            "BF16",
+            "BF17",
+            "BF18",
+            "BF19",
+            "BF20",
+            "BF21",
+            "CM01",
+            "CM02",
+            "CM03",
+            "CM04",
+            "CM05",
+            "CM06",
+            "CM07",
+            "CM08",
+            "CM09",
+            "CM10",
+            "CM11",
+            "OR01",
+            "OR02",
+            "OR03a",
+            "OR03b"
+          ],
+          "definition": "An outdoor macro, close-up, or telephoto subject (e.g. flying birds against sky, close-up flower, isolated street tap, dry-stone wall detail) with no interpretable wider rural setting. Code only the subject or unmistakable evidence on it; empty selection and blank/unclear viewpoint are valid. Excluded from landscape prevalence.",
+          "viewpoint_optional": true
+        },
+        {
+          "code": "PG_INDOOR",
+          "label": "Indoor interior scene",
+          "proceed_to_layer_1": false,
+          "definition": "Interior with no interpretable outdoor setting. A view through glass onto a readable outdoor landscape remains PG_OUTDOOR_SCENE."
+        },
+        {
+          "code": "PG_PORTRAIT_SELFIE",
+          "label": "Portrait, selfie, or posed group dominating frame",
+          "proceed_to_layer_1": false,
+          "definition": "Person or posed group fills the frame and the outdoor setting is negligible. Keep as PG_OUTDOOR_SCENE if the surrounding place is clearly interpretable."
+        },
+        {
+          "code": "PG_NON_PHOTO_GRAPHIC",
+          "label": "Non-photograph (map, satellite tile, screenshot, artwork, document)",
+          "proceed_to_layer_1": false,
+          "definition": "Maps, remote-sensing products, drawings, graphics, or documents. Retain real camera photographs including panoramas and historic photos if interpretable."
+        },
+        {
+          "code": "PG_UNUSABLE_TECHNICAL",
+          "label": "Unusable or unreadable setting (dark, blurred, corrupt, or indoor/outdoor unresolved)",
+          "proceed_to_layer_1": false,
+          "definition": "No reliable outdoor evidence due to corruption, severe blur, occlusion, darkness, or an ambiguous dark/tent/stage venue where indoor vs. outdoor cannot be resolved and no rural setting is visible. Privacy blur patches alone do not invalidate a scene."
+        }
+      ]
+    },
+    "viewpoint": {
+      "selection_mode": "single_select_required_for_scene_optional_for_closeup",
+      "options": [
+        {
+          "code": "VP_GROUND",
+          "label": "Eye-level ground photograph",
+          "definition": "Eye-level terrestrial view outside a vehicle corridor. A roadside building or verge photographed side-on qualifies."
+        },
+        {
+          "code": "VP_ROAD_CORRIDOR",
+          "label": "Vehicle-mounted or road-corridor view (dashcam / 360 street view)",
+          "definition": "View aligned along a vehicle route from a road, track, or moving platform, including 360-degree equirectangular street views. Judge by composition, not source. Ignore the camera vehicle, tripod, or camera rider/operator."
+        },
+        {
+          "code": "VP_ELEVATED",
+          "label": "Elevated overlook, ridge, tower, or hillside vista",
+          "definition": "View looking down over terrain from a hill, tower, or balcony. Distant mountains seen from flat ground do not qualify."
+        },
+        {
+          "code": "VP_AERIAL",
+          "label": "Aerial, drone, or aircraft oblique/nadir photograph",
+          "definition": "Airborne perspective clearly above terrestrial vantage points. Use VP_UNCLEAR if a hillside overlook is equally plausible."
+        },
+        {
+          "code": "VP_WATERBORNE",
+          "label": "Taken from boat, ferry, or water surface",
+          "definition": "Camera clearly on or just above water (e.g. boat deck or kayak). A photo taken from the shore is terrestrial."
+        },
+        {
+          "code": "VP_UNCLEAR",
+          "label": "Viewpoint unclear",
+          "definition": "Too little spatial geometry to determine camera viewpoint (common in close-ups and telephoto sky shots)."
+        }
+      ]
+    },
+    "frame_flags": [
+      {
+        "code": "historic_or_archival_photo",
+        "label": "Historic / archival photo (pre-digital or B&W scan)",
+        "definition": "Check when the image is clearly a 19th/20th-century archival print/scan, vintage monochrome photograph, or historical scene incompatible with modern 2020s land-cover baselines. Still code visible features normally."
+      },
+      {
+        "code": "unmapped_feature",
+        "label": "Unmapped notable rural feature",
+        "definition": "Check when a usable outdoor scene contains a prominent rural feature outside Layer 1 (e.g. rural airfield, observatory, fire hydrant, mural, apiary, boulder monument) and briefly note it."
+      },
+      {
+        "code": "flagged_uncertain",
+        "label": "Flag uncertain / borderline for review",
+        "definition": "Check when scene framing, occlusion, or boundary rules leave genuine doubt."
+      }
+    ]
+  },
+  "core_disambiguation_rules": [
+    "Actively choose Stage 0 usability (and viewpoint on Outdoor scenes) plus an active Dominant Feature choice (either one selected feature or 'No single dominant') on every photo — zero preselected defaults. Review all five axes before confirming. Check 'Historic / archival photo' on vintage/B&W archival scans so they can be separated from 2020s baselines. Use QA00 in the footer bar alone only when a usable outdoor scene matches zero classes.",
+    "2-Second Legibility / Non-Speck Rule: Code features clearly interpretable at normal full-screen viewing without pixel-peeping. Do NOT hunt for <1% frame-edge slivers, distant indistinct background dots (e.g. 4-px livestock or masts), or blurred/generic foreign house names on distant facades. For VP_AERIAL or panoramic vistas, code visually prominent foreground/midground land-cover patches and distinct landmark complexes rather than microscopic background details.",
+    "On 360-degree street-view or vehicle-mounted photos, ALWAYS ignore the camera vehicle, handlebars, helmet, or camera rider/operator (never code the mapper as AC06 or AC11). Ignore privacy blur boxes and corner watermarks.",
+    "Use PG_OUTDOOR_CLOSEUP for any outdoor macro, close-up, or telephoto subject without an interpretable wider rural setting. Empty Layer-1 selection and blank/VP_UNCLEAR viewpoint are valid for detail shots.",
+    "LC03 and LC04 are alternatives per grass patch. Fences, green colour, short turf, mown roadside verges, dormant winter grass, and unmarked green grass leys (LUCAS B55) stay LC03. Require field-scale mown swaths, hay/silage bales on grass, or visibly grazing livestock for LC04; exclude residential lawns (LC16).",
+    "LC05 requires crop stand, tilled furrows, stubble/residue, or active agricultural plastic mulch (NEVER code active farm mulch as CM09 waste). Bare earth without cultivation goes to LC15; newly planted staked perennial rows go to LC06. Prefer LC06, LC07, or LC16 over LC05 on the same patch.",
+    "CM05 vs. LC17 vs. LC01 vs. LC16 (LUCAS/GAEC 8 boundary): Reserve CM05 for foreground/midground field hedgerows (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone/field walls (add CM03 if visibly breached/collapsed), planted field-margin tree rows/alleys, and wide (>1 m) vegetated/riparian field buffers. Exclude narrow roadside grass verges and <1 m unplowed furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along any paved/unpaved road or track (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), and trees contiguous with an already-coded LC01 woodland edge (do NOT double-code LC17 on a forest edge).",
+    "LC08 vs. LC18: Open water pools embedded inside emergent marsh/reedbeds are already covered by LC08; do NOT add LC18 unless a distinct separate water body is visible.",
+    "BF01 (3+ buildings forming a settlement cluster) and BF02 (1-2 clustered homestead/farmstead buildings surrounded by open land) are alternatives per group. Code BF03 only when residential architectural cues are legible; use BF20 only for prominent foreground/midground buildings of unresolved use or non-fortified manors/chateaux (do NOT hunt secondary background roofs inside an already-coded BF01 village for an extra BF20 tag).",
+    "BF05 (public/health services incl. pharmacies) and BF06 (shops/cafes/workshops) require premises-level signage, display, or fixtures. For BF15 (accommodation/recreation), accept readable explicit hospitality/recreation signage OR unmistakable dedicated hardware (uniform holiday cabins, campsite pitches, picnic tables, lookout towers, all-season cableways/ski lifts, playgrounds, sports courts); NEVER infer lodging from generic foreign house/farm names (e.g. 'Sonnenhof', 'Villa...'), plain unequipped jetties (BF14), or temporary event obstacles (AC07/AC10).",
+    "BF07 covers motor roads, paired-rut vehicle tracks, parking, fuel, and EV charging; BF08 covers footpaths, sidewalks, and marked cycleways. BF21 covers parcel fences/gates/enclosures — ALWAYS exclude highway metal crash guardrails, Jersey concrete medians, and traffic bollards (integral to BF07). BF19 covers village plazas, public benches/taps, pedestrian crossings, single bins, and off-site directional service signs — exclude ordinary traffic/street-name signs and church/building walkways (BF08). BF13 includes cut/milled peat extraction; BF14 includes working ports, marinas, aquaculture/fishing structures, and lighthouses; BF17 includes historic windmills/watermills.",
+    "Activity codes (AC01-AC11) require visible ongoing action or active traffic: stacked logs are CM11; empty scaffolding is CM02; parked vehicles are not AC06; closed storefronts or passive outdoor café seating alone are BF06/BF15 (AC09 requires visible active market trading, serving, or repair/craft). Use AC07 for active sport, cued leisure, or guided visits/interpretive display engagement; ordinary walking/cycling/sitting goes to AC11.",
+    "CM01 requires legible foreground/midground traditional craft fabric. CM03 records weathering/disuse (including breached dry-stone walls); CM04 records major structural collapse/fire damage (exclude heritage ruins BF17). CM06 requires visibly engineered agricultural terraces, irrigation (incl. acequias, farm ponds/balsas, pivots), excavated/lined field drains, dykes, or dams — exclude ordinary shallow grassy roadside swales. CM07 excludes wooden hunting stands (Hochsitz). CM08 requires patch-, slope-, or stand-scale disturbance — exclude single isolated fallen logs, 1-rut cracks, localised burned rubbish inside a CM09 waste pile, and naturally dark wet peat/bog mud (LC08/LC15). CM10 includes managed sanitary landfills.",
+    "OR01 is strictly for a prominent foreground plant, fungus, or lichen subject. OR02 is visible wildlife. OR03a is farmed livestock; OR03b covers all non-livestock companion/riding or role-unclear domestic animals."
+  ],
+  "axes": [
+    {
+      "id": "land_cover_or_surface",
+      "label": "Axis 1: Land cover and physical setting",
+      "selection_mode": "multi_select",
+      "labels": [
+        {
+          "code": "LC01",
+          "label": "Woodland or forest",
+          "definition": "Trees forming a stand with a visible canopy or forest interior. Do NOT add LC17 for trees contiguous with a coded LC01 woodland edge. Use LC06 for recognisable perennial fruit/nut/olive crops.",
+          "subtypes": [
+            "broadleaf",
+            "conifer",
+            "mixed"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "LC02",
+          "label": "Shrubland, heath, or scrub",
+          "definition": "Wild woody shrubs, heath, moor, maquis, or garrigue dominating a patch. Clipped garden hedges belong in LC16; field hedgerows belong in CM05."
+        },
+        {
+          "code": "LC03",
+          "label": "Grassland, use unresolved",
+          "definition": "Meadow, pasture-like grass, alpine turf, dormant winter grass, or open herbaceous cover without explicit LC04 mowing or grazing cues. A fence, green colour, short sward, mown roadside verge, <1 m furrow weed strip, or unmarked green grass ley (LUCAS B55) stays LC03."
+        },
+        {
+          "code": "LC04",
+          "label": "Grassland with mowing or grazing evidence",
+          "definition": "Field-scale grass with distinct mown swaths, hay rows, hay/silage bales on the meadow, or livestock visibly grazing. Exclude residential lawns (LC16) and mown roadside verges/ditches. Use LC03 if evidence is inconclusive.",
+          "subtypes": [
+            "cut_swaths_or_hay_rows",
+            "hay_bales_on_grass",
+            "grazing_visible",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "LC05",
+          "label": "Arable field or cultivated plot",
+          "definition": "Annual crop stand, tilled furrows, stubble/crop residues, or active agricultural plastic mulch (not CM09 waste). Bare soil without cultivation cues goes to LC15; dormant grass without drill/furrow rows stays LC03. Prefer LC06, LC07, or LC16 when specific.",
+          "subtypes": [
+            "standing_crop",
+            "bare_tilled_or_furrows",
+            "stubble_or_residue",
+            "agricultural_plastic_mulch",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "LC06",
+          "label": "Permanent crop",
+          "definition": "Recognisable vineyard, orchard, nut grove, olive grove, berry rows, or newly planted staked/guarded perennial crop rows in agricultural layout. Subtype is optional if species cannot be resolved.",
+          "subtypes": [
+            "vineyard",
+            "orchard_or_nut_grove",
+            "olive_grove",
+            "other_permanent_crop"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "LC07",
+          "label": "Horticulture or protected cultivation",
+          "definition": "Intensive vegetable or flower cultivation beds, plant nursery stock, growing polytunnels, or glasshouses. Household yards and allotments go to LC16.",
+          "subtypes": [
+            "cultivated_beds_or_nursery",
+            "greenhouse",
+            "polytunnel"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "LC08",
+          "label": "Marsh, bog, or wetland vegetation",
+          "definition": "Reedbeds, emergent marsh plants, wetland pools embedded within marsh vegetation, fen, or peatland bog vegetation. Do not add LC18 for open pools embedded inside a marsh. A puddle, ordinary river bank, or damp grass alone is insufficient."
+        },
+        {
+          "code": "LC09",
+          "label": "River, stream, or canal",
+          "definition": "Recognisable flowing inland watercourse or canal with visible water. Add CM06 if clearly engineered; dry channels belong in CM08."
+        },
+        {
+          "code": "LC10",
+          "label": "Lake, pond, or reservoir",
+          "definition": "Bounded standing inland water body (pond, lake, or dammed reservoir). Add CM06 if a dam/weir is visible. Use LC18 if inland vs. sea cannot be resolved."
+        },
+        {
+          "code": "LC11",
+          "label": "Sea, coast, or estuary",
+          "definition": "Marine water, tidal coastline, fjord, or estuary with recognisable coastal context. An indistinct horizon alone is insufficient."
+        },
+        {
+          "code": "LC12",
+          "label": "Beach or dune",
+          "definition": "Distinct sandy or shingle beach, coastal dune, or dune belt. Also code LC11 for visible sea or LC10 for a lake."
+        },
+        {
+          "code": "LC13",
+          "label": "Mountain relief or exposed rock",
+          "definition": "Distinct alpine/mountainous skyline, cliff face, rock outcrop, or scree slope. Exclude ordinary rolling hills and isolated boulders."
+        },
+        {
+          "code": "LC14",
+          "label": "Snow, ice, or glacier",
+          "definition": "Recognisable snow cover, frozen water surface, or glacial ice. Exclude bright clouds, white sand, or sun glare."
+        },
+        {
+          "code": "LC15",
+          "label": "Exposed soil or sediment",
+          "definition": "Distinct patch of exposed bare earth, mud, sand, or gravel without clear arable cultivation (LC05), road (BF07), beach (LC12), or quarry (BF13) evidence."
+        },
+        {
+          "code": "LC16",
+          "label": "Garden, allotment, or landscaped grounds",
+          "definition": "Recognisable residential yard, vegetable allotment, clipped garden hedge, ornamental flowerbeds, or manicured lawn. Add BF15 if clearly a public park."
+        },
+        {
+          "code": "LC17",
+          "label": "Isolated trees, small clumps, or roadside tree rows",
+          "definition": "Free-standing tree, scattered trees (including open irregular dehesa/montado wood-pasture paired with LC03/LC04), small open-ground clump (~1-10 trees), roadside/track tree row or avenue (Allee) along any paved or unpaved road/track, or distant indistinct horizon treeline. Do NOT double-code LC17 on edge trees contiguous with a coded LC01 woodland stand.",
+          "subtypes": [
+            "solitary_or_scattered_trees",
+            "roadside_tree_row_or_avenue"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "LC18",
+          "label": "Water body, type unclear",
+          "definition": "Distinct visible water body whose setting cannot distinguish river (LC09), lake/pond (LC10), or sea (LC11). Exclude water pools already embedded inside LC08 marsh/reedbeds."
+        },
+        {
+          "code": "QA00",
+          "label": "No matching feature in this scene",
+          "definition": "Exclusive footer fallback only after reviewing all five axes: select QA00 alone if a usable outdoor scene matches zero Layer-1 classes. For valid scenes with an extra unmapped landmark, use the 'Unmapped notable feature' checkbox instead.",
+          "ui_placement": "footer_safety_valve"
+        }
+      ]
+    },
+    {
+      "id": "built_feature",
+      "label": "Axis 2: Built environment and infrastructure",
+      "selection_mode": "multi_select",
+      "labels": [
+        {
+          "code": "BF01",
+          "label": "Settlement or building cluster",
+          "definition": "Three or more distinct buildings forming a compact, linear, or dispersed settlement. Outbuildings of a single farm alone do not qualify. Also code visible building uses."
+        },
+        {
+          "code": "BF02",
+          "label": "Apparently isolated dwelling or farmstead",
+          "definition": "One or two clustered homestead or farmstead buildings visibly surrounded by open land. A tightly cropped facade alone is insufficient. Also code BF03 or BF04 as supported."
+        },
+        {
+          "code": "BF03",
+          "label": "Dwelling or residential building",
+          "definition": "House, cottage, apartment block, or residential wing of a farmhouse where distinctive residential cues (windows, doors, residential scale/roof) are clearly legible. Code distant cropped facades or manors/chateaux of unresolved use as BF20. Occupancy and tenure are unknown."
+        },
+        {
+          "code": "BF04",
+          "label": "Agricultural building or storage",
+          "definition": "Barn, livestock shed, machinery shelter, grain silo, or slurry tank. Building size or age alone does not identify farming intensity.",
+          "subtypes": [
+            "barn_or_machinery_shed",
+            "livestock_housing",
+            "silo_or_slurry_storage"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "BF05",
+          "label": "Public, health, or community service",
+          "definition": "Identifiable school, clinic, pharmacy, care home, town hall, library, post office, or emergency station with premises-level signage, emblem, or fixtures. Off-site directional arrows go to BF19.",
+          "subtypes": [
+            "school_or_childcare",
+            "health_or_pharmacy",
+            "civic_townhall_or_post",
+            "emergency_station"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "BF06",
+          "label": "Shop, food service, or commercial premises",
+          "definition": "Premises with visible business sign, shopfront display, cafe/restaurant seating, farm shop, bank/ATM, or repair workshop. Pharmacies go to BF05; lodging goes to BF15. Subtype is optional when signage/language is unreadable.",
+          "subtypes": [
+            "groceries_or_bakery",
+            "cafe_pub_or_restaurant",
+            "farm_shop",
+            "workshop_bank_or_other"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "BF07",
+          "label": "Road, vehicle track, parking, or charging",
+          "definition": "Motor street/road, track with paired wheel ruts, parking lot, fuel station, or EV charger. Footpaths go to BF08. A parked car alone is not AC06 traffic.",
+          "subtypes": [
+            "paved_road",
+            "unpaved_vehicle_track",
+            "parking",
+            "fuel_station",
+            "ev_charging"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "BF08",
+          "label": "Footway, cycleway, or trail",
+          "definition": "Sidewalk, narrow footpath, boardwalk, or marked non-motor cycleway. Paired vehicle ruts belong in BF07. A trail alone does not prove tourism; add BF15 for waymarks or visitor boards."
+        },
+        {
+          "code": "BF09",
+          "label": "Rail infrastructure or public transport stop",
+          "definition": "Railway track, train station/platform, marked bus/tram stop, or passenger ferry terminal. Select rail_track_only when no passenger facility is visible.",
+          "subtypes": [
+            "rail_track_only",
+            "rail_station_or_platform",
+            "bus_or_tram_stop",
+            "passenger_ferry_terminal",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "BF10",
+          "label": "Bridge, viaduct, or tunnel",
+          "definition": "Visible road, rail, or pedestrian bridge, viaduct, underpass, or tunnel portal."
+        },
+        {
+          "code": "BF11a",
+          "label": "Water supply or wastewater works",
+          "definition": "Water tower, pumping station, water/sewage treatment plant, or utility sluice. Field drainage/irrigation goes to CM06; public drinking taps go to BF19."
+        },
+        {
+          "code": "BF11b",
+          "label": "Electricity or communications equipment",
+          "definition": "High-voltage transmission pylon, substation, telecom/radio mast, or marked telecom/broadband cabinet. Ignore ordinary wooden utility poles/wires, unmarked boxes, and <1% frame-edge slivers.",
+          "subtypes": [
+            "power_grid_pylon_or_substation",
+            "telecom_mast_or_cabinet"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "BF12",
+          "label": "Industrial, processing, or logistics facility",
+          "definition": "Factory, sawmill, processing plant, distribution warehouse, or industrial yard. Undifferentiated sheds of unclear use go to BF20."
+        },
+        {
+          "code": "BF13",
+          "label": "Extraction site or peat workings",
+          "definition": "Recognisable quarry face, mine workings, extraction benches, mining spoil heaps, or cut/milled peat extraction (peat banks, turf cutting, milled bogs)."
+        },
+        {
+          "code": "BF14",
+          "label": "Harbour, marina, or aquaculture/fishing infrastructure",
+          "definition": "Working fishing or cargo harbour, recreational yacht marina, commercial aquaculture cages/shellfish racks/sluice basins, artisanal fishing huts (e.g. stilt lift-net huts), simple quay/pier/boat ramp, or maritime lighthouse/beacon. Moored boats alone do not establish active work (AC01) or tourism (AC07).",
+          "subtypes": [
+            "working_port_or_fishing_harbour",
+            "recreational_marina",
+            "aquaculture_or_fishing_structure",
+            "simple_quay_pier_or_lighthouse",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "BF15",
+          "label": "Accommodation, recreation, or visitor facility",
+          "definition": "Accommodation, recreation, or visitor facility evidenced by either (a) explicit readable hospitality/tourism signage, waymark, or visitor board, OR (b) unmistakable dedicated hardware (uniform holiday cabin clusters, campsite pitches, picnic tables, lookout towers, all-season cableways/gondolas/ski lifts, mountain refuges, playgrounds, sports courts). NEVER infer lodging from generic foreign house/farm names (e.g. 'Sonnenhof'), plain unequipped jetties (BF14), or temporary event obstacles (AC07/AC10).",
+          "subtypes": [
+            "lodging_or_camping",
+            "signage_or_waymark",
+            "park_picnic_or_sport",
+            "cableway_ski_or_refuge",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "BF16",
+          "label": "Religious or cultural site",
+          "definition": "Church, chapel, mosque, synagogue, roadside shrine, cemetery, museum, or identifiable cultural hall. Presence alone implies no tourism activity."
+        },
+        {
+          "code": "BF17",
+          "label": "Fortification, monument, historic mill, or archaeological remains",
+          "definition": "Castle, fort, defensive tower, war/civic monument, traditional historic windmill or watermill (pair with CM01 if craft fabric is legible), megalith, or archaeological ruin. Exclude ordinary old dwellings and modern structural damage (CM04)."
+        },
+        {
+          "code": "BF18",
+          "label": "Renewable energy equipment",
+          "definition": "Wind turbine, solar panels, or identifiable hydropower, biogas, biomass, or geothermal generation hardware. Exclude plain dams (CM06), silos, and mechanical farm wind pumps.",
+          "subtypes": [
+            "wind_turbine",
+            "ground_mounted_solar",
+            "rooftop_solar",
+            "other_renewable",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "BF19",
+          "label": "Public space, street furniture, or off-site sign",
+          "definition": "Unmistakable village plaza/square, public bench, drinking fountain/tap, pedestrian crossing, single street bin, or explicit off-site directional service sign. Exclude ordinary road traffic signs, street-name/locality plaques, and church/building walkways (BF08). Visitor boards go to BF15; organised recycling banks go to CM10."
+        },
+        {
+          "code": "BF20",
+          "label": "Building or structure, use unresolved",
+          "definition": "Prominent foreground/midground building, shed, tower, or non-fortified manor/chateau whose specific current use cannot be resolved from visual cues. Do NOT hunt secondary background roofs inside an already-coded BF01 settlement or duplicate BF20 on a building with a known use."
+        },
+        {
+          "code": "BF21",
+          "label": "Fence, gate, or built enclosure",
+          "definition": "Visible property/parcel fence, gate, stile, or non-field enclosure wall. ALWAYS exclude standard highway metal crash guardrails, concrete Jersey medians, and traffic bollards (part of BF07 road infrastructure). Field-boundary dry-stone walls belong in CM05."
+        }
+      ]
+    },
+    {
+      "id": "visible_activity",
+      "label": "Axis 3: Visible activities and traffic context",
+      "selection_mode": "multi_select",
+      "labels": [
+        {
+          "code": "AC01",
+          "label": "Primary-sector, extraction, or construction work in progress",
+          "definition": "Visible active work or operating machinery in crop farming (ploughing/harvesting), forestry (felling/skidding/loading), commercial fishing/aquaculture (hauling nets/cages), or industrial/extraction/construction crews. Parked machinery, empty furrows (LC05), stacked logs (CM11), static fish cages (BF14), and unattended scaffolding (CM02) alone do not qualify.",
+          "subtypes": [
+            "crop_work",
+            "forestry_work",
+            "fishing_or_aquaculture",
+            "construction_or_extraction"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "AC02",
+          "label": "Livestock grazing or husbandry in progress",
+          "definition": "Farm livestock visibly grazing grass or people actively herding, milking, shearing, or feeding animals. A standing animal alone is OR03a. Add LC04:grazing_visible when grazing occurs on grassland.",
+          "require_subtype": false
+        },
+        {
+          "code": "AC06",
+          "label": "Vehicle in a traffic setting",
+          "definition": "Motor vehicle in an active travel lane, train on tracks, or vessel underway. Exclude parked/moored vehicles and ALWAYS exclude the camera vehicle or camera-mounted rider in street-view panoramas."
+        },
+        {
+          "code": "AC07",
+          "label": "Outdoor sport, cued leisure, or guided visitor engagement",
+          "definition": "Active sport, skiing, climbing, swimming, kayaking, angling, hiking/cycling with explicit sport/leisure gear or venue, OR people visibly following a guide or reading a visitor interpretation board. Ordinary walking/cycling/sitting in scenic areas goes to AC11; empty landmarks or info boards alone belong in BF15/BF16/BF17."
+        },
+        {
+          "code": "AC09",
+          "label": "Sale, service, repair, or craft in progress",
+          "definition": "Visible active market stall trading, staff serving customers, vehicle/craft repair, or artisan work. Closed storefronts, empty stalls, or passive seated cafe diners alone belong in BF06/BF15."
+        },
+        {
+          "code": "AC10",
+          "label": "Organised public event or gathering",
+          "definition": "Recognisable parade, village festival, fair, or organised sporting match with participants or spectators. A casual small group or posed portrait does not qualify."
+        },
+        {
+          "code": "AC11",
+          "label": "Everyday outdoor activity, purpose unspecified",
+          "definition": "People walking, cycling, sitting, conversing, or gardening without diagnostic cues for AC01-AC10. Exclude tiny distant specks and ALWAYS exclude the camera operator/rider on street-view vehicles. Never infer resident vs. visitor status."
+        }
+      ]
+    },
+    {
+      "id": "visible_condition_or_management",
+      "label": "Axis 4: Visible landscape/building condition and management",
+      "selection_mode": "multi_select",
+      "labels": [
+        {
+          "code": "CM01",
+          "label": "Distinctive architectural materials or form",
+          "definition": "Clearly legible foreground or midground traditional/vernacular craft fabric: half-timbering, log walls, thatch/turf/wooden shingle roofs, dry-stone/fieldstone masonry, whitewashed Mediterranean vaults, or patterned tilework. Exclude generic rendered/concrete facades and tiny distant silhouettes; age and heritage designation are unknown."
+        },
+        {
+          "code": "CM02",
+          "label": "Construction or renovation evidence",
+          "definition": "Scaffolding, unfinished structural frames, exposed building works, or active renovation site. A clean modern facade alone is insufficient; add AC01:construction_or_extraction if active crews work."
+        },
+        {
+          "code": "CM03",
+          "label": "Deterioration or disuse cues",
+          "definition": "Boarded windows/doors, broken glazing, peeling/crumbling facade fabric, visibly breached dry-stone walls (pair with CM05), or vegetation engulfing a structure. Ignore normal age/patina and heritage ruins (BF17). Do not infer legal vacancy.",
+          "subtypes": [
+            "boarding_or_broken_openings",
+            "deteriorated_fabric",
+            "overgrown_structure"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "CM04",
+          "label": "Major physical damage to a structure",
+          "definition": "Structural collapse, burned building fabric, or breached/washed-out road or bridge. Exclude archaeological ruins (BF17) and do not double-code CM03 on the same defect."
+        },
+        {
+          "code": "CM05",
+          "label": "Field boundary or planted landscape feature",
+          "definition": "Foreground or midground linear field hedgerow (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone or field wall (add CM03 if visibly breached/collapsed), planted field-margin tree row or structured agroforestry alley, or wide (>1 m) vegetated field margin/riparian buffer (LUCAS/GAEC 8 linear features). Exclude narrow roadside grass verges and <1 m furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along paved or unpaved roads/tracks (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), and distant horizon treelines (LC17/LC01).",
+          "subtypes": [
+            "field_hedge_or_bocage",
+            "dry_stone_or_field_wall",
+            "field_tree_row_or_agroforestry",
+            "grass_margin_or_riparian_buffer",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "CM06",
+          "label": "Soil or water management works",
+          "definition": "Visibly engineered agricultural terraces (pair with CM05 if stone-walled), irrigation (drip, sprinklers, center-pivots, acequias, farm irrigation ponds/balsas), excavated or lined agricultural drainage ditches/canals, dykes/levees, dams/weirs, or coastal defences. Exclude ordinary shallow grassy roadside swales (LC03/BF07).",
+          "subtypes": [
+            "agricultural_terrace",
+            "irrigation",
+            "drainage_ditch_or_canal",
+            "dam_weir_or_flood_defence"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "CM07",
+          "label": "Explicit conservation sign or habitat intervention",
+          "definition": "Readable nature-reserve or restoration sign, wildlife/breeding-bird protection notice, nest box, habitat structure, or conservation wildlife hide. Exclude wooden hunting stands (Hochsitz) and scenic nature or wetlands without explicit conservation cues.",
+          "subtypes": [
+            "conservation_or_wildlife_sign",
+            "habitat_structure_or_wildlife_hide"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "CM08",
+          "label": "Visible land or vegetation disturbance",
+          "definition": "Observable patch-, slope-, or stand-scale physical disturbance without inferring cause: multi-meter dry riverbed/cracked soil, flood inundation, landscape charred vegetation, multiple uprooted/snapped or clustered standing dead trees, connected erosion rills/gullies across a slope, or slope failure. Exclude normal seasonal colour, harvested stubble, single isolated fallen logs, 1-rut cracks, localised burned rubbish inside a CM09 waste pile, and naturally dark wet peat/bog mud (LC08/LC15).",
+          "subtypes": [
+            "drought_or_flood_water",
+            "fire_charred",
+            "tree_damage_or_dieback",
+            "soil_erosion_or_slump",
+            "type_unclear"
+          ],
+          "require_subtype": true
+        },
+        {
+          "code": "CM09",
+          "label": "Discarded material or visible discharge",
+          "definition": "Discarded litter, dumped rubble/waste, derelict farm plastic waste, or visible discharge outflow. Exclude active in-use agricultural plastic mulch rows (LC05) and neatly stored materials."
+        },
+        {
+          "code": "CM10",
+          "label": "Organised waste collection or reuse",
+          "definition": "Sorting/recycling bank, collection skip, waste depot, managed sanitary landfill cell, composting facility, or marked reuse site. Single street litter bins go to BF19; uncontained dumping/litter goes to CM09."
+        },
+        {
+          "code": "CM11",
+          "label": "Harvested timber or cut woodland",
+          "definition": "Stacked cut logs, felled trunks with saw-cut ends, or a clearing with cut stumps. Storm-uprooted trees go to CM08; active logging work goes to AC01:forestry_work."
+        }
+      ]
+    },
+    {
+      "id": "organism",
+      "label": "Axis 5: Visible organisms (coarse functional groups)",
+      "selection_mode": "multi_select",
+      "labels": [
+        {
+          "code": "OR01",
+          "label": "Prominent plant, fungus, or lichen",
+          "definition": "Distinct plant, flower, moss, fungus, or lichen photographed as a clear subject or prominent foreground detail. Exclude generic background foliage or crops."
+        },
+        {
+          "code": "OR02",
+          "label": "Visible wildlife",
+          "definition": "Recognisable wild bird, mammal, insect, amphibian, reptile, or other wild animal. Habitat alone never qualifies; domestic animals go to OR03a or OR03b.",
+          "subtypes": [
+            "bird",
+            "mammal",
+            "invertebrate_herp_or_other"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "OR03a",
+          "label": "Livestock in farming context",
+          "definition": "Cattle, sheep, goats, pigs, poultry, or working farm animals with recognisable husbandry/herd context. Add AC02 only for visible grazing or husbandry work.",
+          "subtypes": [
+            "cattle",
+            "sheep_or_goats",
+            "other_livestock"
+          ],
+          "require_subtype": false
+        },
+        {
+          "code": "OR03b",
+          "label": "Non-livestock or role-unclear domestic animal",
+          "definition": "Companion dog, saddled/ridden horse, pet, or recognisable domestic animal without clear livestock farming context (e.g. a lone horse or cat). Assign only one OR03* role per animal.",
+          "subtypes": [
+            "companion_or_riding_cued",
+            "role_unclear"
+          ],
+          "require_subtype": false
+        }
+      ]
+    }
+  ],
+  "research_metadata": {
+    "excluded_from_feature_counts": [
+      "QA00"
+    ],
+    "separate_frame_flags": {
+      "historic_or_archival_photo": "Non-exclusive Stage-0 flag separating 19th/20th-century archival B&W scans from 2020s baselines",
+      "unmapped_feature": "Non-exclusive flag: usable outdoor scene contains a notable visible rural feature outside Layer 1 (describe in Notes)",
+      "flagged_uncertain": "Annotator uncertainty requiring adjudication"
+    },
+    "cm01_regional_visual_prompts": [
+      "Central/Western Europe: Fachwerk / half-timbered facades, slate mansards, stepped gables",
+      "Northern/Eastern Europe: log cabins, carved wooden shingle churches, red Falu timber cottages",
+      "Atlantic/Celtic: thatched roofs, turf/peat walls, dry-stone vernacular cottages",
+      "Alpine/Mountain: timber chalets with deep eaves, carved balconies, stone-slab roofs",
+      "Mediterranean: whitewashed lime plaster, trulli/vaults, terracotta barrel tiles, Iberian azulejos"
+    ],
+    "shared_cue_groups": {
+      "grazing_livestock_cue": {
+        "codes": [
+          "LC04:grazing_visible",
+          "AC02",
+          "OR03a"
+        ],
+        "rule": "Treat as one coupled grazing observation; never sum Compass dimensions across these three codes."
+      },
+      "active_production_work_cue": {
+        "codes": [
+          "AC01",
+          "LC05",
+          "CM11",
+          "CM02",
+          "BF14:aquaculture_or_fishing_structure"
+        ],
+        "rule": "Treat active primary-sector/construction work paired with its static substrate as one coupled production cue."
+      },
+      "retail_service_cue": {
+        "codes": [
+          "BF06",
+          "AC09"
+        ],
+        "rule": "Treat as one coupled commercial service cue when co-occurring."
+      },
+      "visitor_recreation_cue": {
+        "codes": [
+          "BF15",
+          "AC07"
+        ],
+        "rule": "Treat as one coupled recreation/visitor cue when co-occurring."
+      },
+      "settlement_dwelling_cue": {
+        "codes": [
+          "BF01",
+          "BF02",
+          "BF03"
+        ],
+        "rule": "Treat settlement cluster/isolated homestead paired with residential building on the same houses as one residential cue."
+      },
+      "road_traffic_cue": {
+        "codes": [
+          "BF07",
+          "AC06"
+        ],
+        "rule": "Connectivity covariate pair; never count as independent Residential or Productive functions."
+      },
+      "heritage_craft_cue": {
+        "codes": [
+          "BF16",
+          "BF17",
+          "CM01"
+        ],
+        "rule": "Treat heritage structure paired with vernacular craft fabric on the same building as one cultural-heritage cue."
+      },
+      "coast_maritime_cue": {
+        "codes": [
+          "LC11",
+          "LC12",
+          "BF14"
+        ],
+        "rule": "Account for coastal co-occurrence when modeling maritime vs. inland gradients."
+      }
+    },
+    "candidate_compass_links": {
+      "LC01": [
+        "Environmental"
+      ],
+      "LC02": [
+        "Environmental"
+      ],
+      "LC03": [
+        "Environmental"
+      ],
+      "LC04": [
+        "Productive",
+        "Environmental"
+      ],
+      "LC05": [
+        "Productive"
+      ],
+      "LC06": [
+        "Productive"
+      ],
+      "LC07": [
+        "Productive"
+      ],
+      "LC08": [
+        "Environmental"
+      ],
+      "LC09": [
+        "Environmental"
+      ],
+      "LC10": [
+        "Environmental"
+      ],
+      "LC11": [
+        "Environmental"
+      ],
+      "LC12": [
+        "Environmental"
+      ],
+      "LC13": [
+        "Environmental"
+      ],
+      "LC14": [
+        "Environmental"
+      ],
+      "LC15": [],
+      "LC16": [
+        "Residential"
+      ],
+      "LC17": [
+        "Environmental"
+      ],
+      "LC18": [
+        "Environmental"
+      ],
+      "BF01": [
+        "Residential"
+      ],
+      "BF02": [
+        "Residential"
+      ],
+      "BF03": [
+        "Residential"
+      ],
+      "BF04": [
+        "Productive"
+      ],
+      "BF05": [
+        "Residential"
+      ],
+      "BF06": [
+        "Residential",
+        "Productive"
+      ],
+      "BF07": [],
+      "BF08": [
+        "Residential",
+        "Recreational"
+      ],
+      "BF09": [],
+      "BF10": [],
+      "BF11a": [
+        "Residential",
+        "Environmental"
+      ],
+      "BF11b": [
+        "Productive"
+      ],
+      "BF12": [
+        "Productive"
+      ],
+      "BF13": [
+        "Productive"
+      ],
+      "BF14": [],
+      "BF15": [],
+      "BF16": [
+        "Residential",
+        "Recreational"
+      ],
+      "BF17": [
+        "Recreational"
+      ],
+      "BF18": [],
+      "BF19": [
+        "Residential"
+      ],
+      "BF20": [],
+      "BF21": [],
+      "AC01": [
+        "Productive"
+      ],
+      "AC02": [
+        "Productive"
+      ],
+      "AC06": [],
+      "AC07": [
+        "Recreational"
+      ],
+      "AC09": [
+        "Productive"
+      ],
+      "AC10": [
+        "Residential",
+        "Recreational"
+      ],
+      "AC11": [],
+      "CM01": [],
+      "CM02": [
+        "Residential",
+        "Productive"
+      ],
+      "CM03": [],
+      "CM04": [],
+      "CM05": [
+        "Environmental",
+        "Productive"
+      ],
+      "CM06": [
+        "Productive",
+        "Environmental"
+      ],
+      "CM07": [
+        "Environmental"
+      ],
+      "CM08": [],
+      "CM09": [],
+      "CM10": [
+        "Environmental"
+      ],
+      "CM11": [
+        "Productive"
+      ],
+      "OR01": [
+        "Environmental"
+      ],
+      "OR02": [
+        "Environmental"
+      ],
+      "OR03a": [
+        "Productive"
+      ],
+      "OR03b": []
+    },
+    "interpretation": "Candidate links are held strictly outside the annotation UI for post-hoc analytical testing only. Never sum links across co-triggered codes or shared_cue_groups into an unvalidated multifunctionality score. Validate against external functional outcomes.",
+    "scientific_threshold_grounding": {
+      "CM05_field_boundaries": "Grounded in Eurostat LUCAS Landscape Features & EU CAP GAEC 8 (<5-20 m width, >=20 m length, <0.5 ha patch, >=3 m buffer strips); operationalized pragmatically for single photos as legible foreground/midground agricultural/riparian linear features excluding roadside verges (LC03) and distant horizon treelines (LC17).",
+      "BF21_vs_BF07_guardrails": "Grounded in Mapillary Vistas (construction--barrier--guard-rail vs. fence) and OpenStreetMap (barrier=guard_rail vs. barrier=fence): vehicular crash barriers belong to road infrastructure (BF07), never parcel enclosures (BF21).",
+      "BF15_recreation_cues": "Grounded in CES visual content analysis best practice (Oteros-Rozas et al. 2018; Tenerelli et al. 2016; Van Zanten et al. 2016): accept objective signage OR diagnostic dedicated recreation/lodging hardware while barring scenic-view inference.",
+      "CM08_disturbance_scale": "Grounded in ICP Forests Level II (individual deadwood CWD) vs. FAO FRA / LUCAS stand- and slope-level disturbance thresholds: exclude single isolated fallen logs and single-rut cracks so CM08 tracks ecologically consequential disturbance events.",
+      "LC03_vs_LUCAS_B55_observability": "Empirical finding from the 500-image pilot (n=80 blinded LUCAS 2022 sites): sown temporary grass leys (LUCAS B55) are visually indistinguishable from permanent grassland (E20) in single snapshots and must remain LC03 in Layer 1 (temporal observability limit requiring multi-temporal EO/LUCAS in Layer 2).",
+      "sampling_and_priority_standard": "Grounded in Olofsson et al. (2014) and Stehman (2014): combine a probability-stratified core sample (unbiased continental prevalence) with an embedding/attribute rare-class enrichment stratum (~50-100 targeted positives per rare class), tracked with inverse-probability stratum weights and allocated via hidden server-side priority scheduling."
+    },
+    "compass_polarity_policy": "Every candidate Compass link carries an explicit role: `positive_enabling` (supports function), `negative_pressure` (degradation, disuse, or disturbance acting against function — NEVER summed into positive multifunctionality counts), or `context_neutral` (transport connectivity, bare surface, or unresolved modifier validated only as a covariate). For BF09, BF14, BF15, and BF18, use subtype-level links.",
+    "compass_negative_pressures": {
+      "CM03": {
+        "dimension": "Residential",
+        "role": "negative_pressure",
+        "note": "Physical deterioration/disuse"
+      },
+      "CM04": {
+        "dimension": "Residential",
+        "role": "negative_pressure",
+        "note": "Major structural collapse/damage"
+      },
+      "CM08": {
+        "dimension": "Environmental",
+        "role": "negative_pressure",
+        "note": "Stand/slope disturbance or drought/fire"
+      },
+      "CM09": {
+        "dimension": "Environmental",
+        "role": "negative_pressure",
+        "note": "Litter, illegal dumping, or discharge"
+      }
+    },
+    "candidate_compass_links_by_subtype": {
+      "BF09:rail_track_only": [],
+      "BF09:rail_station_or_platform": [
+        "Residential"
+      ],
+      "BF09:bus_or_tram_stop": [
+        "Residential"
+      ],
+      "BF09:passenger_ferry_terminal": [
+        "Residential"
+      ],
+      "BF14:working_port_or_fishing_harbour": [
+        "Productive"
+      ],
+      "BF14:aquaculture_or_fishing_structure": [
+        "Productive"
+      ],
+      "BF14:recreational_marina": [
+        "Recreational"
+      ],
+      "BF14:simple_quay_pier_or_lighthouse": [],
+      "BF15:lodging_or_camping": [
+        "Recreational"
+      ],
+      "BF15:signage_or_waymark": [
+        "Recreational"
+      ],
+      "BF15:cableway_ski_or_refuge": [
+        "Recreational"
+      ],
+      "BF15:park_picnic_or_sport": [
+        "Residential",
+        "Recreational"
+      ],
+      "BF18:wind_turbine": [
+        "Productive"
+      ],
+      "BF18:ground_mounted_solar": [
+        "Productive"
+      ],
+      "BF18:rooftop_solar": [
+        "Residential",
+        "Productive"
+      ],
+      "BF18:other_renewable": [
+        "Productive"
+      ]
+    },
+    "regional_stratification_notes": {
+      "LC01_conifer_forestry": "In Nordic/Boreal/Alpine/Landes regions, LC01:conifer often represents Productive commercial timber forestry; never treat LC01 as purely conservation Environmental without regional stratification.",
+      "viewpoint_support": "Always stratify single-photo multifunctionality by VP_GROUND/VP_ROAD_CORRIDOR vs. VP_ELEVATED/VP_AERIAL because oblique aerial frames span much larger viewsheds."
+    }
+  },
+  "migration": {
+    "from": "3.1.1-nature-benchmark",
+    "intermediate_reference": "3.2.0-astra-audit",
+    "added_features": [
+      "LC15",
+      "LC16",
+      "LC17",
+      "LC18",
+      "BF19",
+      "BF20",
+      "BF21",
+      "AC11",
+      "CM11",
+      "OR03c"
+    ],
+    "added_quality_codes": [
+      "QA00"
+    ],
+    "required_subtype_parents": [
+      "LC04",
+      "LC05",
+      "BF09",
+      "BF14",
+      "BF15",
+      "BF18",
+      "CM05",
+      "CM08"
+    ],
+    "goldilocks_summary": "Adopts all 11 new classes, observable-only definitions, and 5 blind-referee fixes from v3.2.0/v3.2.1 while trimming subtype bloat by 60% (303 -> 120 options across 22 classes instead of 57) to protect human annotation speed and recall.",
+    "from_intermediate": "3.2.1-goldilocks-pilot",
+    "v322_empirical_pilot_fixes": [
+      "CM05 tightened (v3.2.1 lowest IRR kappa=0.315): excluded roadside grass verges and distant horizon treelines.",
+      "BF21 tightened (9.2% of worker friction notes): excluded highway crash guardrails, Jersey medians, and traffic bollards.",
+      "BF15 tightened (kappa=0.559): accepted unmistakable physical recreation/lodging clusters (e.g. A-frame holiday cabins, picnic tables) alongside signage.",
+      "CM08 tightened (10.2% friction): added stand/slope-level scale rule excluding single fallen logs and 1-rut clay cracks.",
+      "BF03/BF20 & CM01 tightened (14.6% / 14.3% friction): clarified legible residential cues vs. unresolved manors/distant roofs and foreground/midground craft fabric."
+    ],
+    "from_v322": "3.2.2-pilot-hardened",
+    "consolidated_in_v323": {
+      "AC03": "AC01:forestry_work",
+      "AC04": "AC01:fishing_or_aquaculture",
+      "AC05": "AC01:construction_or_extraction",
+      "AC08": "AC07",
+      "OR03c": "OR03b:role_unclear"
+    },
+    "v323_dual_peer_review_fixes": [
+      "Added 5 required Blue Economy subtypes to BF14 (working ports, marinas, aquaculture/fishing huts, quays/lighthouses) — closes coastal Europe blind spot with 0 new cards.",
+      "Added Stage-0 non-exclusive `historic_or_archival_photo` flag to keep 19th/20th-century B&W scans out of 2020s land-cover baselines.",
+      "Added cut/milled peat extraction to BF13 (EU Nature Restoration Law Art. 11) and renamed BF15 alpine subtype to `cableway_ski_or_refuge` (all-season gondolas + lookout towers).",
+      "Consolidated 5 dead/near-zero cards (67 -> 62 Layer-1 classes + QA00 footer valve): AC01/03/04/05 -> AC01, AC08 -> AC07, OR03b+OR03c -> OR03b.",
+      "Pruned underpowered subtypes (120 -> 86; required subtype parents 12 -> 8): BF05/BF06/LC06 made optional, AC02 subtypes removed, sparse chips collapsed in BF15/CM05/CM08/LC05/BF18, redundant type_unclear removed on optional parents.",
+      "Added explicit '2-Second Legibility / Non-Speck Rule' and fixed 6 residual v3.2.2 IRR boundaries (CM08 waste-burn/dark-peat, CM05 Atlantic bocage hedgebanks & dehesa/montado, LC17 forest edge, CM06 roadside grass swales, LC08 embedded marsh pools, BF19 traffic signs & walkways; BF17 historic mills; CM10 sanitary landfills; CM07 hunting blinds).",
+      "Unlocked CM05 in PG_OUTDOOR_CLOSEUP and made viewpoint optional on close-ups.",
+      "Fixed hidden research_metadata polarity (`negative_pressure` for CM03/04/08/09), neutralized road-corridor circularity, added subtype-level Compass links for BF09/BF14/BF15/BF18, and documented all 8 merged shared_cue_groups."
+    ]
+  }
+}

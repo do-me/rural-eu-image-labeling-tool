@@ -54,6 +54,7 @@ class AnnotationSaveRequest(BaseModel):
     dominant_code: str | None = Field(default=None, max_length=32)
     flagged_uncertain: bool = False
     unmapped_feature: bool = False
+    historic_or_archival_photo: bool = False
     notes: str = Field(default="", max_length=600)
     elapsed_ms: int = Field(default=0, ge=0)
 
@@ -159,6 +160,7 @@ def _build_workspace_response(
                 k: sorted(v) for k, v in rules["restricted_gates"].items()
             },
             "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
+            "viewpoint_optional_gates": sorted(rules["viewpoint_optional_gates"]),
             "required_subtype_parents": sorted(rules["required_subtypes"]),
             "exclusive_fallback_codes": sorted(rules["exclusive_fallback_codes"]),
         },

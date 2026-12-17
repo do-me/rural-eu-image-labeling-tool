@@ -18,6 +18,7 @@ const state = {
   nonOutdoorGates: new Set(),
   restrictedGates: new Map(),
   requiresLayer1Gates: new Set(),
+  viewpointOptionalGates: new Set(),
   requiredSubtypeParents: new Set(),
   exclusiveFallbackCodes: new Set(["QA00"]),
   defaultUsabilityCode: "",
@@ -30,8 +31,11 @@ const state = {
   savedByImageId: {},
   selected: new Map(),
   dominantCode: "",
+  dominantExplicit: false,
+  visitedTabs: new Set(["0"]),
+  omissionNudgeDismissedFor: null,
   activeTab: "0",
-  showExamples: storageGet(localStorage, "rl_show_examples") === "true",
+  showExamples: storageGet(localStorage, "rl_show_examples") !== "false",
   imageOpenedAt: Date.now(),
   saving: false,
   dirty: false,
@@ -99,6 +103,7 @@ const els = {
 
   usabilityOptions: byId("usabilityOptions"),
   viewpointFieldset: byId("viewpointFieldset"),
+  viewpointReqStar: byId("viewpointReqStar"),
   viewpointOptions: byId("viewpointOptions"),
   selectedCountBadge: byId("selectedCountBadge"),
   selectedList: byId("selectedList"),
@@ -116,9 +121,11 @@ const els = {
   layer1ScrollArea: byId("layer1ScrollArea"),
   statusBanner: byId("statusBanner"),
   closeupLockNotice: byId("closeupLockNotice"),
+  historicArchival: byId("historicArchival"),
   flagUncertain: byId("flagUncertain"),
   unmappedFeature: byId("unmappedFeature"),
   notesInput: byId("notesInput"),
+  qa00FooterBtn: byId("qa00FooterBtn"),
   prevAxisBtn: byId("prevAxisBtn"),
   nextAxisBtn: byId("nextAxisBtn"),
   resetBtn: byId("resetBtn"),
@@ -222,6 +229,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   const rules = data.taxonomy_rules || {};
   state.nonOutdoorGates = new Set(rules.non_outdoor_gates || []);
   state.requiresLayer1Gates = new Set(rules.requires_layer1_gates || []);
+  state.viewpointOptionalGates = new Set(rules.viewpoint_optional_gates || []);
   state.requiredSubtypeParents = new Set(rules.required_subtype_parents || []);
   state.exclusiveFallbackCodes = new Set(rules.exclusive_fallback_codes || ["QA00"]);
   state.restrictedGates = new Map(Object.entries(rules.restricted_gates || {}).map(([k, arr]) => [k, new Set(arr)]));

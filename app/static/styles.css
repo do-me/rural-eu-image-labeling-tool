@@ -1131,6 +1131,12 @@
     color: var(--text);
   }
 
+  .axis-tab.is-visited .tab-num {
+    background: var(--ok-bg);
+    border-color: var(--ok-text);
+    color: var(--ok-text);
+  }
+
   .axis-tab.has-hits .tab-num {
     background: var(--accent);
     border-color: var(--accent);
@@ -1269,6 +1275,40 @@
     border-radius: 4px;
     background: var(--warn-bg);
     color: var(--warn-text);
+  }
+
+  .cert-pill-btn {
+    margin-inline-start: auto;
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.08rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: var(--surface);
+    color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .cert-pill-btn.is-probable {
+    border-color: var(--warn-text);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+  }
+
+  .qa00-btn.is-active {
+    background: var(--err-bg);
+    border-color: var(--err-text);
+    color: var(--err-text);
+  }
+
+  .dominant-prompt-warn {
+    font-size: 0.72rem;
+    font-weight: 650;
+    color: var(--warn-text);
+    margin: 0.25rem 0 0;
+    inline-size: 100%;
   }
 
   .tax-def-short {

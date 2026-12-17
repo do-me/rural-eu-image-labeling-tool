@@ -143,6 +143,36 @@ async function postAnnotation(ctx, payload, meta, uiHooks) {
   return ok;
 }
 
+function checkUnvisitedAxisNudge(state, payload, sentImageId, uiHooks) {
+  if (
+    !state.requiresLayer1Gates.has(payload.stage0_usability) ||
+    payload.labels.QA00 ||
+    state.omissionNudgeDismissedFor === sentImageId ||
+    !state.visitedTabs
+  ) {
+    return false;
+  }
+  const missingAxes = [
+    { idx: "1", name: "Built" },
+    { idx: "3", name: "Condition" },
+  ].filter(
+    ({ idx }) =>
+      Number(idx) < (state.taxonomy?.axes?.length || 0) &&
+      !state.visitedTabs.has(idx) &&
+      !(state.taxonomy.axes[Number(idx)].labels || []).some((l) => state.selected.has(l.code))
+  );
+  if (missingAxes.length === 0) return false;
+  state.omissionNudgeDismissedFor = sentImageId;
+  const first = missingAxes[0];
+  const names = missingAxes.map((a) => a.name).join(" / ");
+  uiHooks.showBanner(
+    `Quick check: you haven't opened ${names} yet. Open ${first.name} or click Confirm again to submit anyway.`,
+    "err",
+    { label: `Open ${first.name}`, onClick: () => uiHooks.selectTab(first.idx) }
+  );
+  return true;
+}
+
 export async function executeAnnotationSave(ctx, options, uiHooks) {
   const { advanceNext = false, isAuto = false } = options || {};
   const { state, els } = ctx;
@@ -203,6 +233,10 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   if (!isAuto && err) {
     uiHooks.showBanner(err.msg, "err");
     if (err.focusEl) err.focusEl.focus();
+    return false;
+  }
+
+  if (!isAuto && checkUnvisitedAxisNudge(state, draftCheckPayload, sentImageId, uiHooks)) {
     return false;
   }
 

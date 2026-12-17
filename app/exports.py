@@ -33,6 +33,7 @@ PARQUET_SCHEMA = pa.schema(
         ("dominant_code", pa.string()),
         ("flagged_uncertain", pa.bool_()),
         ("unmapped_feature", pa.bool_()),
+        ("historic_or_archival_photo", pa.bool_()),
         ("notes", pa.string()),
         ("elapsed_ms", pa.int64()),
         ("revision", pa.int32()),
@@ -87,6 +88,9 @@ def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> 
         columns["dominant_code"].append(r["dominant_code"])
         columns["flagged_uncertain"].append(bool(r["flagged_uncertain"]))
         columns["unmapped_feature"].append(bool(r.get("unmapped_feature", False)))
+        columns["historic_or_archival_photo"].append(
+            bool(r.get("historic_or_archival_photo", False))
+        )
         columns["notes"].append(str(r.get("notes", "")))
         columns["elapsed_ms"].append(int(r.get("elapsed_ms", 0)))
         columns["revision"].append(int(r.get("revision", 1)))

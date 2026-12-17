@@ -145,7 +145,7 @@ async def _parse_campaign_form(
         )
     description = str(form.get("description") or "").strip()[:600]
     batch_size = _parse_int_field(
-        form.get("batch_size"), 200, "batch_size", 1, min(10_000, cfg.max_upload_files)
+        form.get("batch_size"), 50, "batch_size", 1, min(10_000, cfg.max_upload_files)
     )
     irr_count = _parse_int_field(
         form.get("irr_count"), 0, "irr_count", 0, cfg.max_upload_files
@@ -295,6 +295,7 @@ def _register_lease_routes(
             return {"ok": True, "campaign_id": cid, **res}
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
     @router.post(
         "/api/admin/campaigns/{campaign_id}/release-stale",
         dependencies=[Depends(require_admin)],

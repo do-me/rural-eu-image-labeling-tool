@@ -71,7 +71,8 @@ function buildTabPanel(axisIdx, active) {
 
 export function buildDynamicTabs(state, els, selectTab) {
   const axes = state.taxonomy.axes || [];
-  const totalClasses = axes.reduce((acc, ax) => acc + (ax.labels || []).length, 0);
+  const countVis = (ax) => (ax.labels || []).filter((l) => l.ui_placement !== "footer_safety_valve").length;
+  const totalClasses = axes.reduce((acc, ax) => acc + countVis(ax), 0);
   els.layer1Heading.textContent = `Layer 1: Visible features (${axes.length} axes, ${totalClasses} classes)`;
   els.axisTablist.textContent = "";
   els.tabPanelsHost.textContent = "";
@@ -79,7 +80,7 @@ export function buildDynamicTabs(state, els, selectTab) {
   axes.forEach((axis, idx) => {
     const shortName = GRANULAR_AXIS_SHORT[axis.id] || axis.label.split(":")[0].slice(0, 16);
     els.axisTablist.appendChild(
-      buildTabButton(`tab-${idx}`, String(idx), shortName, `0/${axis.labels.length}`, String(idx + 1))
+      buildTabButton(`tab-${idx}`, String(idx), shortName, `0/${countVis(axis)}`, String(idx + 1))
     );
     els.tabPanelsHost.appendChild(buildTabPanel(String(idx), idx === 0));
   });
@@ -198,12 +199,21 @@ export function renderSelectedSummary(state, els, onDominantChange, onCertaintyC
 
   if (state.selected.size === 0) {
     state.dominantCode = "";
+    state.dominantExplicit = false;
     const p = document.createElement("p");
     p.className = "empty-note";
     p.textContent = "Check visible features across the axes on the right.";
     els.selectedList.appendChild(p);
-    els.dominantNone.checked = true;
+    els.dominantNone.checked = false;
     return;
+  }
+
+  if (state.selected.size === 1) {
+    const [onlyCode] = state.selected.keys();
+    if (state.dominantCode !== onlyCode) {
+      state.dominantCode = onlyCode;
+      state.dominantExplicit = true;
+    }
   }
 
   for (const [code, entry] of state.selected.entries()) {
@@ -246,5 +256,11 @@ export function renderSelectedSummary(state, els, onDominantChange, onCertaintyC
     }
     els.selectedList.appendChild(chip);
   }
-  els.dominantNone.checked = state.dominantCode === "";
+  els.dominantNone.checked = state.dominantCode === "" && Boolean(state.dominantExplicit);
+  if (state.selected.size >= 2 && !state.dominantCode && !state.dominantExplicit) {
+    const warn = document.createElement("p");
+    warn.className = "dominant-prompt-warn";
+    warn.textContent = "Pick one dominant feature above or click 'No single dominant'.";
+    els.selectedList.appendChild(warn);
+  }
 }

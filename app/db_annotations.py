@@ -59,12 +59,14 @@ def _upsert_annotation_row(
         INSERT INTO annotations (
             session_id, campaign_id, image_id, blind_id, batch, labeler_key, labeler_name,
             attempt_no, stage0_usability, stage0_viewpoint, labels_json, dominant_code,
-            flagged_uncertain, unmapped_feature, status, notes, elapsed_ms, revision, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            flagged_uncertain, unmapped_feature, historic_or_archival_photo, status, notes,
+            elapsed_ms, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(session_id, image_id) DO UPDATE SET
             stage0_usability = excluded.stage0_usability, stage0_viewpoint = excluded.stage0_viewpoint,
             labels_json = excluded.labels_json, dominant_code = excluded.dominant_code,
             flagged_uncertain = excluded.flagged_uncertain, unmapped_feature = excluded.unmapped_feature,
+            historic_or_archival_photo = excluded.historic_or_archival_photo,
             status = excluded.status, notes = excluded.notes,
             elapsed_ms = excluded.elapsed_ms, revision = excluded.revision, updated_at = excluded.updated_at
         """,
@@ -83,6 +85,7 @@ def _upsert_annotation_row(
             cleaned["dominant_code"],
             1 if cleaned["flagged_uncertain"] else 0,
             1 if cleaned.get("unmapped_feature") else 0,
+            1 if cleaned.get("historic_or_archival_photo") else 0,
             str(cleaned.get("status", "submitted")),
             cleaned["notes"],
             int(cleaned["elapsed_ms"]),

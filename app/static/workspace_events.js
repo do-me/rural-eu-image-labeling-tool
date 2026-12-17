@@ -61,11 +61,15 @@ function bindFormAndTaxonomyControls(state, els, actions) {
   els.dominantNone.addEventListener("change", () => {
     if (els.dominantNone.checked) {
       state.dominantCode = "";
+      state.dominantExplicit = true;
       actions.markDirty();
+      actions.refreshTaxonomyViews();
     }
   });
+  if (els.historicArchival) els.historicArchival.addEventListener("change", () => actions.markDirty());
   els.flagUncertain.addEventListener("change", () => actions.markDirty());
   if (els.unmappedFeature) els.unmappedFeature.addEventListener("change", () => actions.markDirty());
+  if (els.qa00FooterBtn) els.qa00FooterBtn.addEventListener("click", () => actions.toggleQa00());
   els.notesInput.addEventListener("input", () => actions.markDirty(550));
   els.notesInput.addEventListener("blur", () => {
     if (state.dirty) void actions.flushAutoSave();
@@ -80,8 +84,12 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     if (item && state.session) clearLocalDraft(state.session.session_id, item.image_id);
     state.selected.clear();
     state.dominantCode = "";
+    state.dominantExplicit = false;
+    state.visitedTabs = new Set(["0"]);
+    state.omissionNudgeDismissedFor = null;
     setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
     setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
+    if (els.historicArchival) els.historicArchival.checked = false;
     els.flagUncertain.checked = false;
     if (els.unmappedFeature) els.unmappedFeature.checked = false;
     els.notesInput.value = "";

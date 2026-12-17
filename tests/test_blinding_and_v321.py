@@ -76,23 +76,20 @@ def test_blinding_strips_compass_metadata_and_irr_flags(tmp_path: Path) -> None:
         for img in ws["images"]:
             assert "requires_double_annotation" not in img
 
-        # Default v3.2.1 taxonomy honors explicit require_subtype strictly (12 parents, not 6 legacy).
+        # Default v3.2.3 taxonomy honors explicit require_subtype strictly (8 required parents).
         req_parents = set(ws["taxonomy_rules"]["required_subtype_parents"])
         assert req_parents == {
             "LC04",
             "LC05",
-            "LC06",
-            "BF05",
-            "BF06",
             "BF09",
-            "BF11b",
+            "BF14",
             "BF15",
             "BF18",
-            "AC02",
             "CM05",
             "CM08",
         }
         assert "QA00" in ws["taxonomy_rules"]["exclusive_fallback_codes"]
+        assert "PG_OUTDOOR_CLOSEUP" in ws["taxonomy_rules"]["viewpoint_optional_gates"]
 
 
 def test_draft_autosave_vs_submitted_completion_and_exports(tmp_path: Path) -> None:
@@ -289,7 +286,7 @@ def test_explicit_require_subtype_false_overrides_legacy_defaults(
         assert ok.status_code == 200, ok.text
 
 
-def test_hidden_priority_scheduling_and_v322_default(tmp_path: Path) -> None:
+def test_hidden_priority_scheduling_and_v323_default(tmp_path: Path) -> None:
     app = create_app(Settings.from_env(data_dir_override=tmp_path))
     with TestClient(app) as client:
         _login_admin(client, app.state.settings.admin_token)
@@ -320,7 +317,92 @@ def test_hidden_priority_scheduling_and_v322_default(tmp_path: Path) -> None:
             },
         ).json()["session"]
         ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
-        assert ws["taxonomy"]["version"] == "3.2.2-pilot-hardened"
+        assert ws["taxonomy"]["version"] == "3.2.3-freeze-candidate"
         got_ids = [im["image_id"] for im in ws["images"]]
         assert got_ids == [imgs_db[4]["image_id"], imgs_db[3]["image_id"]]
         assert all("priority" not in im for im in ws["images"])
+
+
+def test_v323_historic_flag_closeup_optional_vp_and_bf14_subtypes(
+    tmp_path: Path,
+) -> None:
+    app = create_app(Settings.from_env(data_dir_override=tmp_path))
+    with TestClient(app) as client:
+        _login_admin(client, app.state.settings.admin_token)
+        camp = _upload_campaign(client, "v323-features-test", count=2)
+        cid = camp["id"]
+        sess = client.post(
+            "/api/sessions/start",
+            json={
+                "campaign_id": cid,
+                "labeler_name": "V323Rater",
+                "mode": "continue",
+                "requested_count": 2,
+            },
+        ).json()["session"]
+        sid = sess["session_id"]
+        imgs = client.get(f"/api/sessions/{sid}/workspace").json()["images"]
+
+        # 1. BF14 requires a Blue Economy subtype under v3.2.3.
+        bad_bf14 = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[0]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_SCENE",
+                "stage0_viewpoint": "VP_GROUND",
+                "labels": {"BF14": {"certainty": "clear", "subtypes": []}},
+            },
+        )
+        assert bad_bf14.status_code == 400
+
+        # 2. Valid BF14 + historic_or_archival_photo flag persists across SQLite, JSON, and Parquet.
+        ok_bf14 = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[0]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_SCENE",
+                "stage0_viewpoint": "VP_GROUND",
+                "labels": {
+                    "BF14": {
+                        "certainty": "clear",
+                        "subtypes": ["aquaculture_or_fishing_structure"],
+                    },
+                    "AC01": {"certainty": "probable", "subtypes": ["forestry_work"]},
+                },
+                "dominant_code": "BF14",
+                "historic_or_archival_photo": True,
+            },
+        )
+        assert ok_bf14.status_code == 200, ok_bf14.text
+        assert ok_bf14.json()["saved"]["historic_or_archival_photo"] is True
+
+        # 3. PG_OUTDOOR_CLOSEUP allows null viewpoint and unlocks CM05 dry-stone wall close-ups.
+        ok_closeup = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[1]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_CLOSEUP",
+                "stage0_viewpoint": None,
+                "labels": {
+                    "CM05": {
+                        "certainty": "clear",
+                        "subtypes": ["dry_stone_or_field_wall"],
+                    }
+                },
+                "dominant_code": "CM05",
+            },
+        )
+        assert ok_closeup.status_code == 200, ok_closeup.text
+        assert ok_closeup.json()["saved"]["stage0_viewpoint"] is None
+
+        # 4. Parquet export includes historic_or_archival_photo column.
+        pq_resp = client.get(f"/api/admin/export/parquet?campaign_id={cid}")
+        assert pq_resp.status_code == 200
+        tbl = pq.read_table(io.BytesIO(pq_resp.content))
+        assert tbl["historic_or_archival_photo"].to_pylist() == [True, False]

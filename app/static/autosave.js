@@ -1,0 +1,241 @@
+// Always-on auto-save scheduler, single-flight coalescing, save POST flow, and tab-close beacon
+
+import {
+  buildAnnotationPayload,
+  clearLocalDraft,
+  saveLocalDraft,
+  validateAnnotationPayload,
+} from "/static/drafts.js";
+import { fetchJson } from "/static/theme.js";
+
+const PILL_CLASS_MAP = {
+  ok: "badge badge-ok",
+  saving: "badge badge-accent",
+  err: "badge badge-err",
+  muted: "badge badge-muted",
+};
+
+export function setAutoSaveIndicator(els, text, variant = "muted") {
+  if (!els.autosavePill) return;
+  els.autosavePill.textContent = text;
+  els.autosavePill.className = PILL_CLASS_MAP[variant] || PILL_CLASS_MAP.muted;
+}
+
+export function formatTimeShort(date = new Date()) {
+  return date.toTimeString().slice(0, 8);
+}
+
+export function shortIncompleteReason(msg) {
+  const lower = (msg || "").toLowerCase();
+  if (lower.includes("subtype")) return "select subtype";
+  if (lower.includes("viewpoint")) return "select viewpoint";
+  if (lower.includes("layer 1")) return "select feature";
+  if (lower.includes("usability")) return "select gate";
+  return "incomplete";
+}
+
+async function postAnnotation(ctx, payload, meta, uiHooks) {
+  const { state, els } = ctx;
+  const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId, baseRevision } = meta;
+
+  state.saving = true;
+  if (!isAuto) {
+    els.saveNextBtn.disabled = true;
+    els.saveStayBtn.disabled = true;
+  }
+  setAutoSaveIndicator(els, isAuto ? "Auto-saving..." : "Saving...", "saving");
+
+  let ok = false;
+  try {
+    const data = await fetchJson("/api/annotations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (state.session?.session_id !== sentSessionId) return false;
+
+    ok = true;
+    state.savedByImageId[sentImageId] = data.saved;
+    const stillUnchanged = state.editSeq === sentEditSeq;
+    const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
+    if (stillUnchanged) {
+      clearLocalDraft(sentSessionId, sentImageId);
+      state.dirty = false;
+      state.pendingRequestId = null;
+    }
+    uiHooks.updateProgressUI();
+
+    if (stillSameImage) {
+      els.savedBadge.textContent = `Saved (${data.saved.stage0_usability.replace("PG_", "")})`;
+      els.savedBadge.className = "badge badge-ok";
+      setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Saved"} ${formatTimeShort()}`, "ok");
+    }
+
+    if (!isAuto && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
+      state.currentIndex += 1;
+      uiHooks.loadCurrentImage();
+      uiHooks.showBanner(
+        `Saved ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
+        "ok"
+      );
+    } else if (!isAuto && stillSameImage) {
+      uiHooks.showBanner(
+        `Saved ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
+        "ok"
+      );
+    }
+  } catch (e) {
+    if (!e.status || e.status >= 500 || e.status === 408 || e.status === 429) {
+      saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
+      setAutoSaveIndicator(els, "Offline draft", "err");
+      uiHooks.showBanner(`${e.message} Draft cached in browser.`, "err", () =>
+        executeAnnotationSave(ctx, { advanceNext, isAuto: false }, uiHooks)
+      );
+    } else {
+      state.pendingRequestId = null;
+      setAutoSaveIndicator(els, "Save failed", "err");
+      uiHooks.showBanner(e.message, "err");
+    }
+  } finally {
+    state.saving = false;
+    state.inFlightSavePromise = null;
+    const hasItems = state.filtered.length > 0;
+    els.saveNextBtn.disabled = !hasItems;
+    els.saveStayBtn.disabled = !hasItems;
+
+    const sameTarget =
+      state.session?.session_id === sentSessionId && state.filtered[state.currentIndex]?.image_id === sentImageId;
+    if (sameTarget && (state.autosaveQueued || (state.dirty && state.editSeq !== sentEditSeq))) {
+      state.autosaveQueued = false;
+      ctx.autoSave.schedule(50);
+    }
+  }
+  return ok;
+}
+
+export async function executeAnnotationSave(ctx, options, uiHooks) {
+  const { advanceNext = false, isAuto = false } = options || {};
+  const { state, els } = ctx;
+  if (state.filtered.length === 0 || !state.session) return false;
+
+  if (!isAuto) {
+    ctx.autoSave.cancel();
+    if (state.inFlightSavePromise) await state.inFlightSavePromise;
+  } else if (state.saving) {
+    state.autosaveQueued = true;
+    return false;
+  }
+
+  const item = state.filtered[state.currentIndex];
+  if (!item) return false;
+
+  if (!isAuto && advanceNext && !state.dirty && state.savedByImageId[item.image_id]) {
+    const totalSaved = Object.keys(state.savedByImageId).length;
+    if (state.currentIndex < state.filtered.length - 1) {
+      const prevBlind = item.blind_id;
+      state.currentIndex += 1;
+      uiHooks.loadCurrentImage();
+      uiHooks.showBanner(
+        `Saved ${prevBlind} (${totalSaved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
+        "ok"
+      );
+    } else {
+      uiHooks.showBanner(
+        `Saved ${item.blind_id} (${totalSaved} total in Attempt #${state.session.attempt_no}).`,
+        "ok"
+      );
+    }
+    return true;
+  }
+
+  if (!isAuto) uiHooks.hideBanner();
+  const payload = buildAnnotationPayload(state, els);
+  const sentEditSeq = state.editSeq;
+  const sentSessionId = state.session.session_id;
+  const sentImageId = payload.image_id;
+  const baseRevision = state.savedByImageId[sentImageId]?.revision || 0;
+
+  const tabSwitcher = isAuto ? () => {} : uiHooks.selectTab;
+  const err = validateAnnotationPayload(payload, state, els, tabSwitcher);
+  if (err) {
+    if (isAuto) {
+      saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
+      setAutoSaveIndicator(els, `Draft local (${shortIncompleteReason(err.msg)})`, "muted");
+      return false;
+    }
+    uiHooks.showBanner(err.msg, "err");
+    if (err.focusEl) err.focusEl.focus();
+    return false;
+  }
+
+  const promise = postAnnotation(
+    ctx,
+    payload,
+    { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId, baseRevision },
+    uiHooks
+  );
+  state.inFlightSavePromise = promise;
+  return promise;
+}
+
+export function createAutoSaveManager(state, els, runSave) {
+  let timerId = null;
+
+  function cancel() {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    state.autosaveQueued = false;
+  }
+
+  async function triggerAutoSave() {
+    timerId = null;
+    if (!state.session || state.filtered.length === 0 || !state.dirty) return false;
+    if (state.saving) {
+      state.autosaveQueued = true;
+      return false;
+    }
+    return runSave({ advanceNext: false, isAuto: true });
+  }
+
+  function schedule(delayMs = 180) {
+    if (timerId !== null) window.clearTimeout(timerId);
+    if (!state.session || state.filtered.length === 0) return;
+    setAutoSaveIndicator(els, "Pending save...", "muted");
+    timerId = window.setTimeout(() => {
+      void triggerAutoSave();
+    }, delayMs);
+  }
+
+  async function flush() {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    if (state.inFlightSavePromise) await state.inFlightSavePromise;
+    if (state.dirty && state.session && state.filtered.length > 0) {
+      await runSave({ advanceNext: false, isAuto: true });
+    }
+    if (state.inFlightSavePromise) await state.inFlightSavePromise;
+    return !state.dirty;
+  }
+
+  function flushBeacon() {
+    if (!state.dirty || !state.session || state.filtered.length === 0) return;
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    const payload = buildAnnotationPayload(state, els);
+    const baseRev = state.savedByImageId[payload.image_id]?.revision || 0;
+    saveLocalDraft(state.session.session_id, payload.image_id, payload, baseRev);
+    const err = validateAnnotationPayload(payload, state, els, () => {});
+    if (!err && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+      navigator.sendBeacon("/api/annotations", blob);
+    }
+  }
+
+  return { cancel, schedule, flush, flushBeacon };
+}

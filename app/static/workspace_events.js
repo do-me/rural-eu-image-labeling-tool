@@ -16,15 +16,15 @@ function bindViewerAndFilterControls(state, els, zoomCtrl, actions) {
   els.prevBtn.addEventListener("click", () => actions.moveImage(-1));
   els.nextBtn.addEventListener("click", () => actions.moveImage(1));
 
-  els.batchFilter.addEventListener("change", () => {
-    if (state.saving || !actions.confirmLeaveIfDirty()) {
+  els.batchFilter.addEventListener("change", async () => {
+    if (!(await actions.confirmLeaveOrFlush())) {
       els.batchFilter.value = state.batchFilter;
       return;
     }
     actions.rebuildQueue(null);
   });
-  els.statusFilter.addEventListener("change", () => {
-    if (state.saving || !actions.confirmLeaveIfDirty()) {
+  els.statusFilter.addEventListener("change", async () => {
+    if (!(await actions.confirmLeaveOrFlush())) {
       els.statusFilter.value = state.statusFilter;
       return;
     }
@@ -71,8 +71,11 @@ function bindFormAndTaxonomyControls(state, els, actions) {
       actions.markDirty();
     }
   });
-  els.flagUncertain.addEventListener("change", actions.markDirty);
-  els.notesInput.addEventListener("input", actions.markDirty);
+  els.flagUncertain.addEventListener("change", () => actions.markDirty());
+  els.notesInput.addEventListener("input", () => actions.markDirty(550));
+  els.notesInput.addEventListener("blur", () => {
+    if (state.dirty) void actions.flushAutoSave();
+  });
   els.notesInput.addEventListener("keydown", (e) => {
     if (!e.isComposing && e.key === "Enter" && !e.ctrlKey && !e.metaKey) e.preventDefault();
   });
@@ -87,7 +90,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
     els.flagUncertain.checked = false;
     els.notesInput.value = "";
-    actions.markDirty();
+    actions.markClearedNotSaved();
     actions.applyStage0Locking();
     actions.showBanner("Cleared current form (not saved yet).", "ok");
   });
@@ -133,8 +136,12 @@ function bindGlobalShortcuts(state, els, actions) {
       }
     }
   });
+  window.addEventListener("pagehide", () => {
+    if (!els.workspaceView.hidden) actions.flushBeacon();
+  });
   window.addEventListener("beforeunload", (e) => {
     if (state.dirty && !els.workspaceView.hidden) {
+      actions.flushBeacon();
       e.preventDefault();
       e.returnValue = "";
     }

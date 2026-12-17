@@ -758,6 +758,12 @@
     border-color: var(--accent);
   }
 
+  .badge-err {
+    background: var(--err-bg);
+    color: var(--err-text);
+    border-color: var(--err-text);
+  }
+
   .viewer-actions {
     display: flex;
     flex-wrap: wrap;
@@ -981,6 +987,10 @@
     margin: 0.1rem 0 0;
     font-size: 0.77rem;
     color: var(--muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
   .right-tools {

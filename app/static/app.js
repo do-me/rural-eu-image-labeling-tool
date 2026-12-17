@@ -31,6 +31,8 @@ const state = {
   saving: false,
   dirty: false,
   editSeq: 0,
+  autosaveQueued: false,
+  inFlightSavePromise: null,
   batchFilter: "all",
   statusFilter: "all",
   pendingRequestId: null,
@@ -83,6 +85,7 @@ const els = {
   annotationForm: document.getElementById("annotationForm"),
   layer1Heading: document.getElementById("layer1-heading"),
   axesSummaryText: document.getElementById("axesSummaryText"),
+  autosavePill: document.getElementById("autosavePill"),
   examplesSwitch: document.getElementById("examplesSwitch"),
   taxonomySearch: document.getElementById("taxonomySearch"),
   axisTablistWrap: document.getElementById("axisTablistWrap"),
@@ -324,8 +327,9 @@ function bindEntryControls() {
     els.labelerNameInput.select();
     els.labelerNameInput.focus();
   });
-  els.switchUserBtn.addEventListener("click", () => {
-    if (state.saving || !workspace.confirmLeaveIfDirty()) return;
+  els.switchUserBtn.addEventListener("click", async () => {
+    if (!(await workspace.confirmLeaveOrFlush())) return;
+    workspace.cancelAutoSave();
     state.pendingLookup = null;
     storageRemove(sessionStorage, "rl_active_session_id");
     document.title = "Rural EU Image Labeling Tool";

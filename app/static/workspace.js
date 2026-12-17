@@ -1,12 +1,11 @@
-// Annotation workspace state transitions, image loading, queue filtering, and save flow
+// Annotation workspace state transitions, image loading, queue filtering, and auto-save flow
 
 import {
-  buildAnnotationPayload,
-  clearLocalDraft,
-  loadLocalDraft,
-  saveLocalDraft,
-  validateAnnotationPayload,
-} from "/static/drafts.js";
+  createAutoSaveManager,
+  executeAnnotationSave,
+  setAutoSaveIndicator,
+} from "/static/autosave.js";
+import { clearLocalDraft, loadLocalDraft } from "/static/drafts.js";
 import { renderTaxonomyPanels } from "/static/taxonomy_cards.js";
 import {
   getSelectedRadio,
@@ -14,7 +13,6 @@ import {
   renderSelectedSummary,
   setSelectedRadio,
 } from "/static/taxonomy_ui.js";
-import { fetchJson } from "/static/theme.js";
 import { bindWorkspaceEvents } from "/static/workspace_events.js";
 
 function showBanner(els, message, type = "ok", retryCallback = null) {
@@ -201,9 +199,11 @@ function isDraftApplicable(draft, saved) {
 
 function loadCurrentImage(ctx) {
   const { state, els } = ctx;
+  ctx.autoSave.cancel();
   hideBanner(els);
   updateProgressUI(state, els);
   if (state.filtered.length === 0) {
+    setAutoSaveIndicator(els, "Auto-save on", "muted");
     resetEmptyWorkspace(state, els, () => refreshTaxonomyViews(ctx));
     return;
   }
@@ -249,81 +249,24 @@ function loadCurrentImage(ctx) {
     preload.src = nextItem.url;
   }
   if (useDraft) {
+    setAutoSaveIndicator(els, "Restored draft", "err");
     showBanner(els, "Restored unsaved offline draft for this image. Click Save to commit.", "err", () =>
-      saveAnnotation(ctx, false)
+      saveAnnotation(ctx, { advanceNext: false, isAuto: false })
     );
+  } else {
+    setAutoSaveIndicator(els, saved ? "Auto-save on (saved)" : "Auto-save on", saved ? "ok" : "muted");
   }
 }
 
-async function saveAnnotation(ctx, advanceNext) {
+function saveAnnotation(ctx, options = {}) {
   const { state, els } = ctx;
-  if (state.saving || state.filtered.length === 0) return;
-  hideBanner(els);
-  const payload = buildAnnotationPayload(state, els);
-  const err = validateAnnotationPayload(payload, state, els, (k, s) => selectTab(state, els, k, s));
-  if (err) {
-    showBanner(els, err.msg, "err");
-    if (err.focusEl) err.focusEl.focus();
-    return;
-  }
-
-  const sentEditSeq = state.editSeq;
-  const sentSessionId = state.session.session_id;
-  const sentImageId = payload.image_id;
-  const baseRevision = state.savedByImageId[sentImageId]?.revision || 0;
-
-  state.saving = true;
-  els.saveNextBtn.disabled = true;
-  els.saveStayBtn.disabled = true;
-  try {
-    const data = await fetchJson("/api/annotations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (state.session?.session_id !== sentSessionId) return;
-
-    state.savedByImageId[sentImageId] = data.saved;
-    const stillUnchanged = state.editSeq === sentEditSeq;
-    const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
-    if (stillUnchanged) {
-      clearLocalDraft(sentSessionId, sentImageId);
-      state.dirty = false;
-      state.pendingRequestId = null;
-    }
-    updateProgressUI(state, els);
-
-    if (advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
-      state.currentIndex += 1;
-      loadCurrentImage(ctx);
-      showBanner(
-        els,
-        `Saved ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
-        "ok"
-      );
-    } else if (stillSameImage) {
-      els.savedBadge.textContent = `Saved (${data.saved.stage0_usability.replace("PG_", "")})`;
-      els.savedBadge.className = "badge badge-ok";
-      showBanner(
-        els,
-        `Saved ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
-        "ok"
-      );
-    }
-  } catch (e) {
-    if (!e.status || e.status >= 500 || e.status === 408 || e.status === 429) {
-      saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
-      showBanner(els, `${e.message} Draft cached in browser.`, "err", () => saveAnnotation(ctx, advanceNext));
-    } else {
-      state.pendingRequestId = null;
-      showBanner(els, e.message, "err");
-    }
-  } finally {
-    state.saving = false;
-    const hasItems = state.filtered.length > 0;
-    els.saveNextBtn.disabled = !hasItems;
-    els.saveStayBtn.disabled = !hasItems;
-  }
+  return executeAnnotationSave(ctx, options, {
+    updateProgressUI: () => updateProgressUI(state, els),
+    loadCurrentImage: () => loadCurrentImage(ctx),
+    showBanner: (msg, type, retry) => showBanner(els, msg, type, retry),
+    hideBanner: () => hideBanner(els),
+    selectTab: (k, s) => selectTab(state, els, k, s),
+  });
 }
 
 function rebuildQueue(ctx, targetImageId = null) {
@@ -345,11 +288,10 @@ function rebuildQueue(ctx, targetImageId = null) {
   loadCurrentImage(ctx);
 }
 
-function jumpToBlindId(ctx) {
+async function jumpToBlindId(ctx) {
   const { state, els } = ctx;
-  if (state.saving) return;
   const raw = els.jumpInput.value.trim();
-  if (!raw || !ctx.confirmLeaveIfDirty()) return;
+  if (!raw || !(await ctx.confirmLeaveOrFlush())) return;
   const upper = raw.toUpperCase();
   const padded = /^\d+$/.test(raw) ? `RS_${raw.padStart(4, "0")}` : upper;
   const match = (i) =>
@@ -377,32 +319,47 @@ export function createWorkspaceController(state, els, zoomCtrl) {
   const ctx = {
     state,
     els,
-    markDirty() {
+    autoSave: null,
+    markDirty(delayMs = 180) {
       state.editSeq += 1;
       state.dirty = true;
       state.pendingRequestId = null;
+      if (ctx.autoSave) ctx.autoSave.schedule(delayMs);
     },
-    confirmLeaveIfDirty() {
-      return !state.dirty || window.confirm("You have unsaved edits on this image. Discard them and move on?");
+    async confirmLeaveOrFlush() {
+      if (state.dirty || state.saving) {
+        await ctx.autoSave.flush();
+      }
+      return !state.dirty || window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
     },
   };
+  ctx.autoSave = createAutoSaveManager(state, els, (opts) => saveAnnotation(ctx, opts));
 
   const actions = {
     applyStage0Locking: () => applyStage0Locking(ctx),
-    confirmLeaveIfDirty: () => ctx.confirmLeaveIfDirty(),
+    cancelAutoSave: () => ctx.autoSave.cancel(),
+    confirmLeaveOrFlush: () => ctx.confirmLeaveOrFlush(),
+    flushAutoSave: () => ctx.autoSave.flush(),
+    flushBeacon: () => ctx.autoSave.flushBeacon(),
     hideBanner: () => hideBanner(els),
     jumpToBlindId: () => jumpToBlindId(ctx),
-    markDirty: () => ctx.markDirty(),
-    moveImage: (delta) => {
-      if (state.saving) return;
+    markDirty: (delayMs) => ctx.markDirty(delayMs),
+    markClearedNotSaved() {
+      ctx.autoSave.cancel();
+      state.editSeq += 1;
+      state.dirty = true;
+      state.pendingRequestId = null;
+      setAutoSaveIndicator(els, "Cleared (not saved)", "muted");
+    },
+    moveImage: async (delta) => {
       const nextIdx = state.currentIndex + delta;
-      if (nextIdx < 0 || nextIdx >= state.filtered.length || !ctx.confirmLeaveIfDirty()) return;
+      if (nextIdx < 0 || nextIdx >= state.filtered.length || !(await ctx.confirmLeaveOrFlush())) return;
       state.currentIndex = nextIdx;
       loadCurrentImage(ctx);
     },
     rebuildQueue: (targetId) => rebuildQueue(ctx, targetId),
     refreshTaxonomyViews: () => refreshTaxonomyViews(ctx),
-    saveAnnotation: (advanceNext) => saveAnnotation(ctx, advanceNext),
+    saveAnnotation: (advanceNext) => saveAnnotation(ctx, { advanceNext, isAuto: false }),
     selectTab: (k, scroll) => selectTab(state, els, k, scroll),
     showBanner: (msg, type) => showBanner(els, msg, type),
   };

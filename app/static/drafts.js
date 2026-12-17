@@ -127,6 +127,7 @@ export function resetEmptyWorkspace(state, els, refreshViews) {
   state.selected.clear();
   state.dominantCode = "";
   state.dominantExplicit = false;
+  state.dominantAutoAssigned = false;
   if (els.historicArchival) els.historicArchival.checked = false;
   els.flagUncertain.checked = false;
   if (els.unmappedFeature) els.unmappedFeature.checked = false;
@@ -139,6 +140,7 @@ export function populateFormFromSource(state, els, source) {
   state.selected.clear();
   state.dominantCode = "";
   state.dominantExplicit = false;
+  state.dominantAutoAssigned = false;
   els.taxonomySearch.value = "";
   if (source) {
     setSelectedRadio("stage0_usability", source.stage0_usability || "");
@@ -151,6 +153,7 @@ export function populateFormFromSource(state, els, source) {
     }
     state.dominantCode = source.dominant_code || "";
     state.dominantExplicit = Boolean(source.dominant_code) || source.status === "submitted";
+    state.dominantAutoAssigned = false;
     if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
     els.flagUncertain.checked = Boolean(source.flagged_uncertain);
     if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);

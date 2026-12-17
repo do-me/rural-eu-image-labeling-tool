@@ -105,6 +105,7 @@ function refreshTaxonomyViews(ctx) {
       (code) => {
         state.dominantCode = code;
         state.dominantExplicit = true;
+        state.dominantAutoAssigned = false;
         ctx.markDirty();
         refreshSelected();
       },
@@ -124,15 +125,21 @@ function refreshTaxonomyViews(ctx) {
       if (checked) {
         if (state.selected.has("QA00") && code !== "QA00") state.selected.delete("QA00");
         state.selected.set(code, { certainty: "clear", subtypes: new Set() });
-        if (state.selected.size === 1) {
+        if (state.selected.size === 1 && !state.exclusiveFallbackCodes?.has(code)) {
           state.dominantCode = code;
           state.dominantExplicit = true;
+          state.dominantAutoAssigned = true;
+        } else if (state.selected.size >= 2 && state.dominantAutoAssigned) {
+          state.dominantCode = "";
+          state.dominantExplicit = false;
+          state.dominantAutoAssigned = false;
         }
       } else {
         state.selected.delete(code);
         if (state.dominantCode === code) {
           state.dominantCode = "";
           state.dominantExplicit = false;
+          state.dominantAutoAssigned = false;
         }
       }
       refreshTaxonomyViews(ctx);
@@ -185,6 +192,7 @@ function applyStage0Locking(ctx) {
     state.selected.clear();
     state.dominantCode = "";
     state.dominantExplicit = false;
+    state.dominantAutoAssigned = false;
   } else if (allowedSubset !== null) {
     for (const code of state.selected.keys()) {
       if (!allowedSubset.has(code)) {
@@ -192,6 +200,7 @@ function applyStage0Locking(ctx) {
         if (state.dominantCode === code) {
           state.dominantCode = "";
           state.dominantExplicit = false;
+          state.dominantAutoAssigned = false;
         }
       }
     }
@@ -395,11 +404,13 @@ export function createWorkspaceController(state, els, zoomCtrl, hooks = {}) {
         state.selected.delete("QA00");
         state.dominantCode = "";
         state.dominantExplicit = false;
+        state.dominantAutoAssigned = false;
       } else {
         state.selected.clear();
         state.selected.set("QA00", { certainty: "clear", subtypes: new Set() });
-        state.dominantCode = "QA00";
+        state.dominantCode = "";
         state.dominantExplicit = true;
+        state.dominantAutoAssigned = false;
       }
       refreshTaxonomyViews(ctx);
     },

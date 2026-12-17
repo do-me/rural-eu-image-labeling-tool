@@ -274,7 +274,10 @@ def validate_annotation_payload(
                 None,
                 "For Outdoor scene, select at least one visible Layer 1 feature.",
             )
-        if dominant_code and dominant_code not in cleaned_labels:
+        if dominant_code and (
+            dominant_code not in cleaned_labels
+            or dominant_code in rules["exclusive_fallback_codes"]
+        ):
             dominant_code = None
 
     try:

@@ -32,6 +32,7 @@ const state = {
   selected: new Map(),
   dominantCode: "",
   dominantExplicit: false,
+  dominantAutoAssigned: false,
   visitedTabs: new Set(["0"]),
   omissionNudgeDismissedFor: null,
   activeTab: "0",

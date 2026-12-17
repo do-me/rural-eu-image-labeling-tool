@@ -62,6 +62,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     if (els.dominantNone.checked) {
       state.dominantCode = "";
       state.dominantExplicit = true;
+      state.dominantAutoAssigned = false;
       actions.markDirty();
       actions.refreshTaxonomyViews();
     }
@@ -85,6 +86,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     state.selected.clear();
     state.dominantCode = "";
     state.dominantExplicit = false;
+    state.dominantAutoAssigned = false;
     state.visitedTabs = new Set(["0"]);
     state.omissionNudgeDismissedFor = null;
     setSelectedRadio("stage0_usability", state.defaultUsabilityCode);

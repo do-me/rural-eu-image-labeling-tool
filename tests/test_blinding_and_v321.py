@@ -286,7 +286,7 @@ def test_explicit_require_subtype_false_overrides_legacy_defaults(
         assert ok.status_code == 200, ok.text
 
 
-def test_hidden_priority_scheduling_and_v323_default(tmp_path: Path) -> None:
+def test_hidden_priority_scheduling_and_v324_default(tmp_path: Path) -> None:
     app = create_app(Settings.from_env(data_dir_override=tmp_path))
     with TestClient(app) as client:
         _login_admin(client, app.state.settings.admin_token)
@@ -317,7 +317,7 @@ def test_hidden_priority_scheduling_and_v323_default(tmp_path: Path) -> None:
             },
         ).json()["session"]
         ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
-        assert ws["taxonomy"]["version"] == "3.2.3-freeze-candidate"
+        assert ws["taxonomy"]["version"] == "3.2.4-freeze-candidate"
         got_ids = [im["image_id"] for im in ws["images"]]
         assert got_ids == [imgs_db[4]["image_id"], imgs_db[3]["image_id"]]
         assert all("priority" not in im for im in ws["images"])
@@ -406,3 +406,58 @@ def test_v323_historic_flag_closeup_optional_vp_and_bf14_subtypes(
         assert pq_resp.status_code == 200
         tbl = pq.read_table(io.BytesIO(pq_resp.content))
         assert tbl["historic_or_archival_photo"].to_pylist() == [True, False]
+
+
+def test_v324_cm08_split_qa00_null_dominant_and_seeder_guard(tmp_path: Path) -> None:
+    app = create_app(Settings.from_env(data_dir_override=tmp_path))
+    with TestClient(app) as client:
+        _login_admin(client, app.state.settings.admin_token)
+        camp = _upload_campaign(client, "v324-checks", count=2)
+        cid = camp["id"]
+        sess = client.post(
+            "/api/sessions/start",
+            json={
+                "campaign_id": cid,
+                "labeler_name": "V324Rater",
+                "mode": "continue",
+                "requested_count": 2,
+            },
+        ).json()["session"]
+        sid = sess["session_id"]
+        imgs = client.get(f"/api/sessions/{sid}/workspace").json()["images"]
+
+        # 1. CM08 split subtypes (dry_bed_or_cracked_soil vs inundation_or_flood_water)
+        ok_cm08 = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[0]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_SCENE",
+                "stage0_viewpoint": "VP_GROUND",
+                "labels": {
+                    "CM08": {
+                        "certainty": "clear",
+                        "subtypes": ["dry_bed_or_cracked_soil"],
+                    }
+                },
+                "dominant_code": "CM08",
+            },
+        )
+        assert ok_cm08.status_code == 200, ok_cm08.text
+
+        # 2. QA00 exclusive fallback strips dominant_code to None (dominance inapplicable)
+        ok_qa00 = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[1]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_SCENE",
+                "stage0_viewpoint": "VP_GROUND",
+                "labels": {"QA00": {"certainty": "clear", "subtypes": []}},
+                "dominant_code": "QA00",
+            },
+        )
+        assert ok_qa00.status_code == 200, ok_qa00.text
+        assert ok_qa00.json()["saved"]["dominant_code"] is None

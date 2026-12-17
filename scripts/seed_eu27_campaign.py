@@ -88,10 +88,20 @@ def main() -> None:
         "--pkg-dir", required=True, help="Path to benchmark_annotation_pkg directory"
     )
     parser.add_argument("--data-dir", default=None, help="Override LABELER_DATA_DIR")
-    parser.add_argument("--campaign-id", default="eu27-rural-v311")
-    parser.add_argument("--campaign-name", default="EU-27 Rural Benchmark v3.1.1")
+    parser.add_argument("--campaign-id", default="eu27-rural-v324")
+    parser.add_argument("--campaign-name", default="EU-27 Rural Benchmark v3.2.4")
     parser.add_argument(
         "--description", default="Stratified 2,000-image EU-27 blind rural benchmark"
+    )
+    parser.add_argument(
+        "--taxonomy-file",
+        default=None,
+        help="Optional explicit taxonomy JSON path (defaults to bundled v3.2.4 taxonomy)",
+    )
+    parser.add_argument(
+        "--allow-legacy-taxonomy",
+        action="store_true",
+        help="Allow seeding a taxonomy version other than 3.2.4*",
     )
     args = parser.parse_args()
 
@@ -119,13 +129,19 @@ def main() -> None:
     manifest = json.loads(
         (pkg_dir / "blind_annotation_manifest.json").read_text(encoding="utf-8")
     )
-    tax_path = pkg_dir / "taxonomy_v3_1.json"
-    raw_tax = (
-        json.loads(tax_path.read_text(encoding="utf-8"))
-        if tax_path.is_file()
-        else load_default_taxonomy()
-    )
+    if args.taxonomy_file:
+        raw_tax = json.loads(
+            Path(args.taxonomy_file).expanduser().resolve().read_text(encoding="utf-8")
+        )
+    else:
+        raw_tax = load_default_taxonomy()
     taxonomy = validate_taxonomy_structure(raw_tax)
+    tax_ver = str(taxonomy.get("version") or "")
+    if not args.allow_legacy_taxonomy and not tax_ver.startswith("3.2.4"):
+        raise SystemExit(
+            f"Refusing to seed unexpected taxonomy version '{tax_ver}'. "
+            "Pass --allow-legacy-taxonomy to override intentionally."
+        )
 
     campaign_root = (settings.campaigns_dir / args.campaign_id).resolve()
     dest_images_dir = (campaign_root / "images").resolve()

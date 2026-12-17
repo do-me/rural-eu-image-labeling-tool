@@ -200,6 +200,7 @@ export function renderSelectedSummary(state, els, onDominantChange, onCertaintyC
   if (state.selected.size === 0) {
     state.dominantCode = "";
     state.dominantExplicit = false;
+    state.dominantAutoAssigned = false;
     const p = document.createElement("p");
     p.className = "empty-note";
     p.textContent = "Check visible features across the axes on the right.";
@@ -210,10 +211,19 @@ export function renderSelectedSummary(state, els, onDominantChange, onCertaintyC
 
   if (state.selected.size === 1) {
     const [onlyCode] = state.selected.keys();
-    if (state.dominantCode !== onlyCode) {
+    if (state.exclusiveFallbackCodes?.has(onlyCode)) {
+      state.dominantCode = "";
+      state.dominantExplicit = true;
+      state.dominantAutoAssigned = false;
+    } else if (state.dominantCode !== onlyCode) {
       state.dominantCode = onlyCode;
       state.dominantExplicit = true;
+      state.dominantAutoAssigned = true;
     }
+  } else if (state.dominantAutoAssigned) {
+    state.dominantCode = "";
+    state.dominantExplicit = false;
+    state.dominantAutoAssigned = false;
   }
 
   for (const [code, entry] of state.selected.entries()) {

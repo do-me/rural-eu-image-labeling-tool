@@ -1,7 +1,10 @@
-// Entry screen, return-user prompt, session bootstrap, and workspace mount
+// Application bootstrap, DOM bindings, and workspace session mounting
 
+import { createEntryController } from "/static/entry_controls.js";
+import { initAccessibleValidation } from "/static/form_validation.js";
+import { createQueueSettingsController } from "/static/queue_settings.js";
 import { buildDynamicTabs, renderRulesModal, renderStage0Options } from "/static/taxonomy_ui.js";
-import { fetchJson, initThemeControls, storageGet, storageRemove, storageSet } from "/static/theme.js";
+import { fetchJson, initThemeControls, storageGet, storageRemove } from "/static/theme.js";
 import { createWorkspaceController } from "/static/workspace.js";
 import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
 
@@ -10,6 +13,7 @@ const state = {
   pendingLookup: null,
   session: null,
   campaign: null,
+  coverage: null,
   taxonomy: null,
   nonOutdoorGates: new Set(),
   restrictedGates: new Map(),
@@ -38,87 +42,109 @@ const state = {
   pendingRequestId: null,
 };
 
+const byId = (id) => document.getElementById(id);
 const els = {
-  entryView: document.getElementById("entryView"),
-  workspaceView: document.getElementById("workspaceView"),
-  entryForm: document.getElementById("entryForm"),
-  entryError: document.getElementById("entryError"),
-  labelerNameInput: document.getElementById("labelerNameInput"),
-  campaignPickerGroup: document.getElementById("campaignPickerGroup"),
-  entryCampaignSelect: document.getElementById("entryCampaignSelect"),
-  entrySubmitBtn: document.getElementById("entrySubmitBtn"),
-  returnPromptBox: document.getElementById("returnPromptBox"),
-  returnPromptSummary: document.getElementById("returnPromptSummary"),
-  resumeBtn: document.getElementById("resumeBtn"),
-  startFreshBtn: document.getElementById("startFreshBtn"),
-  changeNameBtn: document.getElementById("changeNameBtn"),
+  entryView: byId("entryView"),
+  workspaceView: byId("workspaceView"),
+  entryForm: byId("entryForm"),
+  entryError: byId("entryError"),
+  labelerNameInput: byId("labelerNameInput"),
+  campaignPickerGroup: byId("campaignPickerGroup"),
+  entryCampaignSelect: byId("entryCampaignSelect"),
+  quotaFieldGroup: byId("quotaFieldGroup"),
+  initialQuotaInput: byId("initialQuotaInput"),
+  quotaAvailabilityHint: byId("quotaAvailabilityHint"),
+  entryQuotaPresets: byId("entryQuotaPresets"),
+  entrySubmitBtn: byId("entrySubmitBtn"),
+  returnPromptBox: byId("returnPromptBox"),
+  returnPromptSummary: byId("returnPromptSummary"),
+  freshQuotaInput: byId("freshQuotaInput"),
+  resumeBtn: byId("resumeBtn"),
+  startFreshBtn: byId("startFreshBtn"),
+  changeNameBtn: byId("changeNameBtn"),
 
-  campaignTitle: document.getElementById("campaignTitle"),
-  labelerPill: document.getElementById("labelerPill"),
-  positionLabel: document.getElementById("positionLabel"),
-  progressBar: document.getElementById("progressBar"),
-  savedStats: document.getElementById("savedStats"),
-  batchFilter: document.getElementById("batchFilter"),
-  statusFilter: document.getElementById("statusFilter"),
-  openRulesBtn: document.getElementById("openRulesBtn"),
-  switchUserBtn: document.getElementById("switchUserBtn"),
+  campaignTitle: byId("campaignTitle"),
+  labelerPill: byId("labelerPill"),
+  positionLabel: byId("positionLabel"),
+  progressBar: byId("progressBar"),
+  savedStats: byId("savedStats"),
+  batchFilter: byId("batchFilter"),
+  statusFilter: byId("statusFilter"),
+  openSettingsBtn: byId("openSettingsBtn"),
+  openRulesBtn: byId("openRulesBtn"),
+  switchUserBtn: byId("switchUserBtn"),
 
-  blindIdBadge: document.getElementById("blindIdBadge"),
-  batchBadge: document.getElementById("batchBadge"),
-  savedBadge: document.getElementById("savedBadge"),
-  irrBadge: document.getElementById("irrBadge"),
-  jumpInput: document.getElementById("jumpInput"),
-  jumpBtn: document.getElementById("jumpBtn"),
-  prevBtn: document.getElementById("prevBtn"),
-  nextBtn: document.getElementById("nextBtn"),
-  zoomBtn: document.getElementById("zoomBtn"),
-  activePhotoBtn: document.getElementById("activePhotoBtn"),
-  activePhoto: document.getElementById("activePhoto"),
+  queueSettingsDialog: byId("queueSettingsDialog"),
+  settingsStatus: byId("settingsStatus"),
+  settingsAssignedVal: byId("settingsAssignedVal"),
+  settingsLabeledVal: byId("settingsLabeledVal"),
+  settingsCoveredVal: byId("settingsCoveredVal"),
+  settingsUntouchedVal: byId("settingsUntouchedVal"),
+  addMoreForm: byId("addMoreForm"),
+  addMoreCountInput: byId("addMoreCountInput"),
+  addMoreHint: byId("addMoreHint"),
+  addMorePresets: byId("addMorePresets"),
+  addMoreSubmitBtn: byId("addMoreSubmitBtn"),
+  addAllRemainingBtn: byId("addAllRemainingBtn"),
+  releaseHint: byId("releaseHint"),
+  releaseUnfinishedBtn: byId("releaseUnfinishedBtn"),
 
-  usabilityOptions: document.getElementById("usabilityOptions"),
-  viewpointFieldset: document.getElementById("viewpointFieldset"),
-  viewpointOptions: document.getElementById("viewpointOptions"),
-  selectedCountBadge: document.getElementById("selectedCountBadge"),
-  selectedList: document.getElementById("selectedList"),
-  dominantNone: document.getElementById("dominant_none"),
+  blindIdBadge: byId("blindIdBadge"),
+  batchBadge: byId("batchBadge"),
+  savedBadge: byId("savedBadge"),
+  irrBadge: byId("irrBadge"),
+  jumpInput: byId("jumpInput"),
+  jumpBtn: byId("jumpBtn"),
+  prevBtn: byId("prevBtn"),
+  nextBtn: byId("nextBtn"),
+  zoomBtn: byId("zoomBtn"),
+  activePhotoBtn: byId("activePhotoBtn"),
+  activePhoto: byId("activePhoto"),
 
-  annotationForm: document.getElementById("annotationForm"),
-  layer1Heading: document.getElementById("layer1-heading"),
-  axesSummaryText: document.getElementById("axesSummaryText"),
-  autosavePill: document.getElementById("autosavePill"),
-  examplesSwitch: document.getElementById("examplesSwitch"),
-  taxonomySearch: document.getElementById("taxonomySearch"),
-  axisTablistWrap: document.getElementById("axisTablistWrap"),
-  axisTablist: document.getElementById("axisTablist"),
-  tabPanelsHost: document.getElementById("tabPanelsHost"),
-  layer1ScrollArea: document.getElementById("layer1ScrollArea"),
-  statusBanner: document.getElementById("statusBanner"),
-  closeupLockNotice: document.getElementById("closeupLockNotice"),
-  flagUncertain: document.getElementById("flagUncertain"),
-  notesInput: document.getElementById("notesInput"),
-  prevAxisBtn: document.getElementById("prevAxisBtn"),
-  nextAxisBtn: document.getElementById("nextAxisBtn"),
-  resetBtn: document.getElementById("resetBtn"),
-  saveStayBtn: document.getElementById("saveStayBtn"),
-  saveNextBtn: document.getElementById("saveNextBtn"),
+  usabilityOptions: byId("usabilityOptions"),
+  viewpointFieldset: byId("viewpointFieldset"),
+  viewpointOptions: byId("viewpointOptions"),
+  selectedCountBadge: byId("selectedCountBadge"),
+  selectedList: byId("selectedList"),
+  dominantNone: byId("dominant_none"),
 
-  exemplarDialog: document.getElementById("exemplarDialog"),
-  exemplarDialogTitle: document.getElementById("exemplarDialogTitle"),
-  exemplarDialogSub: document.getElementById("exemplarDialogSub"),
-  exemplarDefinition: document.getElementById("exemplarDefinition"),
-  exemplarCompass: document.getElementById("exemplarCompass"),
-  exemplarGallery: document.getElementById("exemplarGallery"),
-  rulesDialog: document.getElementById("rulesDialog"),
-  rulesList: document.getElementById("rulesList"),
+  annotationForm: byId("annotationForm"),
+  layer1Heading: byId("layer1-heading"),
+  axesSummaryText: byId("axesSummaryText"),
+  autosavePill: byId("autosavePill"),
+  examplesSwitch: byId("examplesSwitch"),
+  taxonomySearch: byId("taxonomySearch"),
+  axisTablistWrap: byId("axisTablistWrap"),
+  axisTablist: byId("axisTablist"),
+  tabPanelsHost: byId("tabPanelsHost"),
+  layer1ScrollArea: byId("layer1ScrollArea"),
+  statusBanner: byId("statusBanner"),
+  closeupLockNotice: byId("closeupLockNotice"),
+  flagUncertain: byId("flagUncertain"),
+  notesInput: byId("notesInput"),
+  prevAxisBtn: byId("prevAxisBtn"),
+  nextAxisBtn: byId("nextAxisBtn"),
+  resetBtn: byId("resetBtn"),
+  saveStayBtn: byId("saveStayBtn"),
+  saveNextBtn: byId("saveNextBtn"),
 
-  lightboxDialog: document.getElementById("lightboxDialog"),
-  lightboxTitle: document.getElementById("lightboxTitle"),
-  lightboxImg: document.getElementById("lightboxImg"),
-  zoomViewport: document.getElementById("zoomViewport"),
-  zoomOutBtn: document.getElementById("zoomOutBtn"),
-  zoomInBtn: document.getElementById("zoomInBtn"),
-  zoomResetBtn: document.getElementById("zoomResetBtn"),
-  zoomReadout: document.getElementById("zoomReadout"),
+  exemplarDialog: byId("exemplarDialog"),
+  exemplarDialogTitle: byId("exemplarDialogTitle"),
+  exemplarDialogSub: byId("exemplarDialogSub"),
+  exemplarDefinition: byId("exemplarDefinition"),
+  exemplarCompass: byId("exemplarCompass"),
+  exemplarGallery: byId("exemplarGallery"),
+  rulesDialog: byId("rulesDialog"),
+  rulesList: byId("rulesList"),
+
+  lightboxDialog: byId("lightboxDialog"),
+  lightboxTitle: byId("lightboxTitle"),
+  lightboxImg: byId("lightboxImg"),
+  zoomViewport: byId("zoomViewport"),
+  zoomOutBtn: byId("zoomOutBtn"),
+  zoomInBtn: byId("zoomInBtn"),
+  zoomResetBtn: byId("zoomResetBtn"),
+  zoomReadout: byId("zoomReadout"),
 };
 
 const zoomCtrl = createZoomController({
@@ -132,15 +158,33 @@ const zoomCtrl = createZoomController({
   zoomReadout: els.zoomReadout,
 });
 
-const workspace = createWorkspaceController(state, els, zoomCtrl);
+let queueSettings = null;
+const workspace = createWorkspaceController(state, els, zoomCtrl, {
+  openQueueSettings: () => queueSettings?.open(),
+});
 
-function showEntryError(msg) {
-  els.entryError.textContent = msg;
-  els.entryError.hidden = !msg;
+function syncBatchFilterOptions() {
+  const prev = els.batchFilter.value || "all";
+  const batches = [...new Set(state.images.map((i) => i.batch))].sort((a, b) => a - b);
+  els.batchFilter.textContent = "";
+  els.batchFilter.appendChild(new Option(`All (${state.images.length.toLocaleString()})`, "all"));
+  for (const b of batches) {
+    els.batchFilter.appendChild(
+      new Option(`Batch ${b} (${state.images.filter((i) => i.batch === b).length})`, String(b))
+    );
+  }
+  els.batchFilter.value = batches.some((b) => String(b) === prev) ? prev : "all";
 }
 
 function showEntryView() {
   state.dirty = false;
+  state.session = null;
+  state.campaign = null;
+  state.coverage = null;
+  state.images = [];
+  state.filtered = [];
+  state.savedByImageId = {};
+  state.selected.clear();
   els.workspaceView.hidden = true;
   els.entryView.hidden = false;
   document.body.classList.remove("studio-body");
@@ -157,27 +201,20 @@ function showWorkspaceView() {
   document.body.classList.add("studio-body");
 }
 
-async function fetchActiveCampaigns() {
-  try {
-    const data = await fetchJson("/api/campaigns");
-    state.campaigns = data.campaigns || [];
-    els.entryCampaignSelect.textContent = "";
-    for (const c of state.campaigns) {
-      const opt = document.createElement("option");
-      opt.value = c.id;
-      opt.textContent = `${c.name} (${c.image_count.toLocaleString()} images)`;
-      els.entryCampaignSelect.appendChild(opt);
-    }
-    els.campaignPickerGroup.hidden = state.campaigns.length <= 1;
-    els.entrySubmitBtn.disabled = state.campaigns.length === 0;
-    showEntryError(
-      state.campaigns.length === 0 ? "No active labeling campaigns yet. Sign in to Admin to upload a campaign." : ""
-    );
-  } catch (err) {
-    showEntryError(err.message);
-    els.entrySubmitBtn.disabled = true;
-  }
-}
+queueSettings = createQueueSettingsController(state, els, {
+  confirmLeaveOrFlush: () => workspace.confirmLeaveOrFlush(),
+  syncBatchFilterOptions,
+  rebuildQueue: (targetId) => workspace.rebuildQueue(targetId),
+  showBanner: (msg, type, action) => workspace.showBanner(msg, type, action),
+  resyncWorkspace: (sid) => loadWorkspace(sid, false),
+});
+
+const entry = createEntryController(state, els, {
+  loadWorkspace,
+  showEntryView,
+  confirmLeaveOrFlush: () => workspace.confirmLeaveOrFlush(),
+  cancelAutoSave: () => workspace.cancelAutoSave(),
+});
 
 async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   let data;
@@ -188,12 +225,13 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
       storageRemove(sessionStorage, "rl_active_session_id");
     }
     showEntryView();
-    showEntryError(err.status === 403 ? "This campaign was archived by an administrator." : err.message);
+    entry.showEntryError(err.status === 403 ? "This campaign was archived by an administrator." : err.message);
     return;
   }
 
   state.session = data.session;
   state.campaign = data.campaign;
+  state.coverage = data.coverage || null;
   state.taxonomy = data.taxonomy;
   state.exemplars = data.exemplars || {};
   state.images = data.images || [];
@@ -204,7 +242,6 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   state.requiresLayer1Gates = new Set(rules.requires_layer1_gates || []);
   state.requiredSubtypeParents = new Set(rules.required_subtype_parents || []);
   state.restrictedGates = new Map(Object.entries(rules.restricted_gates || {}).map(([k, arr]) => [k, new Set(arr)]));
-
   state.defaultUsabilityCode = state.taxonomy.stage_0_photo_gate.scene_usability.options[0]?.code || "";
   state.defaultViewpointCode = state.taxonomy.stage_0_photo_gate.viewpoint.options[0]?.code || "";
 
@@ -219,13 +256,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
 
   els.campaignTitle.textContent = state.campaign.name;
   els.labelerPill.textContent = `${state.session.labeler_name} (Attempt #${state.session.attempt_no})`;
-
-  const batches = [...new Set(state.images.map((i) => i.batch))].sort((a, b) => a - b);
-  els.batchFilter.textContent = "";
-  els.batchFilter.appendChild(new Option(`All (${state.images.length.toLocaleString()})`, "all"));
-  for (const b of batches) {
-    els.batchFilter.appendChild(new Option(`Batch ${b} (${state.images.filter((i) => i.batch === b).length})`, String(b)));
-  }
+  syncBatchFilterOptions();
 
   buildDynamicTabs(state, els, workspace.selectTab);
   renderStage0Options(
@@ -250,101 +281,32 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   els.batchFilter.value = "all";
   els.statusFilter.value = "all";
   workspace.rebuildQueue(target ? target.image_id : null);
-}
 
-async function beginSession(campaignId, labelerName, mode, sessionId) {
-  showEntryError("");
-  els.resumeBtn.disabled = true;
-  els.startFreshBtn.disabled = true;
-  try {
-    const data = await fetchJson("/api/sessions/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaign_id: campaignId, labeler_name: labelerName, mode, session_id: sessionId }),
+  const doneCount = Object.keys(state.savedByImageId).length;
+  const remainingMore = Math.max(0, (state.campaign.image_count || 0) - state.images.length);
+  if (state.images.length === 0 && remainingMore > 0) {
+    workspace.showBanner("No images currently assigned to this session.", "ok", {
+      label: "Add images",
+      onClick: () => queueSettings.open(),
     });
-    storageSet(sessionStorage, "rl_active_session_id", data.session.session_id);
-    storageSet(localStorage, "rl_last_labeler_name", data.session.labeler_name);
-    await loadWorkspace(data.session.session_id, mode === "continue");
-  } catch (err) {
-    showEntryError(err.message);
-  } finally {
-    els.resumeBtn.disabled = false;
-    els.startFreshBtn.disabled = false;
+  } else if (state.images.length > 0 && doneCount >= state.images.length && remainingMore > 0) {
+    workspace.showBanner(
+      `All ${state.images.length.toLocaleString()} assigned images are labeled. ${remainingMore.toLocaleString()} more available in this campaign.`,
+      "ok",
+      { label: "Add more images", onClick: () => queueSettings.open() }
+    );
   }
-}
-
-async function handleEntryLookup(e) {
-  e.preventDefault();
-  showEntryError("");
-  const name = els.labelerNameInput.value.trim();
-  const campaignId = els.entryCampaignSelect.value || state.campaigns[0]?.id;
-  if (!name || !campaignId) {
-    showEntryError(!name ? "Enter your name to begin." : "No active campaign available.");
-    return;
-  }
-  els.entrySubmitBtn.disabled = true;
-  try {
-    const data = await fetchJson("/api/sessions/lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaign_id: campaignId, labeler_name: name }),
-    });
-    if (data.has_previous_labels && data.latest_session) {
-      state.pendingLookup = data;
-      const latest = data.latest_session;
-      const ts = latest.last_saved_at ? latest.last_saved_at.replace("T", " ").replace("+00:00", " UTC") : "";
-      els.returnPromptSummary.textContent =
-        `Welcome back, ${data.labeler_name}. Attempt #${latest.attempt_no} has ` +
-        `${latest.labeled_count.toLocaleString()} of ${data.total_images.toLocaleString()} images labeled` +
-        (ts ? ` (last saved ${ts}).` : ".");
-      els.entryForm.hidden = true;
-      els.returnPromptBox.hidden = false;
-      els.resumeBtn.focus();
-    } else {
-      await beginSession(campaignId, name, "continue", null);
-    }
-  } catch (err) {
-    showEntryError(err.message);
-  } finally {
-    els.entrySubmitBtn.disabled = false;
-  }
-}
-
-function bindEntryControls() {
-  els.entryForm.addEventListener("submit", handleEntryLookup);
-  els.resumeBtn.addEventListener("click", () => {
-    const p = state.pendingLookup;
-    if (p) beginSession(p.campaign_id, p.labeler_name, "continue", p.latest_session?.session_id || null);
-  });
-  els.startFreshBtn.addEventListener("click", () => {
-    const p = state.pendingLookup;
-    if (p) beginSession(p.campaign_id, p.labeler_name, "fresh", null);
-  });
-  els.changeNameBtn.addEventListener("click", () => {
-    state.pendingLookup = null;
-    els.returnPromptBox.hidden = true;
-    els.entryForm.hidden = false;
-    els.labelerNameInput.select();
-    els.labelerNameInput.focus();
-  });
-  els.switchUserBtn.addEventListener("click", async () => {
-    if (!(await workspace.confirmLeaveOrFlush())) return;
-    workspace.cancelAutoSave();
-    state.pendingLookup = null;
-    storageRemove(sessionStorage, "rl_active_session_id");
-    document.title = "Rural EU Image Labeling Tool";
-    showEntryView();
-    fetchActiveCampaigns();
-  });
 }
 
 async function init() {
   initThemeControls();
+  initAccessibleValidation(document);
   bindDialogLightDismiss();
-  bindEntryControls();
+  entry.bindControls();
+  queueSettings.bindEvents();
   workspace.bindControls();
 
-  await fetchActiveCampaigns();
+  await entry.fetchActiveCampaigns();
   const rememberedName = storageGet(localStorage, "rl_last_labeler_name");
   if (rememberedName) els.labelerNameInput.value = rememberedName;
 

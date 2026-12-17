@@ -105,7 +105,7 @@
         <div class="kpi-card">
           <span class="kpi-label">Images covered</span>
           <span id="kpiCoveredImages" class="kpi-value">0 / 0</span>
-          <span id="kpiDoubleCoded" class="kpi-sub">0 double-coded</span>
+          <span id="kpiDoubleCoded" class="kpi-sub">0 untouched, 0 leased, 0 double-coded</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Labelers</span>
@@ -158,8 +158,22 @@
             </div>
 
             <div class="field-group">
-              <label for="campaignBatchSize">Images per batch</label>
-              <input id="campaignBatchSize" name="batch_size" type="number" min="10" max="5000" value="200">
+              <label for="campaignBatchSize">Default labeler batch size</label>
+              <p class="field-hint">Suggested initial quota per labeler (adjustable on entry and in Settings).</p>
+              <input id="campaignBatchSize" name="batch_size" type="number" min="1" max="10000" value="200">
+            </div>
+
+            <div class="field-row-2">
+              <div class="field-group">
+                <label for="campaignIrrCount">IRR double-coded anchors</label>
+                <p class="field-hint">Images targeted for 2 raters (e.g. 200 for 10%).</p>
+                <input id="campaignIrrCount" name="irr_count" type="number" min="0" max="10000" value="0">
+              </div>
+              <div class="field-group">
+                <label for="campaignLeaseTtl">Lease timeout (hours)</label>
+                <p class="field-hint">Inactive unfinished claims recycle after this.</p>
+                <input id="campaignLeaseTtl" name="lease_ttl_hours" type="number" min="1" max="720" value="72">
+              </div>
             </div>
 
             <div class="field-group">
@@ -185,7 +199,7 @@
               <thead>
                 <tr>
                   <th scope="col">Campaign</th>
-                  <th scope="col">Images</th>
+                  <th scope="col">Coverage</th>
                   <th scope="col">Labels</th>
                   <th scope="col">Labelers</th>
                   <th scope="col">Status</th>
@@ -202,11 +216,12 @@
               <thead>
                 <tr>
                   <th scope="col">Labeler</th>
+                  <th scope="col">Assigned</th>
                   <th scope="col">Labels</th>
-                  <th scope="col">Unique images</th>
-                  <th scope="col">Attempts</th>
+                  <th scope="col">Unfinished</th>
                   <th scope="col">Median sec</th>
-                  <th scope="col">Last saved (UTC)</th>
+                  <th scope="col">Last active (UTC)</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody id="labelersTableBody"></tbody>

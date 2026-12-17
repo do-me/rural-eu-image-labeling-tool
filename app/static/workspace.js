@@ -15,17 +15,18 @@ import {
 } from "/static/taxonomy_ui.js";
 import { bindWorkspaceEvents } from "/static/workspace_events.js";
 
-function showBanner(els, message, type = "ok", retryCallback = null) {
+function showBanner(els, message, type = "ok", action = null) {
   els.statusBanner.textContent = "";
   const span = document.createElement("span");
   span.textContent = message;
   els.statusBanner.appendChild(span);
-  if (retryCallback) {
+  if (action) {
+    const isFn = typeof action === "function";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn btn-sm btn-secondary";
-    btn.textContent = "Retry save";
-    btn.addEventListener("click", retryCallback);
+    btn.textContent = isFn ? "Retry save" : action.label;
+    btn.addEventListener("click", isFn ? action : action.onClick);
     els.statusBanner.appendChild(btn);
   }
   els.statusBanner.className = `status-banner ${type === "ok" ? "is-ok" : "is-err"}`;
@@ -263,9 +264,10 @@ function saveAnnotation(ctx, options = {}) {
   return executeAnnotationSave(ctx, options, {
     updateProgressUI: () => updateProgressUI(state, els),
     loadCurrentImage: () => loadCurrentImage(ctx),
-    showBanner: (msg, type, retry) => showBanner(els, msg, type, retry),
+    showBanner: (msg, type, action) => showBanner(els, msg, type, action),
     hideBanner: () => hideBanner(els),
     selectTab: (k, s) => selectTab(state, els, k, s),
+    openQueueSettings: () => ctx.hooks?.openQueueSettings?.(),
   });
 }
 
@@ -312,13 +314,14 @@ async function jumpToBlindId(ctx) {
     els.jumpInput.value = "";
     return;
   }
-  showBanner(els, `Image "${raw}" not found in this campaign.`, "err");
+  showBanner(els, `Image "${raw}" not found in your assigned queue.`, "err");
 }
 
-export function createWorkspaceController(state, els, zoomCtrl) {
+export function createWorkspaceController(state, els, zoomCtrl, hooks = {}) {
   const ctx = {
     state,
     els,
+    hooks,
     autoSave: null,
     markDirty(delayMs = 180) {
       state.editSeq += 1;
@@ -330,7 +333,10 @@ export function createWorkspaceController(state, els, zoomCtrl) {
       if (state.dirty || state.saving) {
         await ctx.autoSave.flush();
       }
-      return !state.dirty || window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
+      if (!state.dirty) return true;
+      const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
+      if (leave) ctx.autoSave.cancel();
+      return leave;
     },
   };
   ctx.autoSave = createAutoSaveManager(state, els, (opts) => saveAnnotation(ctx, opts));
@@ -361,7 +367,7 @@ export function createWorkspaceController(state, els, zoomCtrl) {
     refreshTaxonomyViews: () => refreshTaxonomyViews(ctx),
     saveAnnotation: (advanceNext) => saveAnnotation(ctx, { advanceNext, isAuto: false }),
     selectTab: (k, scroll) => selectTab(state, els, k, scroll),
-    showBanner: (msg, type) => showBanner(els, msg, type),
+    showBanner: (msg, type, action) => showBanner(els, msg, type, action),
   };
 
   return {

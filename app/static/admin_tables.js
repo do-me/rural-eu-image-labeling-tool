@@ -1,0 +1,133 @@
+// Admin dashboard tables for campaigns and labeler allocation management
+
+export function renderCampaignsTable(tbody, campaigns, handlers) {
+  tbody.textContent = "";
+  if (campaigns.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.className = "empty-note";
+    td.textContent = "No campaigns uploaded yet.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  for (const c of campaigns) {
+    const tr = document.createElement("tr");
+    const nameTd = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = c.name;
+    const sub = document.createElement("div");
+    sub.className = "field-hint";
+    sub.textContent = `${c.id} (batch ${c.default_batch_size || 200}, lease ${c.lease_ttl_hours || 72}h)`;
+    nameTd.append(strong, sub);
+
+    const covTd = document.createElement("td");
+    const covMain = document.createElement("div");
+    const covered = c.covered_images ?? 0;
+    const pct = (c.coverage_pct ?? 0).toFixed(1);
+    covMain.textContent = `${covered.toLocaleString()} / ${c.image_count.toLocaleString()} (${pct}%)`;
+    const covSub = document.createElement("div");
+    covSub.className = "field-hint";
+    const irrPart =
+      c.irr_target_images > 0
+        ? `, IRR ${c.irr_completed_images}/${c.irr_target_images}`
+        : "";
+    covSub.textContent =
+      `${(c.untouched_images ?? 0).toLocaleString()} untouched, ` +
+      `${(c.leased_in_progress ?? 0).toLocaleString()} leased${irrPart}`;
+    covTd.append(covMain, covSub);
+
+    const lblTd = document.createElement("td");
+    lblTd.textContent = c.label_count.toLocaleString();
+    const ratTd = document.createElement("td");
+    ratTd.textContent = c.labeler_count.toLocaleString();
+
+    const statusTd = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `badge ${c.is_active ? "badge-ok" : "badge-muted"}`;
+    badge.textContent = c.is_active ? "Active" : "Archived";
+    statusTd.appendChild(badge);
+
+    const actTd = document.createElement("td");
+    const wrap = document.createElement("div");
+    wrap.className = "table-actions";
+
+    const jsonA = document.createElement("a");
+    jsonA.className = "btn btn-sm btn-secondary";
+    jsonA.href = `/api/admin/export/json?campaign_id=${encodeURIComponent(c.id)}`;
+    jsonA.textContent = "JSON";
+
+    const pqA = document.createElement("a");
+    pqA.className = "btn btn-sm btn-secondary";
+    pqA.href = `/api/admin/export/parquet?campaign_id=${encodeURIComponent(c.id)}`;
+    pqA.textContent = "Parquet";
+
+    const staleCount = c.reclaimable_stale_leases ?? c.stale_leased_images ?? 0;
+    const staleBtn = document.createElement("button");
+    staleBtn.type = "button";
+    staleBtn.className = "btn btn-sm btn-secondary";
+    staleBtn.textContent =
+      staleCount > 0 ? `Release stale (${staleCount})` : "Release stale";
+    staleBtn.addEventListener("click", () => handlers.onReleaseStale(c.id, staleBtn));
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "btn btn-sm btn-ghost";
+    toggleBtn.textContent = c.is_active ? "Archive" : "Activate";
+    toggleBtn.addEventListener("click", () => handlers.onToggleActive(c.id, !c.is_active, toggleBtn));
+
+    wrap.append(jsonA, pqA, staleBtn, toggleBtn);
+    actTd.appendChild(wrap);
+    tr.append(nameTd, covTd, lblTd, ratTd, statusTd, actTd);
+    tbody.appendChild(tr);
+  }
+}
+
+export function renderLabelersTable(tbody, labelers, onReleaseSession) {
+  tbody.textContent = "";
+  if (labelers.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.className = "empty-note";
+    td.textContent = "No labeler sessions yet.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  for (const r of labelers) {
+    const tr = document.createElement("tr");
+    const lastTs = r.last_saved_at || r.last_activity_at || "";
+    const cells = [
+      `${r.labeler_name}${r.attempts > 1 ? ` (${r.attempts} attempts)` : ""}`,
+      (r.assigned_images ?? 0).toLocaleString(),
+      `${r.labels_saved.toLocaleString()} (${r.completion_pct.toFixed(1)}%)`,
+      (r.unfinished_images ?? 0).toLocaleString(),
+      `${r.median_sec.toFixed(1)} s`,
+      lastTs ? lastTs.replace("T", " ").replace("+00:00", "") : "-",
+    ];
+    for (const text of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    }
+
+    const actTd = document.createElement("td");
+    if (r.unfinished_images > 0 && r.labeler_key) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-sm btn-secondary";
+      btn.textContent = "Release unfinished";
+      btn.addEventListener("click", () => onReleaseSession(r, btn));
+      actTd.appendChild(btn);
+    } else {
+      actTd.textContent = "-";
+      actTd.className = "field-hint";
+    }
+    tr.appendChild(actTd);
+    tbody.appendChild(tr);
+  }
+}

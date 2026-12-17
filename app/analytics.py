@@ -7,6 +7,7 @@ import statistics
 from collections import Counter
 from typing import Any
 
+from app import db_campaigns
 from app.db import Database, row_to_annotation
 
 
@@ -68,15 +69,105 @@ def fetch_all_events(
     ]
 
 
+def _new_labeler_entry(
+    labeler_key: str,
+    labeler_name: str,
+    last_saved_at: str | None,
+    last_activity_at: str | None,
+) -> dict[str, Any]:
+    return {
+        "labeler_key": labeler_key,
+        "labeler_name": labeler_name,
+        "labels_saved": 0,
+        "unique_images": set(),
+        "attempts": set(),
+        "assigned_image_ids": set(),
+        "unfinished_image_ids": set(),
+        "unfinished_session_ids": set(),
+        "elapsed_ms": [],
+        "last_saved_at": last_saved_at,
+        "last_activity_at": last_activity_at,
+    }
+
+
+def _seed_labelers_from_sessions(
+    session_rows: list[Any], assign_rows: list[Any]
+) -> dict[str, dict[str, Any]]:
+    labeler_agg: dict[str, dict[str, Any]] = {}
+    sess_to_lk: dict[str, str] = {}
+    for sr in session_rows:
+        lk = sr["labeler_key"]
+        sess_to_lk[sr["id"]] = lk
+        entry = labeler_agg.setdefault(
+            lk,
+            _new_labeler_entry(lk, sr["labeler_name"], None, sr["last_activity_at"]),
+        )
+        entry["attempts"].add((sr["campaign_id"], int(sr["attempt_no"])))
+        if sr["last_activity_at"] > (entry["last_activity_at"] or ""):
+            entry["last_activity_at"] = sr["last_activity_at"]
+    for ar in assign_rows:
+        lk = sess_to_lk.get(ar["session_id"])
+        if not lk:
+            continue
+        entry = labeler_agg[lk]
+        entry["assigned_image_ids"].add(ar["image_id"])
+        if ar["status"] == "assigned" and not ar["has_annotation"]:
+            entry["unfinished_image_ids"].add(ar["image_id"])
+            entry["unfinished_session_ids"].add(ar["session_id"])
+    return labeler_agg
+
+
+def _finalize_labelers_summary(
+    labeler_agg: dict[str, dict[str, Any]], total_images: int
+) -> list[dict[str, Any]]:
+    out = []
+    for entry in labeler_agg.values():
+        uniq = len(entry["unique_images"])
+        med_s = (
+            round(statistics.median(entry["elapsed_ms"]) / 1000.0, 1)
+            if entry["elapsed_ms"]
+            else 0.0
+        )
+        out.append(
+            {
+                "labeler_key": entry["labeler_key"],
+                "labeler_name": entry["labeler_name"],
+                "labels_saved": entry["labels_saved"],
+                "unique_images": uniq,
+                "assigned_images": len(entry["assigned_image_ids"]),
+                "unfinished_images": len(entry["unfinished_image_ids"]),
+                "unfinished_sessions": len(entry["unfinished_session_ids"]),
+                "completion_pct": min(
+                    100.0, round((100.0 * uniq) / max(total_images, 1), 1)
+                ),
+                "attempts": len(entry["attempts"]),
+                "median_sec": med_s,
+                "last_saved_at": entry["last_saved_at"],
+                "last_activity_at": entry["last_activity_at"],
+            }
+        )
+    out.sort(
+        key=lambda x: (
+            -x["labels_saved"],
+            -x["assigned_images"],
+            x["labeler_name"].casefold(),
+        )
+    )
+    return out
+
+
 def _aggregate_annotations(
-    ann_rows: list[Any], total_images: int
+    ann_rows: list[Any],
+    session_rows: list[Any],
+    assign_rows: list[Any],
+    total_images: int,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     stage0_counts: Counter[str] = Counter()
     feature_counts: Counter[str] = Counter()
     daily_counts: Counter[str] = Counter()
     image_raters: dict[str, set[str]] = {}
     elapsed_values: list[int] = []
-    labeler_agg: dict[str, dict[str, Any]] = {}
+    labeler_agg = _seed_labelers_from_sessions(session_rows, assign_rows)
     flagged_count = 0
 
     for r in ann_rows:
@@ -91,52 +182,21 @@ def _aggregate_annotations(
         for code in json.loads(r["labels_json"]).keys():
             feature_counts[code] += 1
 
-        lk = r["labeler_key"]
         entry = labeler_agg.setdefault(
-            lk,
-            {
-                "labeler_name": r["labeler_name"],
-                "labels_saved": 0,
-                "unique_images": set(),
-                "attempts": set(),
-                "elapsed_ms": [],
-                "last_saved_at": r["updated_at"],
-            },
+            r["labeler_key"],
+            _new_labeler_entry(
+                r["labeler_key"], r["labeler_name"], r["updated_at"], r["updated_at"]
+            ),
         )
         entry["labels_saved"] += 1
         entry["unique_images"].add(r["image_id"])
         entry["attempts"].add((r["campaign_id"], int(r["attempt_no"])))
         if 0 < ms <= 600_000:
             entry["elapsed_ms"].append(ms)
-        if r["updated_at"] > entry["last_saved_at"]:
+        if not entry["last_saved_at"] or r["updated_at"] > entry["last_saved_at"]:
             entry["last_saved_at"] = r["updated_at"]
 
-    labelers_summary = []
-    for entry in labeler_agg.values():
-        uniq = len(entry["unique_images"])
-        med_s = (
-            round(statistics.median(entry["elapsed_ms"]) / 1000.0, 1)
-            if entry["elapsed_ms"]
-            else 0.0
-        )
-        labelers_summary.append(
-            {
-                "labeler_name": entry["labeler_name"],
-                "labels_saved": entry["labels_saved"],
-                "unique_images": uniq,
-                "completion_pct": min(
-                    100.0, round((100.0 * uniq) / max(total_images, 1), 1)
-                ),
-                "attempts": len(entry["attempts"]),
-                "median_sec": med_s,
-                "last_saved_at": entry["last_saved_at"],
-            }
-        )
-    labelers_summary.sort(
-        key=lambda x: (-x["labels_saved"], x["labeler_name"].casefold())
-    )
-
-    return labelers_summary, {
+    return _finalize_labelers_summary(labeler_agg, total_images), {
         "stage0_counts": stage0_counts,
         "feature_counts": feature_counts,
         "daily_counts": daily_counts,
@@ -147,36 +207,77 @@ def _aggregate_annotations(
 
 
 def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, Any]:
-    campaigns = db.list_campaigns(active_only=False)
     where_a = "WHERE a.campaign_id = ?" if campaign_id else ""
+    where_s = "WHERE s.campaign_id = ?" if campaign_id else ""
+    where_sa = "WHERE sa.campaign_id = ?" if campaign_id else ""
     where_ci = "WHERE campaign_id = ?" if campaign_id else ""
     params = (campaign_id,) if campaign_id else ()
 
     with db.read_conn() as conn:
-        total_images = int(
-            conn.execute(
-                f"SELECT COUNT(*) FROM campaign_images {where_ci}", params
-            ).fetchone()[0]
-        )
-        total_events = int(
-            conn.execute(
-                f"SELECT COUNT(*) FROM annotation_events {where_ci}", params
-            ).fetchone()[0]
-        )
-        ann_rows = conn.execute(
-            f"""
-            SELECT a.campaign_id, a.attempt_no, a.labeler_key, a.labeler_name,
-                   a.image_id, a.stage0_usability, a.labels_json,
-                   a.flagged_uncertain, a.elapsed_ms, a.updated_at
-            FROM annotations a {where_a}
-            """,
-            params,
-        ).fetchall()
+        conn.execute("BEGIN DEFERRED")
+        try:
+            campaigns = db_campaigns.list_campaigns_in_conn(conn, active_only=False)
+            total_images = int(
+                conn.execute(
+                    f"SELECT COUNT(*) FROM campaign_images {where_ci}", params
+                ).fetchone()[0]
+            )
+            total_events = int(
+                conn.execute(
+                    f"SELECT COUNT(*) FROM annotation_events {where_ci}", params
+                ).fetchone()[0]
+            )
+            ann_rows = conn.execute(
+                f"""
+                SELECT a.campaign_id, a.attempt_no, a.labeler_key, a.labeler_name,
+                       a.image_id, a.stage0_usability, a.labels_json,
+                       a.flagged_uncertain, a.elapsed_ms, a.updated_at
+                FROM annotations a {where_a}
+                """,
+                params,
+            ).fetchall()
+            session_rows = conn.execute(
+                f"""
+                SELECT s.id, s.campaign_id, s.attempt_no, s.labeler_key, s.labeler_name,
+                       s.last_activity_at
+                FROM sessions s {where_s}
+                """,
+                params,
+            ).fetchall()
+            assign_rows = conn.execute(
+                f"""
+                SELECT sa.session_id, sa.image_id, sa.status,
+                       CASE WHEN a.image_id IS NOT NULL THEN 1 ELSE 0 END AS has_annotation
+                FROM session_assignments sa
+                LEFT JOIN annotations a
+                  ON a.session_id = sa.session_id AND a.image_id = sa.image_id
+                {where_sa}
+                  {"AND" if where_sa else "WHERE"} sa.status IN ('assigned', 'completed')
+                """,
+                params,
+            ).fetchall()
+        finally:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
 
-    labelers_summary, meta = _aggregate_annotations(ann_rows, total_images)
+    scoped_campaigns = (
+        [c for c in campaigns if c["id"] == campaign_id] if campaign_id else campaigns
+    )
+    labelers_summary, meta = _aggregate_annotations(
+        ann_rows, session_rows, assign_rows, total_images
+    )
     image_raters = meta["image_raters"]
     elapsed = meta["elapsed_values"]
     backups = sorted(db.backups_dir.glob("annotations_*.sqlite"))
+
+    untouched_total = sum(int(c["untouched_images"]) for c in scoped_campaigns)
+    leased_total = sum(int(c["leased_in_progress"]) for c in scoped_campaigns)
+    stale_total = sum(int(c["stale_leased_images"]) for c in scoped_campaigns)
+    reclaimable_total = sum(
+        int(c["reclaimable_stale_leases"]) for c in scoped_campaigns
+    )
+    irr_target_total = sum(int(c["irr_target_images"]) for c in scoped_campaigns)
+    irr_done_total = sum(int(c["irr_completed_images"]) for c in scoped_campaigns)
 
     return {
         "campaign_filter": campaign_id,
@@ -186,9 +287,18 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
             "total_labels": len(ann_rows),
             "total_events": total_events,
             "unique_labeled_images": len(image_raters),
+            "untouched_images": untouched_total,
+            "leased_in_progress": leased_total,
+            "stale_leased_images": stale_total,
+            "reclaimable_stale_leases": reclaimable_total,
             "double_coded_images": sum(
                 1 for raters in image_raters.values() if len(raters) >= 2
             ),
+            "irr_target_images": irr_target_total,
+            "irr_completed_images": irr_done_total,
+            "coverage_pct": round((100.0 * len(image_raters)) / max(total_images, 1), 1)
+            if total_images
+            else 0.0,
             "unique_labelers": len(labelers_summary),
             "flagged_uncertain": meta["flagged_count"],
             "median_sec_per_image": round(statistics.median(elapsed) / 1000.0, 1)

@@ -1,5 +1,6 @@
 // Admin dashboard client with live SVG graphs, exports, and campaign upload
 
+import { renderCampaignsTable, renderLabelersTable } from "/static/admin_tables.js";
 import { featureAxisColor, renderDailyBarChart, renderHorizontalBarChart } from "/static/charts.js";
 import { STAGE0_LABELS, fetchJson, initThemeControls } from "/static/theme.js";
 
@@ -43,6 +44,8 @@ const els = {
   campaignNameInput: document.getElementById("campaignNameInput"),
   campaignDescInput: document.getElementById("campaignDescInput"),
   campaignBatchSize: document.getElementById("campaignBatchSize"),
+  campaignIrrCount: document.getElementById("campaignIrrCount"),
+  campaignLeaseTtl: document.getElementById("campaignLeaseTtl"),
   campaignFilesInput: document.getElementById("campaignFilesInput"),
   campaignTaxonomyInput: document.getElementById("campaignTaxonomyInput"),
   uploadSelectionHint: document.getElementById("uploadSelectionHint"),
@@ -91,102 +94,60 @@ function populateCampaignFilter(campaigns, selectedId) {
   syncExportLinks();
 }
 
-function renderCampaignsTable(campaigns) {
-  els.campaignsTableBody.textContent = "";
-  if (campaigns.length === 0) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 6;
-    td.className = "empty-note";
-    td.textContent = "No campaigns uploaded yet.";
-    tr.appendChild(td);
-    els.campaignsTableBody.appendChild(tr);
-    return;
-  }
-
-  for (const c of campaigns) {
-    const tr = document.createElement("tr");
-    const nameTd = document.createElement("td");
-    const strong = document.createElement("strong");
-    strong.textContent = c.name;
-    const sub = document.createElement("div");
-    sub.className = "field-hint";
-    sub.textContent = c.id;
-    nameTd.append(strong, sub);
-
-    const imgTd = document.createElement("td");
-    imgTd.textContent = c.image_count.toLocaleString();
-    const lblTd = document.createElement("td");
-    lblTd.textContent = c.label_count.toLocaleString();
-    const ratTd = document.createElement("td");
-    ratTd.textContent = c.labeler_count.toLocaleString();
-
-    const statusTd = document.createElement("td");
-    const badge = document.createElement("span");
-    badge.className = `badge ${c.is_active ? "badge-ok" : "badge-muted"}`;
-    badge.textContent = c.is_active ? "Active" : "Archived";
-    statusTd.appendChild(badge);
-
-    const actTd = document.createElement("td");
-    const wrap = document.createElement("div");
-    wrap.className = "table-actions";
-
-    const jsonA = document.createElement("a");
-    jsonA.className = "btn btn-sm btn-secondary";
-    jsonA.href = `/api/admin/export/json?campaign_id=${encodeURIComponent(c.id)}`;
-    jsonA.textContent = "JSON";
-
-    const pqA = document.createElement("a");
-    pqA.className = "btn btn-sm btn-secondary";
-    pqA.href = `/api/admin/export/parquet?campaign_id=${encodeURIComponent(c.id)}`;
-    pqA.textContent = "Parquet";
-
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "btn btn-sm btn-ghost";
-    toggleBtn.textContent = c.is_active ? "Archive" : "Activate";
-    toggleBtn.addEventListener("click", () => toggleCampaignStatus(c.id, !c.is_active));
-
-    wrap.append(jsonA, pqA, toggleBtn);
-    actTd.appendChild(wrap);
-    tr.append(nameTd, imgTd, lblTd, ratTd, statusTd, actTd);
-    els.campaignsTableBody.appendChild(tr);
+async function releaseStaleLeases(campaignId, triggerBtn) {
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    const res = await fetchJson(
+      `/api/admin/campaigns/${encodeURIComponent(campaignId)}/release-stale`,
+      { method: "POST" }
+    );
+    showAdminBanner(
+      res.released_count > 0
+        ? `Released ${res.released_count.toLocaleString()} stale unfinished images from ${res.affected_sessions} inactive session(s).`
+        : `No stale unfinished leases older than ${res.lease_ttl_hours} hours found.`,
+      "ok"
+    );
+    await refreshDashboard();
+  } catch (err) {
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
+    else showAdminBanner(err.message, "err");
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
   }
 }
 
-function renderLabelersTable(labelers) {
-  els.labelersTableBody.textContent = "";
-  if (labelers.length === 0) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 6;
-    td.className = "empty-note";
-    td.textContent = "No labels saved yet.";
-    tr.appendChild(td);
-    els.labelersTableBody.appendChild(tr);
-    return;
-  }
-
-  for (const r of labelers) {
-    const tr = document.createElement("tr");
-    const cells = [
-      r.labeler_name,
-      r.labels_saved.toLocaleString(),
-      `${r.unique_images.toLocaleString()} (${r.completion_pct.toFixed(1)}%)`,
-      String(r.attempts),
-      `${r.median_sec.toFixed(1)} s`,
-      r.last_saved_at ? r.last_saved_at.replace("T", " ").replace("+00:00", "") : "-",
-    ];
-    for (const text of cells) {
-      const td = document.createElement("td");
-      td.textContent = text;
-      tr.appendChild(td);
-    }
-    els.labelersTableBody.appendChild(tr);
+async function releaseLabelerSession(row, triggerBtn) {
+  if (!row.labeler_key) return;
+  const cid = els.campaignFilter.value || null;
+  const scopeDesc = cid ? `campaign ${cid}` : "all campaigns";
+  const sessNote =
+    row.unfinished_sessions > 1 ? ` across ${row.unfinished_sessions} sessions` : "";
+  const ok = window.confirm(
+    `Release ${row.unfinished_images.toLocaleString()} unfinished image(s) from ${row.labeler_name}${sessNote} (${scopeDesc}) back to the shared pool? Saved labels will never be deleted.`
+  );
+  if (!ok) return;
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    const res = await fetchJson("/api/admin/labelers/release-unfinished", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ labeler_key: row.labeler_key, campaign_id: cid }),
+    });
+    showAdminBanner(
+      `Released ${res.released_count.toLocaleString()} unfinished images from ${row.labeler_name} (${res.affected_sessions} session(s)). ${res.completed_count.toLocaleString()} saved labels kept intact.`,
+      "ok"
+    );
+    await refreshDashboard();
+  } catch (err) {
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
+    else showAdminBanner(err.message, "err");
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
   }
 }
 
-async function toggleCampaignStatus(campaignId, isActive) {
+async function toggleCampaignStatus(campaignId, isActive, triggerBtn) {
+  if (triggerBtn) triggerBtn.disabled = true;
   try {
     await fetchJson(`/api/admin/campaigns/${encodeURIComponent(campaignId)}`, {
       method: "PATCH",
@@ -198,6 +159,8 @@ async function toggleCampaignStatus(campaignId, isActive) {
   } catch (err) {
     if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
     else showAdminBanner(err.message, "err");
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
   }
 }
 
@@ -210,8 +173,16 @@ async function refreshDashboard() {
 
     els.kpiTotalLabels.textContent = s.total_labels.toLocaleString();
     els.kpiTotalEvents.textContent = `${s.total_events.toLocaleString()} immutable ${s.total_events === 1 ? "event" : "events"}`;
-    els.kpiCoveredImages.textContent = `${s.unique_labeled_images.toLocaleString()} / ${s.total_images.toLocaleString()}`;
-    els.kpiDoubleCoded.textContent = `${s.double_coded_images.toLocaleString()} double-coded`;
+    const covPct = (s.coverage_pct ?? 0).toFixed(1);
+    els.kpiCoveredImages.textContent = `${s.unique_labeled_images.toLocaleString()} / ${s.total_images.toLocaleString()} (${covPct}%)`;
+    const irrText =
+      s.irr_target_images > 0
+        ? `, IRR ${s.irr_completed_images}/${s.irr_target_images}`
+        : "";
+    els.kpiDoubleCoded.textContent =
+      `${(s.untouched_images ?? 0).toLocaleString()} untouched, ` +
+      `${(s.leased_in_progress ?? 0).toLocaleString()} leased, ` +
+      `${s.double_coded_images.toLocaleString()} double-coded${irrText}`;
     els.kpiLabelers.textContent = s.unique_labelers.toLocaleString();
     els.kpiCampaigns.textContent = `${s.campaign_count} ${s.campaign_count === 1 ? "campaign" : "campaigns"}`;
     els.kpiMedianSec.textContent = `${s.median_sec_per_image.toFixed(1)} s`;
@@ -220,8 +191,11 @@ async function refreshDashboard() {
     els.kpiLatestBackup.textContent = s.latest_backup || `Auto every ${s.backup_every_n_saves} saves`;
 
     populateCampaignFilter(data.campaigns || [], cid);
-    renderCampaignsTable(data.campaigns || []);
-    renderLabelersTable(data.labelers || []);
+    renderCampaignsTable(els.campaignsTableBody, data.campaigns || [], {
+      onReleaseStale: releaseStaleLeases,
+      onToggleActive: toggleCampaignStatus,
+    });
+    renderLabelersTable(els.labelersTableBody, data.labelers || [], releaseLabelerSession);
 
     renderHorizontalBarChart(
       els.chartLabelers,
@@ -278,6 +252,8 @@ async function handleUploadCampaign(e) {
   fd.append("name", name);
   fd.append("description", els.campaignDescInput.value.trim());
   fd.append("batch_size", els.campaignBatchSize.value || "200");
+  fd.append("irr_count", els.campaignIrrCount.value || "0");
+  fd.append("lease_ttl_hours", els.campaignLeaseTtl.value || "72");
   for (const f of files) fd.append("files", f);
   if (els.campaignTaxonomyInput.files && els.campaignTaxonomyInput.files[0]) {
     fd.append("taxonomy_file", els.campaignTaxonomyInput.files[0]);

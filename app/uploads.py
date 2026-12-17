@@ -202,11 +202,23 @@ def _ingest_zip_file(
     return cumulative_bytes
 
 
+def _mark_irr_anchors(records: list[dict[str, Any]], irr_count: int) -> None:
+    """Evenly flag irr_count images across the campaign for independent double-coding."""
+    total = len(records)
+    count = min(max(0, int(irr_count)), total)
+    if count <= 0:
+        return
+    for k in range(count):
+        idx = int((k * total) / count)
+        records[idx]["requires_double_annotation"] = True
+
+
 def _process_spooled_uploads_sync(
     spooled: list[tuple[str, Path, bool]],
     settings: Settings,
     campaign_id: str,
     batch_size: int,
+    irr_count: int,
     skipped: list[str],
 ) -> tuple[list[dict[str, Any]], list[str]]:
     campaign_root = settings.campaigns_dir / campaign_id
@@ -243,6 +255,7 @@ def _process_spooled_uploads_sync(
 
         if not ctx.records:
             raise ValueError("All uploaded files failed image validation.")
+        _mark_irr_anchors(ctx.records, irr_count)
     except Exception:
         shutil.rmtree(campaign_root, ignore_errors=True)
         raise
@@ -255,6 +268,7 @@ async def ingest_campaign_uploads(
     campaign_id: str,
     files: list[UploadFile],
     batch_size: int = 200,
+    irr_count: int = 0,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Spool uploads to temp storage, then validate and persist in a worker thread."""
     if not files:
@@ -311,6 +325,7 @@ async def ingest_campaign_uploads(
             settings,
             campaign_id,
             batch_size,
+            irr_count,
             skipped,
         )
     finally:

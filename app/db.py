@@ -13,13 +13,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from app import db_campaigns, db_sessions
+from app import db_campaigns, db_leases, db_sessions
 from app.db_schema import (
     SCHEMA_SQL,
     CampaignInactiveError,
     RequestIdConflictError,
     append_journal_line,
+    build_event_payload,
     fsync_dir,
+    migrate_schema,
     row_to_annotation,
     utc_now_iso,
 )
@@ -100,6 +102,7 @@ class Database:
             try:
                 conn.execute("PRAGMA journal_mode = WAL")
                 conn.executescript(SCHEMA_SQL)
+                migrate_schema(conn)
             finally:
                 conn.close()
 
@@ -155,9 +158,18 @@ class Database:
         description: str,
         taxonomy: dict[str, Any],
         images: list[dict[str, Any]],
+        default_batch_size: int = 200,
+        lease_ttl_hours: int = 72,
     ) -> dict[str, Any]:
         return db_campaigns.create_campaign(
-            self, campaign_id, name, description, taxonomy, images
+            self,
+            campaign_id,
+            name,
+            description,
+            taxonomy,
+            images,
+            default_batch_size=default_batch_size,
+            lease_ttl_hours=lease_ttl_hours,
         )
 
     def count_campaigns(self) -> int:
@@ -186,10 +198,22 @@ class Database:
         return db_sessions.lookup_labeler_sessions(self, campaign_id, raw_name)
 
     def start_or_resume_session(
-        self, campaign_id: str, raw_name: str, mode: str, session_id: str | None = None
+        self,
+        campaign_id: str,
+        raw_name: str,
+        mode: str,
+        session_id: str | None = None,
+        requested_count: int | None = None,
+        all_remaining: bool = False,
     ) -> dict[str, Any]:
         return db_sessions.start_or_resume_session(
-            self, campaign_id, raw_name, mode, session_id
+            self,
+            campaign_id,
+            raw_name,
+            mode,
+            session_id=session_id,
+            requested_count=requested_count,
+            all_remaining=all_remaining,
         )
 
     def get_session(self, session_id: str) -> dict[str, Any] | None:
@@ -257,6 +281,7 @@ class Database:
         revision = (int(existing["revision"]) + 1) if existing is not None else 1
         created_at = existing["created_at"] if existing is not None else now
         labels_str = json.dumps(cleaned["labels"], ensure_ascii=False, sort_keys=True)
+        event_payload = build_event_payload(cleaned)
 
         conn.execute(
             """
@@ -292,15 +317,6 @@ class Database:
                 now,
             ),
         )
-        event_payload = {
-            "stage0_usability": cleaned["stage0_usability"],
-            "stage0_viewpoint": cleaned["stage0_viewpoint"],
-            "labels": cleaned["labels"],
-            "dominant_code": cleaned["dominant_code"],
-            "flagged_uncertain": bool(cleaned["flagged_uncertain"]),
-            "notes": cleaned["notes"],
-            "elapsed_ms": int(cleaned["elapsed_ms"]),
-        }
         cur = conn.execute(
             "INSERT INTO annotation_events (client_request_id, campaign_id, session_id, attempt_no, "
             "labeler_key, labeler_name, image_id, blind_id, action, revision, payload_json, created_at) "
@@ -323,6 +339,9 @@ class Database:
         event_id = int(cur.lastrowid)
         conn.execute(
             "UPDATE sessions SET last_activity_at = ? WHERE id = ?", (now, sess["id"])
+        )
+        db_leases.mark_assignment_completed_in_tx(
+            conn, sess["id"], sess["campaign_id"], img["id"], now
         )
         saved_row = conn.execute(
             "SELECT * FROM annotations WHERE session_id = ? AND image_id = ?",

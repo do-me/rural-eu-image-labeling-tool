@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app import db_assignments, db_leases
 from app.config import Settings
 from app.db import CampaignInactiveError, Database, RequestIdConflictError
 from app.taxonomy import extract_taxonomy_rules, validate_annotation_payload
@@ -20,6 +21,7 @@ from app.taxonomy import extract_taxonomy_rules, validate_annotation_payload
 logger = logging.getLogger(__name__)
 EXEMPLAR_FNAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$")
 CAMPAIGN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
 class SessionLookupRequest(BaseModel):
@@ -32,6 +34,13 @@ class SessionStartRequest(BaseModel):
     labeler_name: str = Field(..., min_length=1, max_length=64)
     mode: str = Field("continue", pattern="^(continue|fresh)$")
     session_id: str | None = Field(default=None, max_length=64)
+    requested_count: int | None = Field(default=None, ge=1, le=100_000)
+    all_remaining: bool = False
+
+
+class SessionAllocateRequest(BaseModel):
+    count: int | None = Field(default=None, ge=1, le=100_000)
+    all_remaining: bool = False
 
 
 class AnnotationSaveRequest(BaseModel):
@@ -60,9 +69,28 @@ def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
         return {}
 
 
+def _format_queue_images(
+    campaign_id: str, images: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "image_id": im["image_id"],
+            "seq": im["seq"],
+            "slot_order": im.get("slot_order", im["seq"]),
+            "blind_id": im["blind_id"],
+            "batch": im["batch"],
+            "requires_double_annotation": im["requires_double_annotation"],
+            "url": f"/api/campaigns/{campaign_id}/images/{quote(im['image_id'], safe='')}",
+        }
+        for im in images
+    ]
+
+
 def _build_workspace_response(
     cfg: Settings, db: Database, session_id: str
 ) -> dict[str, Any]:
+    if not SESSION_ID_RE.match(session_id):
+        raise HTTPException(status_code=400, detail="Invalid session id.")
     sess = db.get_session(session_id)
     if sess is None:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -72,7 +100,8 @@ def _build_workspace_response(
     if not campaign["is_active"]:
         raise HTTPException(status_code=403, detail="This campaign is archived.")
 
-    images = db.get_campaign_images(campaign["id"])
+    images = db_leases.get_session_queue_images(db, session_id)
+    coverage = db_assignments.get_campaign_coverage(db, campaign["id"])
     saved = db.get_session_annotations(session_id)
     rules = extract_taxonomy_rules(campaign["taxonomy"])
     first_unlabeled = max(0, len(images) - 1)
@@ -94,8 +123,15 @@ def _build_workspace_response(
             "id": campaign["id"],
             "name": campaign["name"],
             "description": campaign["description"],
-            "image_count": len(images),
+            "image_count": coverage["total_images"],
+            "assigned_count": len(images),
+            "remaining_unassigned_for_session": max(
+                0, coverage["total_images"] - len(images)
+            ),
+            "default_batch_size": campaign["default_batch_size"],
+            "lease_ttl_hours": campaign["lease_ttl_hours"],
         },
+        "coverage": coverage,
         "taxonomy": campaign["taxonomy"],
         "taxonomy_rules": {
             "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
@@ -106,17 +142,7 @@ def _build_workspace_response(
             "required_subtype_parents": sorted(rules["required_subtypes"]),
         },
         "exemplars": _load_exemplars_manifest(cfg.exemplars_dir),
-        "images": [
-            {
-                "image_id": im["image_id"],
-                "seq": im["seq"],
-                "blind_id": im["blind_id"],
-                "batch": im["batch"],
-                "requires_double_annotation": im["requires_double_annotation"],
-                "url": f"/api/campaigns/{campaign['id']}/images/{quote(im['image_id'], safe='')}",
-            }
-            for im in images
-        ],
+        "images": _format_queue_images(campaign["id"], images),
         "annotations": saved,
         "first_unlabeled_index": first_unlabeled,
     }
@@ -144,9 +170,22 @@ def _register_session_routes(router: APIRouter, cfg: Settings, db: Database) -> 
 
     @router.post("/api/sessions/start")
     def start_session(req: SessionStartRequest) -> dict[str, Any]:
+        if (
+            req.requested_count is not None
+            and req.requested_count > cfg.max_upload_files
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"requested_count cannot exceed {cfg.max_upload_files:,}.",
+            )
         try:
             sess = db.start_or_resume_session(
-                req.campaign_id, req.labeler_name, req.mode, req.session_id
+                req.campaign_id,
+                req.labeler_name,
+                req.mode,
+                session_id=req.session_id,
+                requested_count=req.requested_count,
+                all_remaining=req.all_remaining,
             )
             return {"session": sess}
         except CampaignInactiveError as exc:
@@ -159,6 +198,90 @@ def _register_session_routes(router: APIRouter, cfg: Settings, db: Database) -> 
     @router.get("/api/sessions/{session_id}/workspace")
     def get_workspace(session_id: str) -> dict[str, Any]:
         return _build_workspace_response(cfg, db, session_id)
+
+
+def _register_queue_routes(router: APIRouter, cfg: Settings, db: Database) -> None:
+    @router.get("/api/sessions/{session_id}/queue-status")
+    def get_queue_status(session_id: str) -> dict[str, Any]:
+        if not SESSION_ID_RE.match(session_id):
+            raise HTTPException(status_code=400, detail="Invalid session id.")
+        sess = db.get_session(session_id)
+        if sess is None:
+            raise HTTPException(status_code=404, detail="Session not found.")
+        camp = db.get_campaign(sess["campaign_id"])
+        if camp is None:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+        if not camp["is_active"]:
+            raise HTTPException(status_code=403, detail="This campaign is archived.")
+        queue = db_leases.get_session_queue_images(db, session_id)
+        saved = db.get_session_annotations(session_id)
+        coverage = db_assignments.get_campaign_coverage(db, camp["id"])
+        unfinished = sum(1 for im in queue if im["image_id"] not in saved)
+        return {
+            "assigned_count": len(queue),
+            "labeled_count": len(saved),
+            "unfinished_count": unfinished,
+            "campaign_total": coverage["total_images"],
+            "remaining_unassigned_for_session": max(
+                0, coverage["total_images"] - len(queue)
+            ),
+            "coverage": coverage,
+        }
+
+    @router.post("/api/sessions/{session_id}/allocate")
+    def allocate_more(session_id: str, req: SessionAllocateRequest) -> dict[str, Any]:
+        if not SESSION_ID_RE.match(session_id):
+            raise HTTPException(status_code=400, detail="Invalid session id.")
+        if not req.all_remaining and req.count is None:
+            raise HTTPException(
+                status_code=400, detail="Specify count or set all_remaining=true."
+            )
+        if req.count is not None and req.count > cfg.max_upload_files:
+            raise HTTPException(
+                status_code=400,
+                detail=f"count cannot exceed {cfg.max_upload_files:,}.",
+            )
+        try:
+            res = db_assignments.allocate_session_images(
+                db,
+                session_id,
+                requested_count=req.count,
+                all_remaining=req.all_remaining,
+            )
+            sess = db.get_session(session_id)
+            queue = db_leases.get_session_queue_images(db, session_id)
+            cid = sess["campaign_id"] if sess else ""
+            return {
+                "ok": True,
+                "allocation": res["allocation"],
+                "coverage": res["coverage"],
+                "images": _format_queue_images(cid, queue),
+            }
+        except CampaignInactiveError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post("/api/sessions/{session_id}/release-unfinished")
+    def release_unfinished(session_id: str) -> dict[str, Any]:
+        if not SESSION_ID_RE.match(session_id):
+            raise HTTPException(status_code=400, detail="Invalid session id.")
+        try:
+            res = db_leases.release_session_unfinished(
+                db, session_id, require_active=True
+            )
+            queue = db_leases.get_session_queue_images(db, session_id)
+            return {
+                "ok": True,
+                **res,
+                "images": _format_queue_images(res["campaign_id"], queue),
+            }
+        except CampaignInactiveError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 def _register_annotation_and_media_routes(
@@ -224,5 +347,6 @@ def _register_annotation_and_media_routes(
 def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
     router = APIRouter()
     _register_session_routes(router, cfg, db)
+    _register_queue_routes(router, cfg, db)
     _register_annotation_and_media_routes(router, cfg, db)
     return router

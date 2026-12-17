@@ -34,6 +34,52 @@ export function shortIncompleteReason(msg) {
   return "incomplete";
 }
 
+function handlePostSuccess(state, els, data, meta, uiHooks) {
+  const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId } = meta;
+  state.savedByImageId[sentImageId] = data.saved;
+  const stillUnchanged = state.editSeq === sentEditSeq;
+  const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
+  if (stillUnchanged) {
+    clearLocalDraft(sentSessionId, sentImageId);
+    state.dirty = false;
+    state.pendingRequestId = null;
+  }
+  uiHooks.updateProgressUI();
+
+  if (stillSameImage) {
+    els.savedBadge.textContent = `Saved (${data.saved.stage0_usability.replace("PG_", "")})`;
+    els.savedBadge.className = "badge badge-ok";
+    setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Saved"} ${formatTimeShort()}`, "ok");
+  }
+
+  const assignedTotal = state.images.length;
+  const campaignTotal = state.campaign?.image_count || assignedTotal;
+  const batchDoneMoreAvail =
+    assignedTotal > 0 &&
+    Object.keys(state.savedByImageId).length >= assignedTotal &&
+    assignedTotal < campaignTotal;
+
+  if (!isAuto && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
+    state.currentIndex += 1;
+    uiHooks.loadCurrentImage();
+    uiHooks.showBanner(
+      `Saved ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
+      "ok"
+    );
+  } else if (batchDoneMoreAvail && stillSameImage) {
+    uiHooks.showBanner(
+      `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are saved.`,
+      "ok",
+      { label: "Add more images", onClick: () => uiHooks.openQueueSettings?.() }
+    );
+  } else if (!isAuto && stillSameImage) {
+    uiHooks.showBanner(
+      `Saved ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
+      "ok"
+    );
+  }
+}
+
 async function postAnnotation(ctx, payload, meta, uiHooks) {
   const { state, els } = ctx;
   const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId, baseRevision } = meta;
@@ -53,37 +99,8 @@ async function postAnnotation(ctx, payload, meta, uiHooks) {
       body: JSON.stringify(payload),
     });
     if (state.session?.session_id !== sentSessionId) return false;
-
     ok = true;
-    state.savedByImageId[sentImageId] = data.saved;
-    const stillUnchanged = state.editSeq === sentEditSeq;
-    const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
-    if (stillUnchanged) {
-      clearLocalDraft(sentSessionId, sentImageId);
-      state.dirty = false;
-      state.pendingRequestId = null;
-    }
-    uiHooks.updateProgressUI();
-
-    if (stillSameImage) {
-      els.savedBadge.textContent = `Saved (${data.saved.stage0_usability.replace("PG_", "")})`;
-      els.savedBadge.className = "badge badge-ok";
-      setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Saved"} ${formatTimeShort()}`, "ok");
-    }
-
-    if (!isAuto && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
-      state.currentIndex += 1;
-      uiHooks.loadCurrentImage();
-      uiHooks.showBanner(
-        `Saved ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
-        "ok"
-      );
-    } else if (!isAuto && stillSameImage) {
-      uiHooks.showBanner(
-        `Saved ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
-        "ok"
-      );
-    }
+    handlePostSuccess(state, els, data, meta, uiHooks);
   } catch (e) {
     if (!e.status || e.status >= 500 || e.status === 408 || e.status === 429) {
       saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
@@ -140,10 +157,20 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
         "ok"
       );
     } else {
-      uiHooks.showBanner(
-        `Saved ${item.blind_id} (${totalSaved} total in Attempt #${state.session.attempt_no}).`,
-        "ok"
-      );
+      const assignedTotal = state.images.length;
+      const campaignTotal = state.campaign?.image_count || assignedTotal;
+      if (assignedTotal > 0 && totalSaved >= assignedTotal && assignedTotal < campaignTotal) {
+        uiHooks.showBanner(
+          `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are saved.`,
+          "ok",
+          { label: "Add more images", onClick: () => uiHooks.openQueueSettings?.() }
+        );
+      } else {
+        uiHooks.showBanner(
+          `Saved ${item.blind_id} (${totalSaved} total in Attempt #${state.session.attempt_no}).`,
+          "ok"
+        );
+      }
     }
     return true;
   }
@@ -209,15 +236,14 @@ export function createAutoSaveManager(state, els, runSave) {
   }
 
   async function flush() {
-    if (timerId !== null) {
-      window.clearTimeout(timerId);
-      timerId = null;
-    }
+    cancel();
     if (state.inFlightSavePromise) await state.inFlightSavePromise;
+    cancel();
     if (state.dirty && state.session && state.filtered.length > 0) {
       await runSave({ advanceNext: false, isAuto: true });
     }
     if (state.inFlightSavePromise) await state.inFlightSavePromise;
+    cancel();
     return !state.dirty;
   }
 

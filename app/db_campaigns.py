@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from app.db_coverage import compute_campaigns_coverage_map_in_tx
 from app.db_schema import utc_now_iso
 
 if TYPE_CHECKING:
@@ -18,17 +19,24 @@ def create_campaign(
     description: str,
     taxonomy: dict[str, Any],
     images: list[dict[str, Any]],
+    default_batch_size: int = 200,
+    lease_ttl_hours: int = 72,
 ) -> dict[str, Any]:
     now = utc_now_iso()
+    batch_size = max(1, min(10_000, int(default_batch_size)))
+    ttl_hours = max(1, min(720, int(lease_ttl_hours)))
     with db.write_tx() as conn:
         conn.execute(
-            "INSERT INTO campaigns (id, name, description, taxonomy_json, is_active, created_at) "
-            "VALUES (?, ?, ?, ?, 1, ?)",
+            "INSERT INTO campaigns (id, name, description, taxonomy_json, is_active, "
+            "default_batch_size, lease_ttl_hours, created_at) "
+            "VALUES (?, ?, ?, ?, 1, ?, ?, ?)",
             (
                 campaign_id,
                 name,
                 description,
                 json.dumps(taxonomy, ensure_ascii=False),
+                batch_size,
+                ttl_hours,
                 now,
             ),
         )
@@ -59,6 +67,11 @@ def create_campaign(
         "name": name,
         "description": description,
         "image_count": len(images),
+        "irr_image_count": sum(
+            1 for im in images if im.get("requires_double_annotation")
+        ),
+        "default_batch_size": batch_size,
+        "lease_ttl_hours": ttl_hours,
         "is_active": True,
         "created_at": now,
     }
@@ -69,38 +82,82 @@ def count_campaigns(db: Database) -> int:
         return int(conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0])
 
 
-def list_campaigns(db: Database, active_only: bool = True) -> list[dict[str, Any]]:
+def list_campaigns_in_conn(conn: Any, active_only: bool = True) -> list[dict[str, Any]]:
     where = "WHERE c.is_active = 1" if active_only else ""
+    rows = conn.execute(
+        f"""
+        SELECT c.id, c.name, c.description, c.is_active, c.default_batch_size,
+               c.lease_ttl_hours, c.created_at,
+               (SELECT COUNT(*) FROM campaign_images ci WHERE ci.campaign_id = c.id) AS image_count,
+               (SELECT COUNT(*) FROM annotations a WHERE a.campaign_id = c.id) AS label_count,
+               (SELECT COUNT(DISTINCT s.labeler_key) FROM sessions s WHERE s.campaign_id = c.id) AS labeler_count
+        FROM campaigns c {where} ORDER BY c.created_at DESC, c.id ASC
+        """
+    ).fetchall()
+    cov_map = compute_campaigns_coverage_map_in_tx(conn, [r["id"] for r in rows])
+    out = []
+    for r in rows:
+        cov = cov_map[r["id"]]
+        out.append(
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "description": r["description"],
+                "is_active": bool(r["is_active"]),
+                "default_batch_size": int(r["default_batch_size"]),
+                "lease_ttl_hours": int(r["lease_ttl_hours"]),
+                "created_at": r["created_at"],
+                "image_count": int(r["image_count"]),
+                "label_count": int(r["label_count"]),
+                "labeler_count": int(r["labeler_count"]),
+                "covered_images": cov["covered_images"],
+                "uncovered_images": cov["uncovered_images"],
+                "untouched_images": cov["untouched_images"],
+                "leased_in_progress": cov["leased_in_progress"],
+                "stale_leased_images": cov["stale_leased_images"],
+                "reclaimable_stale_leases": cov["reclaimable_stale_leases"],
+                "irr_target_images": cov["irr_target_images"],
+                "irr_completed_images": cov["irr_completed_images"],
+                "coverage_pct": cov["coverage_pct"],
+            }
+        )
+    return out
+
+
+def list_campaigns(db: Database, active_only: bool = True) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
-        rows = conn.execute(
-            f"""
-            SELECT c.id, c.name, c.description, c.is_active, c.created_at,
-                   (SELECT COUNT(*) FROM campaign_images ci WHERE ci.campaign_id = c.id) AS image_count,
-                   (SELECT COUNT(*) FROM annotations a WHERE a.campaign_id = c.id) AS label_count,
-                   (SELECT COUNT(DISTINCT s.labeler_key) FROM sessions s WHERE s.campaign_id = c.id) AS labeler_count
-            FROM campaigns c {where} ORDER BY c.created_at DESC, c.id ASC
-            """
-        ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "description": r["description"],
-            "is_active": bool(r["is_active"]),
-            "created_at": r["created_at"],
-            "image_count": int(r["image_count"]),
-            "label_count": int(r["label_count"]),
-            "labeler_count": int(r["labeler_count"]),
-        }
-        for r in rows
-    ]
+        return list_campaigns_in_conn(conn, active_only=active_only)
 
 
 def set_campaign_active(db: Database, campaign_id: str, is_active: bool) -> bool:
+    return update_campaign_settings(db, campaign_id, is_active=is_active)
+
+
+def update_campaign_settings(
+    db: Database,
+    campaign_id: str,
+    is_active: bool | None = None,
+    lease_ttl_hours: int | None = None,
+    default_batch_size: int | None = None,
+) -> bool:
+    updates: list[str] = []
+    params: list[Any] = []
+    if is_active is not None:
+        updates.append("is_active = ?")
+        params.append(1 if is_active else 0)
+    if lease_ttl_hours is not None:
+        updates.append("lease_ttl_hours = ?")
+        params.append(max(1, min(720, int(lease_ttl_hours))))
+    if default_batch_size is not None:
+        updates.append("default_batch_size = ?")
+        params.append(max(1, min(10_000, int(default_batch_size))))
+    if not updates:
+        return False
+    params.append(campaign_id)
     with db.write_tx() as conn:
         cur = conn.execute(
-            "UPDATE campaigns SET is_active = ? WHERE id = ?",
-            (1 if is_active else 0, campaign_id),
+            f"UPDATE campaigns SET {', '.join(updates)} WHERE id = ?",
+            tuple(params),
         )
         return cur.rowcount > 0
 
@@ -118,6 +175,8 @@ def get_campaign(db: Database, campaign_id: str) -> dict[str, Any] | None:
         "description": row["description"],
         "taxonomy": json.loads(row["taxonomy_json"]),
         "is_active": bool(row["is_active"]),
+        "default_batch_size": int(row["default_batch_size"]),
+        "lease_ttl_hours": int(row["lease_ttl_hours"]),
         "created_at": row["created_at"],
     }
 

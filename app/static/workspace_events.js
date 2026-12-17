@@ -114,7 +114,8 @@ function bindGlobalShortcuts(state, els, actions) {
       els.workspaceView.hidden ||
       els.lightboxDialog.open ||
       els.exemplarDialog.open ||
-      els.rulesDialog.open
+      els.rulesDialog.open ||
+      els.queueSettingsDialog.open
     ) {
       return;
     }

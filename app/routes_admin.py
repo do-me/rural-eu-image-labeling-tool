@@ -24,6 +24,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app import db_campaigns, db_leases
 from app.analytics import get_admin_stats
 from app.config import Settings
 from app.db import Database
@@ -32,7 +33,7 @@ from app.exports import (
     build_json_export_bytes,
     build_parquet_export_bytes,
 )
-from app.routes_labeler import CAMPAIGN_ID_RE
+from app.routes_labeler import CAMPAIGN_ID_RE, SESSION_ID_RE
 from app.security import (
     LoginRateLimiter,
     authenticate_admin_request,
@@ -50,8 +51,30 @@ class AdminLoginRequest(BaseModel):
     token: str = Field(..., min_length=1, max_length=256)
 
 
-class CampaignStatusRequest(BaseModel):
-    is_active: bool
+class CampaignUpdateRequest(BaseModel):
+    is_active: bool | None = None
+    lease_ttl_hours: int | None = Field(default=None, ge=1, le=720)
+    default_batch_size: int | None = Field(default=None, ge=1, le=10_000)
+
+
+class LabelerReleaseRequest(BaseModel):
+    labeler_key: str = Field(..., min_length=1, max_length=64)
+    campaign_id: str | None = Field(default=None, max_length=64)
+
+
+def _parse_int_field(raw: Any, default: int, name: str, lo: int, hi: int) -> int:
+    text = str(raw if raw is not None else default).strip() or str(default)
+    try:
+        val = int(text)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400, detail=f"{name} must be an integer."
+        ) from exc
+    if val < lo or val > hi:
+        raise HTTPException(
+            status_code=400, detail=f"{name} must be between {lo} and {hi}."
+        )
+    return val
 
 
 def _validate_optional_campaign_id(campaign_id: str | None) -> str | None:
@@ -104,7 +127,7 @@ def _register_auth_routes(
 
 async def _parse_campaign_form(
     request: Request, cfg: Settings
-) -> tuple[str, str, int, list[UploadFile], dict[str, Any]]:
+) -> tuple[str, str, int, int, int, list[UploadFile], dict[str, Any]]:
     form = await request.form(
         max_files=cfg.max_upload_files + 2,
         max_fields=cfg.max_upload_files + 10,
@@ -116,17 +139,15 @@ async def _parse_campaign_form(
             status_code=400, detail="Campaign name must be 1 to 120 characters."
         )
     description = str(form.get("description") or "").strip()[:600]
-    raw_batch = str(form.get("batch_size") or "200").strip()
-    try:
-        batch_size = int(raw_batch)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400, detail="batch_size must be an integer."
-        ) from exc
-    if batch_size < 10 or batch_size > 5000:
-        raise HTTPException(
-            status_code=400, detail="batch_size must be between 10 and 5000."
-        )
+    batch_size = _parse_int_field(
+        form.get("batch_size"), 200, "batch_size", 1, min(10_000, cfg.max_upload_files)
+    )
+    irr_count = _parse_int_field(
+        form.get("irr_count"), 0, "irr_count", 0, cfg.max_upload_files
+    )
+    lease_ttl_hours = _parse_int_field(
+        form.get("lease_ttl_hours"), 72, "lease_ttl_hours", 1, 720
+    )
 
     files = [
         item
@@ -145,7 +166,15 @@ async def _parse_campaign_form(
             ) from exc
     else:
         taxonomy = load_default_taxonomy()
-    return clean_name, description, batch_size, files, taxonomy
+    return (
+        clean_name,
+        description,
+        batch_size,
+        irr_count,
+        lease_ttl_hours,
+        files,
+        taxonomy,
+    )
 
 
 def _register_campaign_routes(
@@ -166,13 +195,15 @@ def _register_campaign_routes(
             clean_name,
             description,
             batch_size,
+            irr_count,
+            lease_ttl_hours,
             files,
             taxonomy,
         ) = await _parse_campaign_form(request, cfg)
         campaign_id = make_campaign_id(clean_name)
         try:
             image_records, skipped = await ingest_campaign_uploads(
-                cfg, campaign_id, files, batch_size
+                cfg, campaign_id, files, batch_size=batch_size, irr_count=irr_count
             )
             created = await run_in_threadpool(
                 db.create_campaign,
@@ -181,6 +212,8 @@ def _register_campaign_routes(
                 description,
                 taxonomy,
                 image_records,
+                batch_size,
+                lease_ttl_hours,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -201,13 +234,80 @@ def _register_campaign_routes(
     @router.patch(
         "/api/admin/campaigns/{campaign_id}", dependencies=[Depends(require_admin)]
     )
-    def admin_toggle_campaign(
-        campaign_id: str, req: CampaignStatusRequest
+    def admin_update_campaign(
+        campaign_id: str, req: CampaignUpdateRequest
     ) -> dict[str, Any]:
         cid = _validate_optional_campaign_id(campaign_id)
-        if not cid or not db.set_campaign_active(cid, req.is_active):
+        if (
+            req.is_active is None
+            and req.lease_ttl_hours is None
+            and req.default_batch_size is None
+        ):
+            raise HTTPException(
+                status_code=400, detail="Provide at least one field to update."
+            )
+        if not cid or not db_campaigns.update_campaign_settings(
+            db,
+            cid,
+            is_active=req.is_active,
+            lease_ttl_hours=req.lease_ttl_hours,
+            default_batch_size=req.default_batch_size,
+        ):
             raise HTTPException(status_code=404, detail="Campaign not found.")
-        return {"ok": True, "campaign_id": cid, "is_active": req.is_active}
+        camp = db.get_campaign(cid)
+        return {
+            "ok": True,
+            "campaign_id": cid,
+            "is_active": camp["is_active"] if camp else req.is_active,
+            "lease_ttl_hours": camp["lease_ttl_hours"] if camp else req.lease_ttl_hours,
+            "default_batch_size": camp["default_batch_size"]
+            if camp
+            else req.default_batch_size,
+        }
+
+
+def _register_lease_routes(
+    router: APIRouter,
+    db: Database,
+    require_admin: Callable[[Request], None],
+) -> None:
+    @router.post(
+        "/api/admin/campaigns/{campaign_id}/release-stale",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_release_stale(campaign_id: str) -> dict[str, Any]:
+        cid = _validate_optional_campaign_id(campaign_id)
+        if not cid:
+            raise HTTPException(status_code=400, detail="Invalid campaign_id.")
+        try:
+            res = db_leases.release_stale_campaign_leases(db, cid)
+            return {"ok": True, **res}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post(
+        "/api/admin/sessions/{session_id}/release-unfinished",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_release_session(session_id: str) -> dict[str, Any]:
+        if not SESSION_ID_RE.match(session_id):
+            raise HTTPException(status_code=400, detail="Invalid session id.")
+        try:
+            res = db_leases.release_session_unfinished(
+                db, session_id, require_active=False
+            )
+            return {"ok": True, **res}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post(
+        "/api/admin/labelers/release-unfinished",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_release_labeler(req: LabelerReleaseRequest) -> dict[str, Any]:
+        cid = _validate_optional_campaign_id(req.campaign_id)
+        res = db_leases.release_labeler_unfinished(db, req.labeler_key, campaign_id=cid)
+        return {"ok": True, **res}
 
 
 def _register_export_routes(
@@ -298,5 +398,6 @@ def build_admin_router(
 
     _register_auth_routes(router, cfg, rate_limiter)
     _register_campaign_routes(router, cfg, db, require_admin)
+    _register_lease_routes(router, db, require_admin)
     _register_export_routes(router, cfg, db, require_admin)
     return router

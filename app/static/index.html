@@ -35,7 +35,7 @@
 
         <div id="entryError" class="status-banner is-err" role="alert" hidden></div>
 
-        <form id="entryForm" class="entry-form" action="/api/sessions/lookup" method="POST" aria-labelledby="entryHeading">
+        <form id="entryForm" class="entry-form" action="/api/sessions/lookup" method="POST" aria-labelledby="entryHeading" novalidate>
           <div class="field-group">
             <label for="labelerNameInput">Your name</label>
             <input
@@ -57,6 +57,32 @@
             <select id="entryCampaignSelect" name="campaign_id"></select>
           </div>
 
+          <div id="quotaFieldGroup" class="field-group" hidden>
+            <label for="initialQuotaInput">Images to pre-allocate</label>
+            <p id="quotaAvailabilityHint" class="field-hint">Choose how many images to start with. You can add more anytime in Settings.</p>
+            <input
+              id="initialQuotaInput"
+              name="requested_count"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="2000"
+              step="1"
+              value="200"
+              aria-describedby="quotaAvailabilityHint"
+              data-error="initialQuotaError"
+              required
+            >
+            <div id="initialQuotaError" class="error-msg">Error: enter a whole number between 1 and the campaign total.</div>
+            <div id="entryQuotaPresets" class="quota-presets" role="group" aria-label="Quick batch sizes">
+              <button type="button" class="btn btn-sm btn-secondary" data-quota-preset="50">50</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-quota-preset="100">100</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-quota-preset="200">200</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-quota-preset="500">500</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-quota-preset="all">All</button>
+            </div>
+          </div>
+
           <button id="entrySubmitBtn" type="submit" class="btn btn-primary">Continue</button>
         </form>
 
@@ -64,8 +90,24 @@
           <h2>Do you want to continue where you left off?</h2>
           <p id="returnPromptSummary"></p>
           <p class="field-hint">
-            Starting fresh opens a new attempt at image 1. Your previous labels remain safely archived and are never overwritten.
+            Starting fresh opens a new attempt with a newly allocated batch (releasing any unfinished leases from your prior attempt while keeping all saved labels archived and untouched).
           </p>
+          <div class="field-group">
+            <label for="freshQuotaInput">Batch size if starting fresh</label>
+            <input
+              id="freshQuotaInput"
+              name="fresh_requested_count"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="2000"
+              step="1"
+              value="200"
+              data-error="freshQuotaError"
+              required
+            >
+            <div id="freshQuotaError" class="error-msg">Error: enter a whole number between 1 and the campaign total.</div>
+          </div>
           <div class="return-actions">
             <button id="resumeBtn" type="button" class="btn btn-primary">Continue where I left off</button>
             <button id="startFreshBtn" type="button" class="btn btn-secondary">Start fresh (new attempt)</button>
@@ -113,6 +155,7 @@
             <span class="theme-opt-light">Light mode</span>
           </button>
 
+          <button id="openSettingsBtn" type="button" class="btn btn-sm btn-secondary">Settings</button>
           <button id="openRulesBtn" type="button" class="btn btn-sm btn-secondary">Rules</button>
           <button id="switchUserBtn" type="button" class="btn btn-sm btn-secondary">Switch user</button>
           <a href="/admin" class="btn btn-sm btn-ghost">Admin</a>
@@ -266,6 +309,80 @@
       </form>
     </main>
   </div>
+
+  <dialog id="queueSettingsDialog" class="modal-dialog settings-dialog" closedby="any" aria-labelledby="queueSettingsTitle">
+    <div class="modal-header">
+      <div>
+        <h1 id="queueSettingsTitle">Queue settings</h1>
+        <p class="modal-sub">Add more images anytime or release unfinished ones back to the shared pool.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="modal-body settings-body">
+      <div id="settingsStatus" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <div class="settings-metrics">
+        <div class="settings-metric">
+          <span class="settings-metric-label">Assigned to you</span>
+          <strong id="settingsAssignedVal">0 / 0</strong>
+        </div>
+        <div class="settings-metric">
+          <span class="settings-metric-label">Labeled by you</span>
+          <strong id="settingsLabeledVal">0</strong>
+        </div>
+        <div class="settings-metric">
+          <span class="settings-metric-label">Campaign covered</span>
+          <strong id="settingsCoveredVal">0 / 0</strong>
+        </div>
+        <div class="settings-metric">
+          <span class="settings-metric-label">Shared pool</span>
+          <strong id="settingsUntouchedVal">0 untouched</strong>
+        </div>
+      </div>
+
+      <section class="settings-section" aria-labelledby="addMoreHeading">
+        <h2 id="addMoreHeading">Add more images to your batch</h2>
+        <p id="addMoreHint" class="field-hint">Untouched images are always allocated first so every photo gets covered.</p>
+        <form id="addMoreForm" class="settings-add-form" novalidate>
+          <div class="field-group">
+            <label for="addMoreCountInput">Number of additional images</label>
+            <input
+              id="addMoreCountInput"
+              name="count"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="2000"
+              step="1"
+              value="100"
+              aria-describedby="addMoreHint"
+              data-error="addMoreError"
+              required
+            >
+            <div id="addMoreError" class="error-msg">Error: enter a whole number between 1 and the remaining available images.</div>
+          </div>
+          <div id="addMorePresets" class="quota-presets" role="group" aria-label="Quick add amounts">
+            <button type="button" class="btn btn-sm btn-secondary" data-add-preset="25">+25</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-add-preset="50">+50</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-add-preset="100">+100</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-add-preset="200">+200</button>
+          </div>
+          <div class="settings-actions">
+            <button id="addMoreSubmitBtn" type="submit" class="btn btn-primary">Add images</button>
+            <button id="addAllRemainingBtn" type="button" class="btn btn-secondary">Add all remaining</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="settings-section settings-section-muted" aria-labelledby="releaseHeading">
+        <h2 id="releaseHeading">Done for now?</h2>
+        <p id="releaseHint" class="field-hint">Release unlabeled images back to the shared pool so other labelers can cover them. Saved labels are never removed.</p>
+        <button id="releaseUnfinishedBtn" type="button" class="btn btn-secondary">Release unfinished images</button>
+      </section>
+    </div>
+  </dialog>
 
   <dialog id="exemplarDialog" class="modal-dialog exemplar-dialog" closedby="any" aria-labelledby="exemplarDialogTitle">
     <div class="modal-header">

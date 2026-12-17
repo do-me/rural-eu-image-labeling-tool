@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
     description TEXT NOT NULL DEFAULT '',
     taxonomy_json TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
+    default_batch_size INTEGER NOT NULL DEFAULT 200,
+    lease_ttl_hours INTEGER NOT NULL DEFAULT 72,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS campaign_images (
@@ -60,6 +62,20 @@ CREATE TABLE IF NOT EXISTS sessions (
     UNIQUE (campaign_id, labeler_key, attempt_no)
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_lookup ON sessions (campaign_id, labeler_key, attempt_no DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_campaign_activity ON sessions (campaign_id, last_activity_at);
+CREATE TABLE IF NOT EXISTS session_assignments (
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    campaign_id TEXT NOT NULL REFERENCES campaigns(id),
+    image_id TEXT NOT NULL REFERENCES campaign_images(id),
+    slot_order INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'assigned',
+    assigned_at TEXT NOT NULL,
+    released_at TEXT,
+    PRIMARY KEY (session_id, image_id)
+);
+CREATE INDEX IF NOT EXISTS idx_assign_session_order ON session_assignments (session_id, status, slot_order);
+CREATE INDEX IF NOT EXISTS idx_assign_campaign_image ON session_assignments (campaign_id, image_id, status);
+CREATE INDEX IF NOT EXISTS idx_assign_campaign_status_img ON session_assignments (campaign_id, status, image_id);
 CREATE TABLE IF NOT EXISTS annotations (
     session_id TEXT NOT NULL REFERENCES sessions(id),
     campaign_id TEXT NOT NULL REFERENCES campaigns(id),
@@ -83,6 +99,7 @@ CREATE TABLE IF NOT EXISTS annotations (
 );
 CREATE INDEX IF NOT EXISTS idx_ann_campaign_session ON annotations (campaign_id, session_id);
 CREATE INDEX IF NOT EXISTS idx_ann_campaign_image ON annotations (campaign_id, image_id);
+CREATE INDEX IF NOT EXISTS idx_ann_campaign_img_labeler ON annotations (campaign_id, image_id, labeler_key);
 CREATE TABLE IF NOT EXISTS annotation_events (
     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
     client_request_id TEXT UNIQUE,
@@ -102,6 +119,42 @@ CREATE INDEX IF NOT EXISTS idx_events_campaign_created ON annotation_events (cam
 """
 
 
+def migrate_schema(conn: sqlite3.Connection) -> None:
+    """Idempotently add columns and backfill assignment rows for pre-existing databases."""
+    cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(campaigns)").fetchall()
+    }
+    if "default_batch_size" not in cols:
+        conn.execute(
+            "ALTER TABLE campaigns ADD COLUMN default_batch_size INTEGER NOT NULL DEFAULT 200"
+        )
+    if "lease_ttl_hours" not in cols:
+        conn.execute(
+            "ALTER TABLE campaigns ADD COLUMN lease_ttl_hours INTEGER NOT NULL DEFAULT 72"
+        )
+    # Backfill or repair assignment rows for annotations missing completed status
+    conn.execute(
+        """
+        INSERT INTO session_assignments (
+            session_id, campaign_id, image_id, slot_order, status, assigned_at, released_at
+        )
+        SELECT a.session_id, a.campaign_id, a.image_id, ci.seq, 'completed', a.created_at, NULL
+        FROM annotations a
+        JOIN campaign_images ci ON ci.id = a.image_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM session_assignments sa
+            WHERE sa.session_id = a.session_id
+              AND sa.image_id = a.image_id
+              AND sa.status = 'completed'
+        )
+        ON CONFLICT(session_id, image_id) DO UPDATE SET
+            status = 'completed',
+            released_at = NULL
+        WHERE status != 'completed'
+        """
+    )
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -113,6 +166,18 @@ def normalize_labeler_name(raw_name: str) -> tuple[str, str]:
             "Enter a labeler name between 1 and 64 characters (letters, digits, spaces, ., _, -, @)."
         )
     return cleaned.casefold(), cleaned
+
+
+def build_event_payload(cleaned: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "stage0_usability": cleaned["stage0_usability"],
+        "stage0_viewpoint": cleaned["stage0_viewpoint"],
+        "labels": cleaned["labels"],
+        "dominant_code": cleaned["dominant_code"],
+        "flagged_uncertain": bool(cleaned["flagged_uncertain"]),
+        "notes": cleaned["notes"],
+        "elapsed_ms": int(cleaned["elapsed_ms"]),
+    }
 
 
 def row_to_annotation(row: sqlite3.Row) -> dict[str, Any]:

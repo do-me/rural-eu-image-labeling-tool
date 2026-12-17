@@ -39,13 +39,13 @@ def lookup_labeler_sessions(
         rows = conn.execute(
             """
             SELECT s.id, s.labeler_name, s.attempt_no, s.started_at, s.last_activity_at,
-                   (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id) AS labeled_count,
-                   (SELECT MAX(a.updated_at) FROM annotations a WHERE a.session_id = s.id) AS last_saved_at,
+                   (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS labeled_count,
+                   (SELECT MAX(a.updated_at) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS last_saved_at,
                    (SELECT COUNT(*) FROM session_assignments sa
                     WHERE sa.session_id = s.id AND sa.status IN ('assigned', 'completed')) AS assigned_count,
                    (SELECT COUNT(*) FROM session_assignments sa
                     WHERE sa.session_id = s.id AND sa.status = 'assigned'
-                      AND sa.image_id NOT IN (SELECT a2.image_id FROM annotations a2 WHERE a2.session_id = s.id)
+                      AND sa.image_id NOT IN (SELECT a2.image_id FROM annotations a2 WHERE a2.session_id = s.id AND a2.status = 'submitted')
                    ) AS unfinished_count
             FROM sessions s
             WHERE s.campaign_id = ? AND s.labeler_key = ?
@@ -193,7 +193,7 @@ def start_or_resume_session(
         existing = conn.execute(
             """
             SELECT s.id, s.labeler_name, s.attempt_no, s.started_at, s.last_activity_at,
-                   (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id) AS labeled_count,
+                   (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS labeled_count,
                    (SELECT COUNT(*) FROM session_assignments sa
                     WHERE sa.session_id = s.id AND sa.status IN ('assigned', 'completed')) AS assigned_count
             FROM sessions s

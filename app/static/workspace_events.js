@@ -72,6 +72,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     }
   });
   els.flagUncertain.addEventListener("change", () => actions.markDirty());
+  if (els.unmappedFeature) els.unmappedFeature.addEventListener("change", () => actions.markDirty());
   els.notesInput.addEventListener("input", () => actions.markDirty(550));
   els.notesInput.addEventListener("blur", () => {
     if (state.dirty) void actions.flushAutoSave();
@@ -89,6 +90,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
     setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
     els.flagUncertain.checked = false;
+    if (els.unmappedFeature) els.unmappedFeature.checked = false;
     els.notesInput.value = "";
     actions.markClearedNotSaved();
     actions.applyStage0Locking();

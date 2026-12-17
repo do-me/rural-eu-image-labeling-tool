@@ -233,6 +233,7 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
                        a.image_id, a.stage0_usability, a.labels_json,
                        a.flagged_uncertain, a.elapsed_ms, a.updated_at
                 FROM annotations a {where_a}
+                {"AND" if where_a else "WHERE"} a.status = 'submitted'
                 """,
                 params,
             ).fetchall()
@@ -250,7 +251,7 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
                        CASE WHEN a.image_id IS NOT NULL THEN 1 ELSE 0 END AS has_annotation
                 FROM session_assignments sa
                 LEFT JOIN annotations a
-                  ON a.session_id = sa.session_id AND a.image_id = sa.image_id
+                  ON a.session_id = sa.session_id AND a.image_id = sa.image_id AND a.status = 'submitted'
                 {where_sa}
                   {"AND" if where_sa else "WHERE"} sa.status IN ('assigned', 'completed')
                 """,

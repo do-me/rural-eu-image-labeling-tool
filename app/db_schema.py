@@ -85,11 +85,13 @@ CREATE TABLE IF NOT EXISTS annotations (
     labeler_key TEXT NOT NULL,
     labeler_name TEXT NOT NULL,
     attempt_no INTEGER NOT NULL,
-    stage0_usability TEXT NOT NULL,
+    stage0_usability TEXT NOT NULL DEFAULT '',
     stage0_viewpoint TEXT,
     labels_json TEXT NOT NULL,
     dominant_code TEXT,
     flagged_uncertain INTEGER NOT NULL DEFAULT 0,
+    unmapped_feature INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'submitted',
     notes TEXT NOT NULL DEFAULT '',
     elapsed_ms INTEGER NOT NULL DEFAULT 0,
     revision INTEGER NOT NULL DEFAULT 1,
@@ -132,7 +134,18 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE campaigns ADD COLUMN lease_ttl_hours INTEGER NOT NULL DEFAULT 72"
         )
-    # Backfill or repair assignment rows for annotations missing completed status
+    ann_cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(annotations)").fetchall()
+    }
+    if "status" not in ann_cols:
+        conn.execute(
+            "ALTER TABLE annotations ADD COLUMN status TEXT NOT NULL DEFAULT 'submitted'"
+        )
+    if "unmapped_feature" not in ann_cols:
+        conn.execute(
+            "ALTER TABLE annotations ADD COLUMN unmapped_feature INTEGER NOT NULL DEFAULT 0"
+        )
+    # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(
         """
         INSERT INTO session_assignments (
@@ -141,7 +154,8 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         SELECT a.session_id, a.campaign_id, a.image_id, ci.seq, 'completed', a.created_at, NULL
         FROM annotations a
         JOIN campaign_images ci ON ci.id = a.image_id
-        WHERE NOT EXISTS (
+        WHERE a.status = 'submitted'
+          AND NOT EXISTS (
             SELECT 1 FROM session_assignments sa
             WHERE sa.session_id = a.session_id
               AND sa.image_id = a.image_id
@@ -170,17 +184,20 @@ def normalize_labeler_name(raw_name: str) -> tuple[str, str]:
 
 def build_event_payload(cleaned: dict[str, Any]) -> dict[str, Any]:
     return {
+        "status": cleaned.get("status", "submitted"),
         "stage0_usability": cleaned["stage0_usability"],
         "stage0_viewpoint": cleaned["stage0_viewpoint"],
         "labels": cleaned["labels"],
         "dominant_code": cleaned["dominant_code"],
         "flagged_uncertain": bool(cleaned["flagged_uncertain"]),
+        "unmapped_feature": bool(cleaned.get("unmapped_feature", False)),
         "notes": cleaned["notes"],
         "elapsed_ms": int(cleaned["elapsed_ms"]),
     }
 
 
 def row_to_annotation(row: sqlite3.Row) -> dict[str, Any]:
+    keys = set(row.keys())
     return {
         "session_id": row["session_id"],
         "campaign_id": row["campaign_id"],
@@ -189,11 +206,15 @@ def row_to_annotation(row: sqlite3.Row) -> dict[str, Any]:
         "batch": int(row["batch"]),
         "labeler_name": row["labeler_name"],
         "attempt_no": int(row["attempt_no"]),
+        "status": row["status"] if "status" in keys else "submitted",
         "stage0_usability": row["stage0_usability"],
         "stage0_viewpoint": row["stage0_viewpoint"],
         "labels": json.loads(row["labels_json"]),
         "dominant_code": row["dominant_code"],
         "flagged_uncertain": bool(row["flagged_uncertain"]),
+        "unmapped_feature": bool(row["unmapped_feature"])
+        if "unmapped_feature" in keys
+        else False,
         "notes": row["notes"],
         "elapsed_ms": int(row["elapsed_ms"]),
         "revision": int(row["revision"]),

@@ -24,6 +24,7 @@ PARQUET_SCHEMA = pa.schema(
         ("original_filename", pa.string()),
         ("image_seq", pa.int32()),
         ("batch", pa.int32()),
+        ("status", pa.string()),
         ("stage0_usability", pa.string()),
         ("stage0_viewpoint", pa.string()),
         ("layer1_codes", pa.string()),
@@ -31,6 +32,7 @@ PARQUET_SCHEMA = pa.schema(
         ("labels_json", pa.string()),
         ("dominant_code", pa.string()),
         ("flagged_uncertain", pa.bool_()),
+        ("unmapped_feature", pa.bool_()),
         ("notes", pa.string()),
         ("elapsed_ms", pa.int64()),
         ("revision", pa.int32()),
@@ -74,6 +76,7 @@ def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> 
         columns["original_filename"].append(str(r.get("original_filename", "")))
         columns["image_seq"].append(int(r.get("image_seq", 0)))
         columns["batch"].append(int(r["batch"]))
+        columns["status"].append(str(r.get("status", "submitted")))
         columns["stage0_usability"].append(str(r["stage0_usability"]))
         columns["stage0_viewpoint"].append(r["stage0_viewpoint"])
         columns["layer1_codes"].append("|".join(sorted_codes))
@@ -83,6 +86,7 @@ def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> 
         )
         columns["dominant_code"].append(r["dominant_code"])
         columns["flagged_uncertain"].append(bool(r["flagged_uncertain"]))
+        columns["unmapped_feature"].append(bool(r.get("unmapped_feature", False)))
         columns["notes"].append(str(r.get("notes", "")))
         columns["elapsed_ms"].append(int(r.get("elapsed_ms", 0)))
         columns["revision"].append(int(r.get("revision", 1)))

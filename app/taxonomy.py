@@ -135,16 +135,33 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
     valid_vps = {str(opt["code"]) for opt in vp_opts}
     valid_codes: dict[str, set[str]] = {}
     required_subtypes: set[str] = set()
+    has_explicit_req = any(
+        "require_subtype" in lbl
+        for axis in taxonomy.get("axes", [])
+        for lbl in axis.get("labels", [])
+    )
     for axis in taxonomy.get("axes", []):
         for lbl in axis.get("labels", []):
             code = str(lbl["code"])
             subs = {str(s) for s in (lbl.get("subtypes") or [])}
             valid_codes[code] = subs
-            if (
+            is_req = (
                 lbl.get("require_subtype") is True
-                or code in DEFAULT_REQUIRED_SUBTYPE_PARENTS
-            ) and subs:
+                if has_explicit_req
+                else code in DEFAULT_REQUIRED_SUBTYPE_PARENTS
+            )
+            if is_req and subs:
                 required_subtypes.add(code)
+
+    excluded_codes = {
+        str(c)
+        for c in (
+            (taxonomy.get("research_metadata") or {}).get(
+                "excluded_from_feature_counts"
+            )
+            or []
+        )
+    }
 
     return {
         "valid_gates": valid_gates,
@@ -154,6 +171,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
         "valid_vps": valid_vps,
         "valid_codes": valid_codes,
         "required_subtypes": required_subtypes,
+        "exclusive_fallback_codes": excluded_codes or {"QA00"},
     }
 
 
@@ -162,12 +180,21 @@ def validate_annotation_payload(
     taxonomy: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, str | None]:
     rules = extract_taxonomy_rules(taxonomy)
-    usability = str(payload.get("stage0_usability", "")).strip()
-    if usability not in rules["valid_gates"]:
+    status = str(payload.get("status", "submitted") or "submitted").strip().lower()
+    if status not in ("draft", "submitted"):
+        return None, "Annotation status must be 'draft' or 'submitted'."
+    is_draft = status == "draft"
+
+    usability = str(payload.get("stage0_usability") or "").strip()
+    if usability and usability not in rules["valid_gates"]:
+        return None, "Select a valid Stage 0 usability gate."
+    if not is_draft and not usability:
         return None, "Select a valid Stage 0 usability gate."
 
     viewpoint_raw = payload.get("stage0_viewpoint")
     viewpoint = str(viewpoint_raw).strip() if viewpoint_raw else None
+    if viewpoint and viewpoint not in rules["valid_vps"]:
+        return None, "Select a valid Stage 0 camera viewpoint."
     raw_labels = payload.get("labels")
     if raw_labels is None:
         raw_labels = {}
@@ -182,12 +209,18 @@ def validate_annotation_payload(
         cleaned_labels: dict[str, dict[str, Any]] = {}
         dominant_code = None
     else:
-        if viewpoint not in rules["valid_vps"]:
+        if not is_draft and viewpoint not in rules["valid_vps"]:
             return None, "Select a Stage 0 camera viewpoint for usable outdoor photos."
-        cleaned_labels, label_err = _clean_layer1_labels(raw_labels, usability, rules)
+        cleaned_labels, label_err = _clean_layer1_labels(
+            raw_labels, usability, rules, is_draft=is_draft
+        )
         if label_err is not None:
             return None, label_err
-        if usability in rules["requires_layer1_gates"] and not cleaned_labels:
+        if (
+            not is_draft
+            and usability in rules["requires_layer1_gates"]
+            and not cleaned_labels
+        ):
             return (
                 None,
                 "For Outdoor scene, select at least one visible Layer 1 feature.",
@@ -201,11 +234,13 @@ def validate_annotation_payload(
         elapsed_ms = 0
 
     return {
+        "status": status,
         "stage0_usability": usability,
         "stage0_viewpoint": viewpoint,
         "labels": cleaned_labels,
         "dominant_code": dominant_code,
         "flagged_uncertain": bool(payload.get("flagged_uncertain", False)),
+        "unmapped_feature": bool(payload.get("unmapped_feature", False)),
         "notes": str(payload.get("notes") or "").strip()[:600],
         "elapsed_ms": elapsed_ms,
     }, None
@@ -215,8 +250,11 @@ def _clean_layer1_labels(
     raw_labels: dict[str, Any],
     usability: str,
     rules: dict[str, Any],
+    *,
+    is_draft: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], str | None]:
     allowed_subset = rules["restricted_gates"].get(usability)
+    exclusive_fallbacks = rules.get("exclusive_fallback_codes") or set()
     cleaned: dict[str, dict[str, Any]] = {}
     for raw_code, val in raw_labels.items():
         code = str(raw_code).strip()
@@ -235,7 +273,19 @@ def _clean_layer1_labels(
         subtypes = sorted(
             {str(s).strip() for s in raw_subs if str(s).strip() in allowed_subs}
         )
-        if code in rules["required_subtypes"] and not subtypes:
+        if not is_draft and code in rules["required_subtypes"] and not subtypes:
             return {}, f"Class {code} requires selecting at least one subtype."
+        if not is_draft and "type_unclear" in subtypes and len(subtypes) > 1:
+            return (
+                {},
+                f"Class {code}: select type_unclear alone or choose specific subtypes.",
+            )
         cleaned[code] = {"certainty": cert, "subtypes": subtypes}
+    if not is_draft and len(cleaned) > 1:
+        for fb in exclusive_fallbacks:
+            if fb in cleaned:
+                return (
+                    {},
+                    f"Code {fb} must be selected alone (use Unmapped feature for notable extra landmarks).",
+                )
     return cleaned, None

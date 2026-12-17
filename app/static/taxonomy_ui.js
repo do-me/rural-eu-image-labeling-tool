@@ -154,9 +154,6 @@ export function openExemplarModal(state, els, code) {
   els.exemplarDialogTitle.textContent = `${lbl.code}: ${lbl.label}`;
   els.exemplarDialogSub.textContent = `${lbl._axisLabel} (${items.length} reference photos)`;
   els.exemplarDefinition.textContent = lbl.definition || "";
-  els.exemplarCompass.textContent = lbl.compass_components?.length
-    ? `Compass mapping: ${lbl.compass_components.join(", ")} (${(lbl.compass_functions || []).join(", ")})`
-    : "";
 
   els.exemplarGallery.textContent = "";
   if (items.length === 0) {

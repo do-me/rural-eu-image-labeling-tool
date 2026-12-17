@@ -19,6 +19,7 @@ const state = {
   restrictedGates: new Map(),
   requiresLayer1Gates: new Set(),
   requiredSubtypeParents: new Set(),
+  exclusiveFallbackCodes: new Set(["QA00"]),
   defaultUsabilityCode: "",
   defaultViewpointCode: "",
   exemplars: {},
@@ -30,7 +31,7 @@ const state = {
   selected: new Map(),
   dominantCode: "",
   activeTab: "0",
-  showExamples: storageGet(localStorage, "rl_show_examples") !== "false",
+  showExamples: storageGet(localStorage, "rl_show_examples") === "true",
   imageOpenedAt: Date.now(),
   saving: false,
   dirty: false,
@@ -92,7 +93,6 @@ const els = {
   blindIdBadge: byId("blindIdBadge"),
   batchBadge: byId("batchBadge"),
   savedBadge: byId("savedBadge"),
-  irrBadge: byId("irrBadge"),
   jumpInput: byId("jumpInput"),
   jumpBtn: byId("jumpBtn"),
   prevBtn: byId("prevBtn"),
@@ -121,6 +121,7 @@ const els = {
   statusBanner: byId("statusBanner"),
   closeupLockNotice: byId("closeupLockNotice"),
   flagUncertain: byId("flagUncertain"),
+  unmappedFeature: byId("unmappedFeature"),
   notesInput: byId("notesInput"),
   prevAxisBtn: byId("prevAxisBtn"),
   nextAxisBtn: byId("nextAxisBtn"),
@@ -132,7 +133,6 @@ const els = {
   exemplarDialogTitle: byId("exemplarDialogTitle"),
   exemplarDialogSub: byId("exemplarDialogSub"),
   exemplarDefinition: byId("exemplarDefinition"),
-  exemplarCompass: byId("exemplarCompass"),
   exemplarGallery: byId("exemplarGallery"),
   rulesDialog: byId("rulesDialog"),
   rulesList: byId("rulesList"),
@@ -241,9 +241,11 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   state.nonOutdoorGates = new Set(rules.non_outdoor_gates || []);
   state.requiresLayer1Gates = new Set(rules.requires_layer1_gates || []);
   state.requiredSubtypeParents = new Set(rules.required_subtype_parents || []);
+  state.exclusiveFallbackCodes = new Set(rules.exclusive_fallback_codes || ["QA00"]);
   state.restrictedGates = new Map(Object.entries(rules.restricted_gates || {}).map(([k, arr]) => [k, new Set(arr)]));
-  state.defaultUsabilityCode = state.taxonomy.stage_0_photo_gate.scene_usability.options[0]?.code || "";
-  state.defaultViewpointCode = state.taxonomy.stage_0_photo_gate.viewpoint.options[0]?.code || "";
+  // Active choice on every unannotated photo: never preselect Stage 0 defaults.
+  state.defaultUsabilityCode = "";
+  state.defaultViewpointCode = "";
 
   state.labelIndex.clear();
   state.taxonomy.axes.forEach((axis, axisIdx) => {
@@ -282,7 +284,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   els.statusFilter.value = "all";
   workspace.rebuildQueue(target ? target.image_id : null);
 
-  const doneCount = Object.keys(state.savedByImageId).length;
+  const doneCount = Object.values(state.savedByImageId).filter((a) => a?.status === "submitted").length;
   const remainingMore = Math.max(0, (state.campaign.image_count || 0) - state.images.length);
   if (state.images.length === 0 && remainingMore > 0) {
     workspace.showBanner("No images currently assigned to this session.", "ok", {

@@ -62,7 +62,7 @@ function selectTab(state, els, tabKey, shouldScrollTab = true) {
 
 function updateProgressUI(state, els) {
   const total = state.images.length;
-  const doneCount = Object.keys(state.savedByImageId).length;
+  const doneCount = Object.values(state.savedByImageId).filter((a) => a?.status === "submitted").length;
   const pct = ((100 * doneCount) / Math.max(total, 1)).toFixed(1);
   els.progressBar.max = Math.max(total, 1);
   els.progressBar.value = doneCount;
@@ -77,7 +77,6 @@ function resetEmptyWorkspace(state, els, refreshViews) {
   els.batchBadge.textContent = "Empty";
   els.savedBadge.textContent = "Empty";
   els.savedBadge.className = "badge badge-muted";
-  els.irrBadge.hidden = true;
   els.activePhoto.removeAttribute("src");
   els.prevBtn.disabled = true;
   els.nextBtn.disabled = true;
@@ -88,6 +87,7 @@ function resetEmptyWorkspace(state, els, refreshViews) {
   state.selected.clear();
   state.dominantCode = "";
   els.flagUncertain.checked = false;
+  if (els.unmappedFeature) els.unmappedFeature.checked = false;
   els.notesInput.value = "";
   state.dirty = false;
   refreshViews();
@@ -98,7 +98,7 @@ function populateFormFromSource(state, els, source) {
   state.dominantCode = "";
   els.taxonomySearch.value = "";
   if (source) {
-    setSelectedRadio("stage0_usability", source.stage0_usability);
+    setSelectedRadio("stage0_usability", source.stage0_usability || "");
     setSelectedRadio("stage0_viewpoint", source.stage0_viewpoint || "");
     for (const [code, details] of Object.entries(source.labels || {})) {
       state.selected.set(code, {
@@ -108,11 +108,13 @@ function populateFormFromSource(state, els, source) {
     }
     state.dominantCode = source.dominant_code || "";
     els.flagUncertain.checked = Boolean(source.flagged_uncertain);
+    if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);
     els.notesInput.value = source.notes || "";
   } else {
     setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
     setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
     els.flagUncertain.checked = false;
+    if (els.unmappedFeature) els.unmappedFeature.checked = false;
     els.notesInput.value = "";
   }
 }
@@ -217,9 +219,16 @@ function loadCurrentImage(ctx) {
 
   els.blindIdBadge.textContent = item.blind_id;
   els.batchBadge.textContent = `Batch ${item.batch}`;
-  els.irrBadge.hidden = !item.requires_double_annotation;
-  els.savedBadge.textContent = saved ? `Saved (${saved.stage0_usability.replace("PG_", "")})` : "Unlabeled";
-  els.savedBadge.className = saved ? "badge badge-ok" : "badge badge-muted";
+  if (saved?.status === "submitted") {
+    els.savedBadge.textContent = `Confirmed (${saved.stage0_usability.replace("PG_", "")})`;
+    els.savedBadge.className = "badge badge-ok";
+  } else if (saved) {
+    els.savedBadge.textContent = "Draft (unconfirmed)";
+    els.savedBadge.className = "badge badge-accent";
+  } else {
+    els.savedBadge.textContent = "Unlabeled";
+    els.savedBadge.className = "badge badge-muted";
+  }
 
   els.activePhoto.onerror = () => {
     if (state.filtered[state.currentIndex]?.image_id === item.image_id) {
@@ -251,11 +260,17 @@ function loadCurrentImage(ctx) {
   }
   if (useDraft) {
     setAutoSaveIndicator(els, "Restored draft", "err");
-    showBanner(els, "Restored unsaved offline draft for this image. Click Save to commit.", "err", () =>
+    showBanner(els, "Restored unsaved offline draft for this image. Click Confirm to finalize.", "err", () =>
       saveAnnotation(ctx, { advanceNext: false, isAuto: false })
     );
   } else {
-    setAutoSaveIndicator(els, saved ? "Auto-save on (saved)" : "Auto-save on", saved ? "ok" : "muted");
+    const pillLabel =
+      saved?.status === "submitted"
+        ? "Auto-save on (confirmed)"
+        : saved
+          ? "Draft saved (click Confirm)"
+          : "Auto-save on";
+    setAutoSaveIndicator(els, pillLabel, saved?.status === "submitted" ? "ok" : "muted");
   }
 }
 
@@ -279,10 +294,9 @@ function rebuildQueue(ctx, targetImageId = null) {
   state.statusFilter = sVal;
   state.filtered = state.images.filter((item) => {
     if (bVal !== "all" && String(item.batch) !== bVal) return false;
-    const isDone = Boolean(state.savedByImageId[item.image_id]);
+    const isDone = state.savedByImageId[item.image_id]?.status === "submitted";
     if (sVal === "todo" && isDone) return false;
     if (sVal === "done" && !isDone) return false;
-    if (sVal === "irr" && !item.requires_double_annotation) return false;
     return true;
   });
   const idx = targetImageId ? state.filtered.findIndex((i) => i.image_id === targetImageId) : 0;

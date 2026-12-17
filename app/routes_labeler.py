@@ -47,11 +47,13 @@ class AnnotationSaveRequest(BaseModel):
     session_id: str = Field(..., min_length=8, max_length=64)
     image_id: str = Field(..., min_length=1, max_length=128)
     client_request_id: str | None = Field(default=None, max_length=128)
-    stage0_usability: str = Field(..., min_length=1, max_length=64)
+    status: str = Field(default="submitted", pattern="^(draft|submitted)$")
+    stage0_usability: str = Field(default="", max_length=64)
     stage0_viewpoint: str | None = Field(default=None, max_length=64)
     labels: dict[str, Any] = Field(default_factory=dict)
     dominant_code: str | None = Field(default=None, max_length=32)
     flagged_uncertain: bool = False
+    unmapped_feature: bool = False
     notes: str = Field(default="", max_length=600)
     elapsed_ms: int = Field(default=0, ge=0)
 
@@ -69,6 +71,24 @@ def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
         return {}
 
 
+def _blind_taxonomy_for_rater(taxonomy: dict[str, Any]) -> dict[str, Any]:
+    """Strip hidden research metadata and Compass links before serving to raters."""
+    cleaned = {k: v for k, v in taxonomy.items() if k != "research_metadata"}
+    blind_axes = []
+    for ax in taxonomy.get("axes") or []:
+        blind_labels = [
+            {
+                k: v
+                for k, v in lbl.items()
+                if k not in ("compass_components", "compass_functions")
+            }
+            for lbl in (ax.get("labels") or [])
+        ]
+        blind_axes.append({**ax, "labels": blind_labels})
+    cleaned["axes"] = blind_axes
+    return cleaned
+
+
 def _format_queue_images(
     campaign_id: str, images: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -79,7 +99,6 @@ def _format_queue_images(
             "slot_order": im.get("slot_order", im["seq"]),
             "blind_id": im["blind_id"],
             "batch": im["batch"],
-            "requires_double_annotation": im["requires_double_annotation"],
             "url": f"/api/campaigns/{campaign_id}/images/{quote(im['image_id'], safe='')}",
         }
         for im in images
@@ -106,7 +125,8 @@ def _build_workspace_response(
     rules = extract_taxonomy_rules(campaign["taxonomy"])
     first_unlabeled = max(0, len(images) - 1)
     for idx, item in enumerate(images):
-        if item["image_id"] not in saved:
+        ann = saved.get(item["image_id"])
+        if ann is None or ann.get("status") != "submitted":
             first_unlabeled = idx
             break
 
@@ -132,7 +152,7 @@ def _build_workspace_response(
             "lease_ttl_hours": campaign["lease_ttl_hours"],
         },
         "coverage": coverage,
-        "taxonomy": campaign["taxonomy"],
+        "taxonomy": _blind_taxonomy_for_rater(campaign["taxonomy"]),
         "taxonomy_rules": {
             "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
             "restricted_gates": {
@@ -140,6 +160,7 @@ def _build_workspace_response(
             },
             "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
             "required_subtype_parents": sorted(rules["required_subtypes"]),
+            "exclusive_fallback_codes": sorted(rules["exclusive_fallback_codes"]),
         },
         "exemplars": _load_exemplars_manifest(cfg.exemplars_dir),
         "images": _format_queue_images(campaign["id"], images),
@@ -216,10 +237,13 @@ def _register_queue_routes(router: APIRouter, cfg: Settings, db: Database) -> No
         queue = db_leases.get_session_queue_images(db, session_id)
         saved = db.get_session_annotations(session_id)
         coverage = db_assignments.get_campaign_coverage(db, camp["id"])
-        unfinished = sum(1 for im in queue if im["image_id"] not in saved)
+        submitted_ids = {
+            iid for iid, ann in saved.items() if ann.get("status") == "submitted"
+        }
+        unfinished = sum(1 for im in queue if im["image_id"] not in submitted_ids)
         return {
             "assigned_count": len(queue),
-            "labeled_count": len(saved),
+            "labeled_count": len(submitted_ids),
             "unfinished_count": unfinished,
             "campaign_total": coverage["total_images"],
             "remaining_unassigned_for_session": max(

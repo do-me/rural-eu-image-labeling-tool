@@ -106,16 +106,6 @@ function buildClassCard(lbl, allowedSubset, idPrefix, state, callbacks) {
     card.appendChild(buildExemplarStrip(lbl, exItems, callbacks.onExpandExemplar));
   }
 
-  if (lbl.compass_components?.length) {
-    const foot = document.createElement("div");
-    foot.className = "tax-card-foot";
-    const compass = document.createElement("span");
-    compass.className = "tax-compass";
-    compass.textContent = lbl.compass_components.join(", ");
-    foot.appendChild(compass);
-    card.appendChild(foot);
-  }
-
   if (isChecked && lbl.subtypes && lbl.subtypes.length > 0 && !isLocked) {
     card.appendChild(
       buildSubtypesBox(lbl, idPrefix, reqSub, state.selected.get(lbl.code), callbacks.onSubtypeToggle)
@@ -147,7 +137,6 @@ export function renderTaxonomyPanels(state, els, searchQuery, callbacks) {
         lbl.label,
         lbl.definition || "",
         ...(lbl.subtypes || []),
-        ...(lbl.compass_components || []),
       ]
         .join(" ")
         .toLowerCase();

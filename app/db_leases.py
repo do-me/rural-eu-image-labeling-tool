@@ -102,7 +102,7 @@ def release_session_unfinished(
             WHERE session_id = ?
               AND status = 'assigned'
               AND image_id NOT IN (
-                  SELECT image_id FROM annotations WHERE session_id = ?
+                  SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'
               )
             """,
             (now, session_id, session_id),
@@ -110,7 +110,8 @@ def release_session_unfinished(
         released = int(cur.rowcount)
         completed = int(
             conn.execute(
-                "SELECT COUNT(*) FROM annotations WHERE session_id = ?", (session_id,)
+                "SELECT COUNT(*) FROM annotations WHERE session_id = ? AND status = 'submitted'",
+                (session_id,),
             ).fetchone()[0]
         )
         remaining_assigned = int(
@@ -163,7 +164,7 @@ def release_labeler_unfinished_in_tx(
             WHERE session_id = ?
               AND status = 'assigned'
               AND image_id NOT IN (
-                  SELECT image_id FROM annotations WHERE session_id = ?
+                  SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'
               )
             """,
             (now, sid, sid),
@@ -192,7 +193,8 @@ def release_labeler_unfinished(
         )
         completed = int(
             conn.execute(
-                f"SELECT COUNT(*) FROM annotations {where}", params
+                f"SELECT COUNT(*) FROM annotations {where} AND status = 'submitted'",
+                params,
             ).fetchone()[0]
         )
     return {
@@ -212,7 +214,7 @@ def trim_session_unfinished_in_tx(
         """
         SELECT image_id FROM session_assignments
         WHERE session_id = ? AND status = 'assigned'
-          AND image_id NOT IN (SELECT image_id FROM annotations WHERE session_id = ?)
+          AND image_id NOT IN (SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted')
         ORDER BY slot_order DESC
         """,
         (session_id, session_id),
@@ -256,7 +258,7 @@ def release_stale_campaign_leases(db: Database, campaign_id: str) -> dict[str, A
                 WHERE session_id = ?
                   AND status = 'assigned'
                   AND image_id NOT IN (
-                      SELECT image_id FROM annotations WHERE session_id = ?
+                      SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'
                   )
                 """,
                 (now, sid, sid),

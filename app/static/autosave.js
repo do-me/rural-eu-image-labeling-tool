@@ -34,9 +34,14 @@ export function shortIncompleteReason(msg) {
   return "incomplete";
 }
 
+function countSubmitted(savedByImageId) {
+  return Object.values(savedByImageId || {}).filter((a) => a?.status === "submitted").length;
+}
+
 function handlePostSuccess(state, els, data, meta, uiHooks) {
   const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId } = meta;
   state.savedByImageId[sentImageId] = data.saved;
+  const isSubmitted = data.saved.status === "submitted";
   const stillUnchanged = state.editSeq === sentEditSeq;
   const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
   if (stillUnchanged) {
@@ -47,34 +52,42 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
   uiHooks.updateProgressUI();
 
   if (stillSameImage) {
-    els.savedBadge.textContent = `Saved (${data.saved.stage0_usability.replace("PG_", "")})`;
-    els.savedBadge.className = "badge badge-ok";
-    setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Saved"} ${formatTimeShort()}`, "ok");
+    if (isSubmitted) {
+      els.savedBadge.textContent = `Confirmed (${data.saved.stage0_usability.replace("PG_", "")})`;
+      els.savedBadge.className = "badge badge-ok";
+      setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Confirmed"} ${formatTimeShort()}`, "ok");
+    } else {
+      els.savedBadge.textContent = "Draft (unconfirmed)";
+      els.savedBadge.className = "badge badge-accent";
+      setAutoSaveIndicator(els, `Draft auto-saved ${formatTimeShort()}`, "muted");
+    }
   }
 
   const assignedTotal = state.images.length;
   const campaignTotal = state.campaign?.image_count || assignedTotal;
+  const doneTotal = countSubmitted(state.savedByImageId);
   const batchDoneMoreAvail =
+    isSubmitted &&
     assignedTotal > 0 &&
-    Object.keys(state.savedByImageId).length >= assignedTotal &&
+    doneTotal >= assignedTotal &&
     assignedTotal < campaignTotal;
 
-  if (!isAuto && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
+  if (!isAuto && isSubmitted && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
     state.currentIndex += 1;
     uiHooks.loadCurrentImage();
     uiHooks.showBanner(
-      `Saved ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
+      `Confirmed ${data.saved.blind_id} (${data.total_saved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
       "ok"
     );
   } else if (batchDoneMoreAvail && stillSameImage) {
     uiHooks.showBanner(
-      `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are saved.`,
+      `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are confirmed.`,
       "ok",
       { label: "Add more images", onClick: () => uiHooks.openQueueSettings?.() }
     );
-  } else if (!isAuto && stillSameImage) {
+  } else if (!isAuto && isSubmitted && stillSameImage) {
     uiHooks.showBanner(
-      `Saved ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
+      `Confirmed ${data.saved.blind_id} (${data.total_saved} total in Attempt #${state.session.attempt_no}).`,
       "ok"
     );
   }
@@ -146,14 +159,17 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const item = state.filtered[state.currentIndex];
   if (!item) return false;
 
-  if (!isAuto && advanceNext && !state.dirty && state.savedByImageId[item.image_id]) {
-    const totalSaved = Object.keys(state.savedByImageId).length;
+  const existing = state.savedByImageId[item.image_id];
+  const alreadySubmitted = existing?.status === "submitted";
+
+  if (!isAuto && advanceNext && !state.dirty && alreadySubmitted) {
+    const totalSaved = countSubmitted(state.savedByImageId);
     if (state.currentIndex < state.filtered.length - 1) {
       const prevBlind = item.blind_id;
       state.currentIndex += 1;
       uiHooks.loadCurrentImage();
       uiHooks.showBanner(
-        `Saved ${prevBlind} (${totalSaved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
+        `Confirmed ${prevBlind} (${totalSaved} total). Loaded ${state.filtered[state.currentIndex].blind_id}.`,
         "ok"
       );
     } else {
@@ -161,13 +177,13 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
       const campaignTotal = state.campaign?.image_count || assignedTotal;
       if (assignedTotal > 0 && totalSaved >= assignedTotal && assignedTotal < campaignTotal) {
         uiHooks.showBanner(
-          `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are saved.`,
+          `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are confirmed.`,
           "ok",
           { label: "Add more images", onClick: () => uiHooks.openQueueSettings?.() }
         );
       } else {
         uiHooks.showBanner(
-          `Saved ${item.blind_id} (${totalSaved} total in Attempt #${state.session.attempt_no}).`,
+          `Confirmed ${item.blind_id} (${totalSaved} total in Attempt #${state.session.attempt_no}).`,
           "ok"
         );
       }
@@ -176,24 +192,22 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   }
 
   if (!isAuto) uiHooks.hideBanner();
-  const payload = buildAnnotationPayload(state, els);
+  const draftCheckPayload = buildAnnotationPayload(state, els, "submitted");
   const sentEditSeq = state.editSeq;
   const sentSessionId = state.session.session_id;
-  const sentImageId = payload.image_id;
-  const baseRevision = state.savedByImageId[sentImageId]?.revision || 0;
+  const sentImageId = draftCheckPayload.image_id;
+  const baseRevision = existing?.revision || 0;
 
   const tabSwitcher = isAuto ? () => {} : uiHooks.selectTab;
-  const err = validateAnnotationPayload(payload, state, els, tabSwitcher);
-  if (err) {
-    if (isAuto) {
-      saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
-      setAutoSaveIndicator(els, `Draft local (${shortIncompleteReason(err.msg)})`, "muted");
-      return false;
-    }
+  const err = validateAnnotationPayload(draftCheckPayload, state, els, tabSwitcher);
+  if (!isAuto && err) {
     uiHooks.showBanner(err.msg, "err");
     if (err.focusEl) err.focusEl.focus();
     return false;
   }
+
+  const targetStatus = isAuto ? (alreadySubmitted && !err ? "submitted" : "draft") : "submitted";
+  const payload = { ...draftCheckPayload, status: targetStatus };
 
   const promise = postAnnotation(
     ctx,
@@ -253,11 +267,10 @@ export function createAutoSaveManager(state, els, runSave) {
       window.clearTimeout(timerId);
       timerId = null;
     }
-    const payload = buildAnnotationPayload(state, els);
+    const payload = buildAnnotationPayload(state, els, "draft");
     const baseRev = state.savedByImageId[payload.image_id]?.revision || 0;
     saveLocalDraft(state.session.session_id, payload.image_id, payload, baseRev);
-    const err = validateAnnotationPayload(payload, state, els, () => {});
-    if (!err && typeof navigator.sendBeacon === "function") {
+    if (typeof navigator.sendBeacon === "function") {
       const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
       navigator.sendBeacon("/api/annotations", blob);
     }

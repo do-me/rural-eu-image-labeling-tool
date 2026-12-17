@@ -283,9 +283,13 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
     alice_imgs = client.get(f"/api/sessions/{s_alice['session_id']}/workspace").json()[
         "images"
     ]
-    irr_in_alice = [
-        im["image_id"] for im in alice_imgs if im["requires_double_annotation"]
-    ]
+    assert all("requires_double_annotation" not in im for im in alice_imgs)
+    irr_ids_db = {
+        im["image_id"]
+        for im in client.app.state.db.get_campaign_images(cid)
+        if im["requires_double_annotation"]
+    }
+    irr_in_alice = [im["image_id"] for im in alice_imgs if im["image_id"] in irr_ids_db]
     assert len(irr_in_alice) == 2
     for im in alice_imgs:
         _save_label(client, s_alice["session_id"], im["image_id"])
@@ -459,8 +463,14 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
     a1_imgs = client.get(f"/api/sessions/{s_a1['session_id']}/workspace").json()[
         "images"
     ]
-    # Label first 2 images (image 0 is IRR anchor because irr_count=4 -> indices 0, 3, 6, 9)
-    assert a1_imgs[0]["requires_double_annotation"] is True
+    # Label first 2 images (image 0 is IRR anchor in DB because irr_count=4 -> indices 0, 3, 6, 9; blinded in UI)
+    assert "requires_double_annotation" not in a1_imgs[0]
+    irr_ids_c1 = {
+        im["image_id"]
+        for im in client.app.state.db.get_campaign_images(cid1)
+        if im["requires_double_annotation"]
+    }
+    assert a1_imgs[0]["image_id"] in irr_ids_c1
     _save_label(client, s_a1["session_id"], a1_imgs[0]["image_id"])
     _save_label(client, s_a1["session_id"], a1_imgs[1]["image_id"])
 

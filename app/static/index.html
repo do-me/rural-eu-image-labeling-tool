@@ -144,9 +144,8 @@
             <label for="statusFilter">Queue</label>
             <select id="statusFilter" name="status_filter">
               <option value="all">All</option>
-              <option value="todo">Unlabeled</option>
-              <option value="done">Labeled</option>
-              <option value="irr">IRR</option>
+              <option value="todo">Unconfirmed</option>
+              <option value="done">Confirmed</option>
             </select>
           </div>
 
@@ -171,7 +170,6 @@
             <span id="blindIdBadge" class="badge badge-mono badge-strong">-</span>
             <span id="batchBadge" class="badge">Batch 1</span>
             <span id="savedBadge" class="badge badge-muted">Unlabeled</span>
-            <span id="irrBadge" class="badge badge-accent" hidden>IRR double-coded</span>
           </div>
 
           <div class="viewer-actions">
@@ -255,7 +253,7 @@
             <div class="right-tools">
               <label class="examples-switch-label" for="examplesSwitch">
                 <span>Show examples</span>
-                <input id="examplesSwitch" type="checkbox" switch checked>
+                <input id="examplesSwitch" type="checkbox" switch>
               </label>
 
               <search class="inline-search">
@@ -293,6 +291,10 @@
               <input type="checkbox" id="flagUncertain" name="flagged_uncertain">
               <label for="flagUncertain">Flag borderline</label>
             </div>
+            <div class="flag-inline">
+              <input type="checkbox" id="unmappedFeature" name="unmapped_feature">
+              <label for="unmappedFeature">Unmapped feature</label>
+            </div>
             <label for="notesInput" class="visually-hidden">Optional visual note</label>
             <input id="notesInput" name="notes" type="text" maxlength="600" placeholder="Optional note...">
           </div>
@@ -302,8 +304,8 @@
             <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary">Next axis</button>
             <span class="v-divider" aria-hidden="true"></span>
             <button id="resetBtn" type="button" class="btn btn-sm btn-ghost">Reset</button>
-            <button id="saveStayBtn" type="button" class="btn btn-secondary">Save</button>
-            <button id="saveNextBtn" type="button" class="btn btn-primary">Save &amp; Next</button>
+            <button id="saveStayBtn" type="button" class="btn btn-secondary">Confirm</button>
+            <button id="saveNextBtn" type="button" class="btn btn-primary">Confirm &amp; Next</button>
           </div>
         </div>
       </form>
@@ -396,7 +398,6 @@
     </div>
     <div class="modal-body">
       <p id="exemplarDefinition" class="exemplar-def"></p>
-      <p id="exemplarCompass" class="exemplar-compass"></p>
       <div id="exemplarGallery" class="exemplar-gallery"></div>
       <p class="exemplar-footnote">
         Reference photos illustrate visual cues across different regions and camera platforms.

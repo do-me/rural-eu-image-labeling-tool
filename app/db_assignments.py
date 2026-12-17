@@ -35,7 +35,7 @@ def _load_campaign_state_in_tx(
 
     done_raters: dict[str, set[str]] = {}
     for r in conn.execute(
-        "SELECT DISTINCT image_id, labeler_key FROM annotations WHERE campaign_id = ?",
+        "SELECT DISTINCT image_id, labeler_key FROM annotations WHERE campaign_id = ? AND status = 'submitted'",
         (campaign_id,),
     ).fetchall():
         done_raters.setdefault(r["image_id"], set()).add(r["labeler_key"])
@@ -52,7 +52,7 @@ def _load_campaign_state_in_tx(
         FROM session_assignments sa
         JOIN sessions s ON s.id = sa.session_id
         LEFT JOIN annotations a
-          ON a.session_id = sa.session_id AND a.image_id = sa.image_id
+          ON a.session_id = sa.session_id AND a.image_id = sa.image_id AND a.status = 'submitted'
         WHERE sa.campaign_id = ? AND sa.status = 'assigned'
         """,
         (campaign_id,),
@@ -282,7 +282,8 @@ def allocate_images_for_session_in_tx(
         r["image_id"] for r in existing_rows if r["status"] in ("assigned", "completed")
     }
     for r in conn.execute(
-        "SELECT image_id FROM annotations WHERE session_id = ?", (session_id,)
+        "SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'",
+        (session_id,),
     ).fetchall():
         excluded.add(r["image_id"])
 

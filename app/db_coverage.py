@@ -20,7 +20,7 @@ def _fetch_done_stats(
                SUM(CASE WHEN sub.rater_cnt >= 2 AND ci.requires_double_annotation != 0 THEN 1 ELSE 0 END) AS irr_completed
         FROM (
             SELECT campaign_id, image_id, COUNT(DISTINCT labeler_key) AS rater_cnt
-            FROM annotations WHERE campaign_id IN ({placeholders})
+            FROM annotations WHERE campaign_id IN ({placeholders}) AND status = 'submitted'
             GROUP BY campaign_id, image_id
         ) sub
         JOIN campaign_images ci ON ci.id = sub.image_id
@@ -54,9 +54,9 @@ def _fetch_active_lease_sets(
         FROM session_assignments sa
         JOIN sessions s ON s.id = sa.session_id
         LEFT JOIN annotations a_sess
-          ON a_sess.session_id = sa.session_id AND a_sess.image_id = sa.image_id
+          ON a_sess.session_id = sa.session_id AND a_sess.image_id = sa.image_id AND a_sess.status = 'submitted'
         LEFT JOIN (
-            SELECT DISTINCT campaign_id, image_id FROM annotations WHERE campaign_id IN ({placeholders})
+            SELECT DISTINCT campaign_id, image_id FROM annotations WHERE campaign_id IN ({placeholders}) AND status = 'submitted'
         ) a_any ON a_any.campaign_id = sa.campaign_id AND a_any.image_id = sa.image_id
         WHERE sa.campaign_id IN ({placeholders}) AND sa.status = 'assigned'
         """,

@@ -1,0 +1,237 @@
+"""Taxonomy loading, schema validation, and dynamic annotation payload validation."""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from typing import Any
+
+from app.config import DEFAULT_TAXONOMY_PATH
+
+DEFAULT_REQUIRED_SUBTYPE_PARENTS = frozenset(
+    {"LC05", "LC06", "BF05", "BF11b", "BF18", "CM08"}
+)
+DEFAULT_NON_OUTDOOR_GATES = frozenset(
+    {
+        "PG_INDOOR",
+        "PG_PORTRAIT_SELFIE",
+        "PG_NON_PHOTO_GRAPHIC",
+        "PG_UNUSABLE_TECHNICAL",
+    }
+)
+DEFAULT_CLOSEUP_CODES = frozenset(
+    {"BF15", "CM07", "CM09", "OR01", "OR02", "OR03a", "OR03b"}
+)
+
+
+@lru_cache(maxsize=1)
+def load_default_taxonomy() -> dict[str, Any]:
+    return json.loads(DEFAULT_TAXONOMY_PATH.read_text(encoding="utf-8"))
+
+
+def _validate_stage0_options(options: Any, field_name: str) -> None:
+    if not isinstance(options, list) or not options:
+        raise ValueError(f"Taxonomy missing {field_name}.")
+    seen: set[str] = set()
+    for opt in options:
+        if not isinstance(opt, dict):
+            raise ValueError(f"Each entry in {field_name} must be an object.")
+        code = opt.get("code")
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError(
+                f"Each entry in {field_name} must define a non-empty string code."
+            )
+        if code in seen:
+            raise ValueError(f"Duplicate code '{code}' in {field_name}.")
+        seen.add(code)
+
+
+def validate_taxonomy_structure(taxonomy: Any) -> dict[str, Any]:
+    if not isinstance(taxonomy, dict):
+        raise ValueError("Taxonomy must be a JSON object.")
+    gate = taxonomy.get("stage_0_photo_gate")
+    if not isinstance(gate, dict):
+        raise ValueError("Taxonomy missing stage_0_photo_gate.")
+    _validate_stage0_options(
+        (gate.get("scene_usability") or {}).get("options"),
+        "stage_0_photo_gate.scene_usability.options",
+    )
+    _validate_stage0_options(
+        (gate.get("viewpoint") or {}).get("options"),
+        "stage_0_photo_gate.viewpoint.options",
+    )
+
+    axes = taxonomy.get("axes")
+    if not isinstance(axes, list) or not axes:
+        raise ValueError("Taxonomy missing axes list.")
+    seen_codes: set[str] = set()
+    for axis in axes:
+        if (
+            not isinstance(axis, dict)
+            or not isinstance(axis.get("label"), str)
+            or not axis["label"].strip()
+        ):
+            raise ValueError("Each taxonomy axis must define a non-empty string label.")
+        labels = axis.get("labels")
+        if not isinstance(labels, list) or not labels:
+            raise ValueError("Each taxonomy axis must contain a non-empty labels list.")
+        for lbl in labels:
+            if not isinstance(lbl, dict):
+                raise ValueError("Each taxonomy label must be an object.")
+            code = lbl.get("code")
+            label = lbl.get("label")
+            if (
+                not isinstance(code, str)
+                or not code.strip()
+                or not isinstance(label, str)
+                or not label.strip()
+            ):
+                raise ValueError(
+                    "Each taxonomy label must define non-empty string code and label."
+                )
+            if code in seen_codes:
+                raise ValueError(f"Duplicate taxonomy label code: {code}")
+            seen_codes.add(code)
+            subtypes = lbl.get("subtypes")
+            if subtypes is not None and (
+                not isinstance(subtypes, list)
+                or not all(isinstance(s, str) and s.strip() for s in subtypes)
+            ):
+                raise ValueError(
+                    f"Label {code} subtypes must be a list of non-empty strings."
+                )
+    return taxonomy
+
+
+def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
+    usability_opts = taxonomy["stage_0_photo_gate"]["scene_usability"]["options"]
+    vp_opts = taxonomy["stage_0_photo_gate"]["viewpoint"]["options"]
+
+    valid_gates: set[str] = set()
+    non_outdoor_gates: set[str] = set()
+    restricted_gates: dict[str, set[str]] = {}
+    requires_layer1_gates: set[str] = set()
+
+    for opt in usability_opts:
+        code = str(opt["code"])
+        valid_gates.add(code)
+        proceed = opt.get("proceed_to_layer_1")
+        if proceed is False or (proceed is None and code in DEFAULT_NON_OUTDOOR_GATES):
+            non_outdoor_gates.add(code)
+        elif proceed == "restricted_foreground_only" or code == "PG_OUTDOOR_CLOSEUP":
+            allowed = opt.get("allowed_foreground_codes")
+            restricted_gates[code] = (
+                {str(c) for c in allowed}
+                if isinstance(allowed, list)
+                else set(DEFAULT_CLOSEUP_CODES)
+            )
+        elif proceed is True or code == "PG_OUTDOOR_SCENE":
+            requires_layer1_gates.add(code)
+
+    valid_vps = {str(opt["code"]) for opt in vp_opts}
+    valid_codes: dict[str, set[str]] = {}
+    required_subtypes: set[str] = set()
+    for axis in taxonomy.get("axes", []):
+        for lbl in axis.get("labels", []):
+            code = str(lbl["code"])
+            subs = {str(s) for s in (lbl.get("subtypes") or [])}
+            valid_codes[code] = subs
+            if (
+                lbl.get("require_subtype") is True
+                or code in DEFAULT_REQUIRED_SUBTYPE_PARENTS
+            ) and subs:
+                required_subtypes.add(code)
+
+    return {
+        "valid_gates": valid_gates,
+        "non_outdoor_gates": non_outdoor_gates,
+        "restricted_gates": restricted_gates,
+        "requires_layer1_gates": requires_layer1_gates,
+        "valid_vps": valid_vps,
+        "valid_codes": valid_codes,
+        "required_subtypes": required_subtypes,
+    }
+
+
+def validate_annotation_payload(
+    payload: dict[str, Any],
+    taxonomy: dict[str, Any],
+) -> tuple[dict[str, Any] | None, str | None]:
+    rules = extract_taxonomy_rules(taxonomy)
+    usability = str(payload.get("stage0_usability", "")).strip()
+    if usability not in rules["valid_gates"]:
+        return None, "Select a valid Stage 0 usability gate."
+
+    viewpoint_raw = payload.get("stage0_viewpoint")
+    viewpoint = str(viewpoint_raw).strip() if viewpoint_raw else None
+    raw_labels = payload.get("labels")
+    if raw_labels is None:
+        raw_labels = {}
+    if not isinstance(raw_labels, dict):
+        return None, "Labels must be a JSON object."
+
+    dominant_raw = payload.get("dominant_code")
+    dominant_code = str(dominant_raw).strip() if dominant_raw else None
+
+    if usability in rules["non_outdoor_gates"]:
+        viewpoint = None
+        cleaned_labels: dict[str, dict[str, Any]] = {}
+        dominant_code = None
+    else:
+        if viewpoint not in rules["valid_vps"]:
+            return None, "Select a Stage 0 camera viewpoint for usable outdoor photos."
+        cleaned_labels, label_err = _clean_layer1_labels(raw_labels, usability, rules)
+        if label_err is not None:
+            return None, label_err
+        if usability in rules["requires_layer1_gates"] and not cleaned_labels:
+            return (
+                None,
+                "For Outdoor scene, select at least one visible Layer 1 feature.",
+            )
+        if dominant_code and dominant_code not in cleaned_labels:
+            dominant_code = None
+
+    try:
+        elapsed_ms = max(0, min(int(payload.get("elapsed_ms", 0) or 0), 3_600_000))
+    except (TypeError, ValueError):
+        elapsed_ms = 0
+
+    return {
+        "stage0_usability": usability,
+        "stage0_viewpoint": viewpoint,
+        "labels": cleaned_labels,
+        "dominant_code": dominant_code,
+        "flagged_uncertain": bool(payload.get("flagged_uncertain", False)),
+        "notes": str(payload.get("notes") or "").strip()[:600],
+        "elapsed_ms": elapsed_ms,
+    }, None
+
+
+def _clean_layer1_labels(
+    raw_labels: dict[str, Any],
+    usability: str,
+    rules: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], str | None]:
+    allowed_subset = rules["restricted_gates"].get(usability)
+    cleaned: dict[str, dict[str, Any]] = {}
+    for raw_code, val in raw_labels.items():
+        code = str(raw_code).strip()
+        if code not in rules["valid_codes"]:
+            return {}, f"Unknown taxonomy code: {code}"
+        if allowed_subset is not None and code not in allowed_subset:
+            return {}, f"Code {code} is locked when Stage 0 is {usability}."
+        details = val if isinstance(val, dict) else {}
+        cert = str(details.get("certainty", "clear")).strip()
+        if cert not in ("clear", "probable"):
+            cert = "clear"
+        raw_subs = details.get("subtypes") or []
+        if not isinstance(raw_subs, list):
+            return {}, f"Invalid subtypes list for {code}."
+        allowed_subs = rules["valid_codes"][code]
+        subtypes = sorted(
+            {str(s).strip() for s in raw_subs if str(s).strip() in allowed_subs}
+        )
+        if code in rules["required_subtypes"] and not subtypes:
+            return {}, f"Class {code} requires selecting at least one subtype."
+        cleaned[code] = {"certainty": cert, "subtypes": subtypes}
+    return cleaned, None

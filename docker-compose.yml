@@ -1,0 +1,24 @@
+services:
+  labeler:
+    build: .
+    container_name: rural-eu-labeler
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      LABELER_HOST: "0.0.0.0"
+      LABELER_PORT: "8765"
+      LABELER_DATA_DIR: "/data"
+      LABELER_ADMIN_TOKEN: "${LABELER_ADMIN_TOKEN:?Set LABELER_ADMIN_TOKEN in .env}"
+      LABELER_SECURE_COOKIES: "${LABELER_SECURE_COOKIES:-0}"
+      LABELER_TRUSTED_PROXIES: "${LABELER_TRUSTED_PROXIES:-}"
+    volumes:
+      - labeler_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  labeler_data:

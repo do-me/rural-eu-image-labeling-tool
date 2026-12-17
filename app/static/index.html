@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/static/theme-init.js"></script>
+  <title>Rural EU Image Labeler</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page-scroll">
+  <a href="#main-workspace" class="skip-link visually-hidden">Skip to annotation workspace</a>
+
+  <section id="entryView" class="entry-shell" aria-labelledby="entryHeading">
+    <div class="entry-topbar">
+      <div class="brand-group">
+        <span class="version-pill">Rural EU Labeler</span>
+      </div>
+      <div class="header-controls">
+        <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
+          <span class="theme-opt-dark">Dark mode</span>
+          <span class="theme-opt-light">Light mode</span>
+        </button>
+        <a href="/admin" class="btn btn-sm btn-secondary">Admin</a>
+      </div>
+    </div>
+
+    <main class="entry-main">
+      <div class="entry-card">
+        <div>
+          <h1 id="entryHeading">Start labeling</h1>
+          <p class="entry-lead">Enter your name to begin. Every saved label is stored permanently and never overwritten.</p>
+        </div>
+
+        <div id="entryError" class="status-banner is-err" role="alert" hidden></div>
+
+        <form id="entryForm" class="entry-form" action="/api/sessions/lookup" method="POST" aria-labelledby="entryHeading">
+          <div class="field-group">
+            <label for="labelerNameInput">Your name</label>
+            <input
+              id="labelerNameInput"
+              name="labeler_name"
+              type="text"
+              placeholder="e.g. Anna K."
+              autocomplete="name"
+              autocorrect="off"
+              spellcheck="false"
+              maxlength="64"
+              required
+              autofocus
+            >
+          </div>
+
+          <div id="campaignPickerGroup" class="field-group" hidden>
+            <label for="entryCampaignSelect">Campaign</label>
+            <select id="entryCampaignSelect" name="campaign_id"></select>
+          </div>
+
+          <button id="entrySubmitBtn" type="submit" class="btn btn-primary">Continue</button>
+        </form>
+
+        <div id="returnPromptBox" class="return-box" hidden>
+          <h2>Do you want to continue where you left off?</h2>
+          <p id="returnPromptSummary"></p>
+          <p class="field-hint">
+            Starting fresh opens a new attempt at image 1. Your previous labels remain safely archived and are never overwritten.
+          </p>
+          <div class="return-actions">
+            <button id="resumeBtn" type="button" class="btn btn-primary">Continue where I left off</button>
+            <button id="startFreshBtn" type="button" class="btn btn-secondary">Start fresh (new attempt)</button>
+            <button id="changeNameBtn" type="button" class="btn btn-ghost">Use a different name</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <div id="workspaceView" hidden>
+    <header class="app-header">
+      <div class="header-bar">
+        <div class="brand-group">
+          <h1 id="campaignTitle">Rural EU Labeler</h1>
+          <span id="labelerPill" class="version-pill"></span>
+        </div>
+
+        <div class="progress-inline">
+          <span id="positionLabel" class="meta-text">Loading...</span>
+          <progress id="progressBar" value="0" max="1" aria-label="Annotation completion progress">0.0%</progress>
+          <span id="savedStats" class="meta-text">0 / 0</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="control-chip">
+            <label for="batchFilter">Batch</label>
+            <select id="batchFilter" name="batch_filter">
+              <option value="all">All</option>
+            </select>
+          </div>
+
+          <div class="control-chip">
+            <label for="statusFilter">Queue</label>
+            <select id="statusFilter" name="status_filter">
+              <option value="all">All</option>
+              <option value="todo">Unlabeled</option>
+              <option value="done">Labeled</option>
+              <option value="irr">IRR</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
+            <span class="theme-opt-dark">Dark mode</span>
+            <span class="theme-opt-light">Light mode</span>
+          </button>
+
+          <button id="openRulesBtn" type="button" class="btn btn-sm btn-secondary">Rules</button>
+          <button id="switchUserBtn" type="button" class="btn btn-sm btn-secondary">Switch user</button>
+          <a href="/admin" class="btn btn-sm btn-ghost">Admin</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-workspace" class="studio-grid" tabindex="-1">
+      <section class="left-pane" aria-labelledby="viewer-heading">
+        <div class="viewer-bar">
+          <div class="badges-row">
+            <h2 id="viewer-heading" class="visually-hidden">Photograph viewer</h2>
+            <span id="blindIdBadge" class="badge badge-mono badge-strong">-</span>
+            <span id="batchBadge" class="badge">Batch 1</span>
+            <span id="savedBadge" class="badge badge-muted">Unlabeled</span>
+            <span id="irrBadge" class="badge badge-accent" hidden>IRR double-coded</span>
+          </div>
+
+          <div class="viewer-actions">
+            <div class="jump-inline">
+              <label for="jumpInput" class="visually-hidden">Jump to image ID</label>
+              <input
+                id="jumpInput"
+                type="text"
+                placeholder="Jump ID"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              >
+              <button id="jumpBtn" type="button" class="btn btn-sm btn-secondary">Go</button>
+            </div>
+            <button id="prevBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Previous image">Prev</button>
+            <button id="nextBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Next image">Next</button>
+            <button id="zoomBtn" type="button" class="btn btn-sm btn-secondary">Zoom</button>
+          </div>
+        </div>
+
+        <figure class="photo-stage">
+          <button
+            id="activePhotoBtn"
+            type="button"
+            class="photo-frame-btn"
+            aria-label="Inspect full photograph with zoom"
+            title="Click to inspect with zoom"
+          >
+            <img
+              id="activePhoto"
+              alt="Rural European photograph awaiting annotation"
+              fetchpriority="high"
+            >
+          </button>
+          <figcaption class="photo-note">
+            Code only what is visible in the photo. Click the image to zoom and pan.
+          </figcaption>
+        </figure>
+
+        <div class="stage0-strip">
+          <fieldset class="compact-fieldset" id="usabilityFieldset">
+            <legend>Stage 0A: Usability gate <span class="req-star" aria-hidden="true">*</span></legend>
+            <div id="usabilityOptions" class="pill-grid"></div>
+          </fieldset>
+
+          <fieldset class="compact-fieldset" id="viewpointFieldset">
+            <legend>Stage 0B: Camera viewpoint <span class="req-star" aria-hidden="true">*</span></legend>
+            <div id="viewpointOptions" class="pill-grid"></div>
+          </fieldset>
+        </div>
+
+        <section class="selected-tray" aria-labelledby="selected-heading">
+          <div class="tray-head">
+            <h2 id="selected-heading">Selected features (dominant and certainty)</h2>
+            <div class="tray-head-right">
+              <span id="selectedCountBadge" class="badge badge-mono badge-accent">0 selected</span>
+              <span class="dominant-none-inline">
+                <input type="radio" id="dominant_none" name="dominant_code" value="" form="annotationForm" checked>
+                <label for="dominant_none">No single dominant</label>
+              </span>
+            </div>
+          </div>
+          <div id="selectedList" class="selected-chips">
+            <p class="empty-note">Check visible features across the axes on the right.</p>
+          </div>
+        </section>
+      </section>
+
+      <form id="annotationForm" class="right-pane" action="/api/annotations" method="POST" aria-labelledby="layer1-heading" novalidate>
+        <div class="right-header">
+          <div class="right-title-row">
+            <div>
+              <h2 id="layer1-heading">Layer 1: Visible features</h2>
+              <p class="axis-overview-line">
+                <span id="axesSummaryText">0 axes coded, 0 classes selected</span>
+              </p>
+            </div>
+
+            <div class="right-tools">
+              <label class="examples-switch-label" for="examplesSwitch">
+                <span>Show examples</span>
+                <input id="examplesSwitch" type="checkbox" switch checked>
+              </label>
+
+              <search class="inline-search">
+                <label for="taxonomySearch" class="visually-hidden">Filter classes</label>
+                <input
+                  id="taxonomySearch"
+                  name="taxonomy_search"
+                  type="search"
+                  placeholder="Search classes (solar, barn, LC05...)"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                >
+              </search>
+            </div>
+          </div>
+
+          <div class="tablist-wrap" id="axisTablistWrap">
+            <div id="axisTablist" class="axis-tablist" role="tablist" aria-label="Taxonomy axes"></div>
+          </div>
+
+          <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+          <div id="closeupLockNotice" class="info-callout" hidden>
+            <strong>Restricted foreground mode:</strong> Only foreground or organism classes allowed by this gate remain active.
+          </div>
+        </div>
+
+        <div id="layer1ScrollArea" class="axes-scroll">
+          <div id="tabPanelsHost" class="panels-host"></div>
+        </div>
+
+        <div class="studio-footer">
+          <div class="footer-meta-inputs">
+            <div class="flag-inline">
+              <input type="checkbox" id="flagUncertain" name="flagged_uncertain">
+              <label for="flagUncertain">Flag borderline</label>
+            </div>
+            <label for="notesInput" class="visually-hidden">Optional visual note</label>
+            <input id="notesInput" name="notes" type="text" maxlength="600" placeholder="Optional note...">
+          </div>
+
+          <div class="footer-buttons">
+            <button id="prevAxisBtn" type="button" class="btn btn-sm btn-ghost">Prev axis</button>
+            <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary">Next axis</button>
+            <span class="v-divider" aria-hidden="true"></span>
+            <button id="resetBtn" type="button" class="btn btn-sm btn-ghost">Reset</button>
+            <button id="saveStayBtn" type="button" class="btn btn-secondary">Save</button>
+            <button id="saveNextBtn" type="submit" class="btn btn-primary">Save &amp; Next</button>
+          </div>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <dialog id="exemplarDialog" class="modal-dialog exemplar-dialog" closedby="any" aria-labelledby="exemplarDialogTitle">
+    <div class="modal-header">
+      <div>
+        <h1 id="exemplarDialogTitle">Reference examples</h1>
+        <p id="exemplarDialogSub" class="modal-sub"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <p id="exemplarDefinition" class="exemplar-def"></p>
+      <p id="exemplarCompass" class="exemplar-compass"></p>
+      <div id="exemplarGallery" class="exemplar-gallery"></div>
+      <p class="exemplar-footnote">
+        Reference photos illustrate visual cues across different regions and camera platforms.
+      </p>
+    </div>
+  </dialog>
+
+  <dialog id="rulesDialog" class="modal-dialog" closedby="any" aria-labelledby="rulesDialogTitle">
+    <div class="modal-header">
+      <h1 id="rulesDialogTitle">Disambiguation Rules and CM01 Regional Anchors</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <h2>Disambiguation Rules</h2>
+      <ol id="rulesList" class="rules-list"></ol>
+      <h2>CM01 Regional Vernacular Anchors (6 Macro-Regions)</h2>
+      <div class="table-wrap">
+        <table>
+          <caption>Apply CM01 consistently across all European regions (exclude generic post-1960 concrete or metal prefab).</caption>
+          <thead>
+            <tr>
+              <th scope="col">European Macro-Region</th>
+              <th scope="col">Canonical CM01 Visual Anchors (co-code BF03 / BF04 / BF10 + CM01)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Western / Central</th><td>Half-timbered (Fachwerk / colombage), stone-and-slate cottages, brick courtyard farms (Vierseithof), windmills, stone arch bridges.</td></tr>
+            <tr><th scope="row">Alpine &amp; Carpathian</th><td>Timber-clad alpine chalets with overhanging eaves, wooden mountain hay barns (Stadel), carved wooden Carpathian gateways and cottages.</td></tr>
+            <tr><th scope="row">Mediterranean &amp; Iberian</th><td>Whitewashed lime-plaster villages, terracotta barrel-tile roofs, dry-stone trulli/bories/masias/cortijos, traditional stone mills.</td></tr>
+            <tr><th scope="row">Atlantic / British &amp; Irish</th><td>Exposed granite or slate farmhouses, thatched cottages, lime-washed crofts, historic stone viaducts and packhorse bridges.</td></tr>
+            <tr><th scope="row">Nordic &amp; Baltic</th><td>Traditional red or ochre painted timber farmsteads (Falu rodfarg), turf-roofed cottages, historic timber boathouses (rorbuer), log granaries.</td></tr>
+            <tr><th scope="row">Eastern &amp; Balkan</th><td>Traditional painted-plaster village houses with decorative shutters and wooden porches, log cottages (izba/chata), stone bridges, watermills.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="lightboxDialog" class="modal-dialog lightbox-dialog" closedby="any" aria-labelledby="lightboxTitle">
+    <div class="modal-header">
+      <h1 id="lightboxTitle">Inspect image</h1>
+      <div class="zoom-controls">
+        <button id="zoomOutBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Zoom out">-</button>
+        <span id="zoomReadout" class="zoom-readout" aria-live="polite">100%</span>
+        <button id="zoomInBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Zoom in">+</button>
+        <button id="zoomResetBtn" type="button" class="btn btn-sm btn-secondary">Reset</button>
+        <form method="dialog">
+          <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
+        </form>
+      </div>
+    </div>
+    <div id="zoomViewport" class="zoom-viewport" tabindex="0" aria-label="Zoomable image viewport">
+      <img id="lightboxImg" alt="Zoomable rural photograph for detailed inspection" draggable="false">
+    </div>
+    <div class="zoom-hint">
+      Scroll mouse wheel or use + / - to zoom (100% to 500%). Drag to pan when zoomed in. Double-click to toggle zoom.
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

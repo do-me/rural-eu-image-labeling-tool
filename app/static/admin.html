@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/static/theme-init.js"></script>
+  <title>Admin - Rural EU Image Labeler</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page-scroll">
+  <section id="adminLoginView" class="entry-shell" aria-labelledby="adminLoginHeading">
+    <div class="entry-topbar">
+      <div class="brand-group">
+        <span class="version-pill">Admin</span>
+      </div>
+      <div class="header-controls">
+        <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
+          <span class="theme-opt-dark">Dark mode</span>
+          <span class="theme-opt-light">Light mode</span>
+        </button>
+        <a href="/" class="btn btn-sm btn-secondary">Labeler</a>
+      </div>
+    </div>
+
+    <main class="entry-main">
+      <div class="entry-card">
+        <div>
+          <h1 id="adminLoginHeading">Admin sign in</h1>
+          <p class="entry-lead">Enter the server admin token configured in LABELER_ADMIN_TOKEN or data/.admin_token.</p>
+        </div>
+
+        <div id="loginError" class="status-banner is-err" role="alert" hidden></div>
+
+        <form id="adminLoginForm" class="entry-form" action="/api/admin/login" method="POST" aria-labelledby="adminLoginHeading">
+          <div class="field-group">
+            <label for="adminTokenInput">Admin token</label>
+            <input
+              id="adminTokenInput"
+              name="token"
+              type="password"
+              autocomplete="current-password"
+              required
+              autofocus
+            >
+          </div>
+          <button id="loginSubmitBtn" type="submit" class="btn btn-primary">Sign in</button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <div id="adminAppView" hidden>
+    <header class="app-header">
+      <div class="header-bar">
+        <div class="brand-group">
+          <h1>Rural EU Labeler Admin</h1>
+          <span class="version-pill">Live SQLite WAL</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="control-chip">
+            <label for="campaignFilter">Scope</label>
+            <select id="campaignFilter" name="campaign_id">
+              <option value="">All campaigns</option>
+            </select>
+          </div>
+
+          <button id="refreshStatsBtn" type="button" class="btn btn-sm btn-secondary">Refresh</button>
+          <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
+            <span class="theme-opt-dark">Dark mode</span>
+            <span class="theme-opt-light">Light mode</span>
+          </button>
+          <a href="/" class="btn btn-sm btn-secondary">Labeler</a>
+          <button id="logoutBtn" type="button" class="btn btn-sm btn-ghost">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-container">
+      <div id="adminBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <section class="panel-card" aria-labelledby="exportHeading">
+        <div class="export-bar">
+          <div>
+            <h2 id="exportHeading">Export and backup</h2>
+            <p class="field-hint">Downloads live data for the selected scope. All attempts and revisions are preserved.</p>
+          </div>
+          <div class="export-actions">
+            <a id="exportJsonLink" class="btn btn-primary" href="/api/admin/export/json">Export JSON</a>
+            <a id="exportParquetLink" class="btn btn-primary" href="/api/admin/export/parquet">Export Parquet</a>
+            <a id="exportEventsLink" class="btn btn-secondary" href="/api/admin/export/events.ndjson">Audit log (NDJSON)</a>
+            <a id="backupSqliteLink" class="btn btn-secondary" href="/api/admin/backup/sqlite">SQLite hot backup</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Labels saved</span>
+          <span id="kpiTotalLabels" class="kpi-value">0</span>
+          <span id="kpiTotalEvents" class="kpi-sub">0 audit events</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Images covered</span>
+          <span id="kpiCoveredImages" class="kpi-value">0 / 0</span>
+          <span id="kpiDoubleCoded" class="kpi-sub">0 double-coded</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Labelers</span>
+          <span id="kpiLabelers" class="kpi-value">0</span>
+          <span id="kpiCampaigns" class="kpi-sub">0 campaigns</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Median pace</span>
+          <span id="kpiMedianSec" class="kpi-value">0.0 s</span>
+          <span id="kpiFlagged" class="kpi-sub">0 flagged borderline</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Hot backups</span>
+          <span id="kpiBackups" class="kpi-value">0</span>
+          <span id="kpiLatestBackup" class="kpi-sub">Automatic rolling snapshots</span>
+        </div>
+      </section>
+
+      <section class="charts-grid" aria-label="Live charts">
+        <article class="panel-card">
+          <h2>Labels by labeler</h2>
+          <div id="chartLabelers" class="chart-host"></div>
+        </article>
+        <article class="panel-card">
+          <h2>Stage 0 usability gate</h2>
+          <div id="chartStage0" class="chart-host"></div>
+        </article>
+        <article class="panel-card">
+          <h2>Top 15 Layer 1 features</h2>
+          <div id="chartFeatures" class="chart-host"></div>
+        </article>
+        <article class="panel-card">
+          <h2>Daily labeling activity (last 30 days)</h2>
+          <div id="chartDaily" class="chart-host"></div>
+        </article>
+      </section>
+
+      <section class="admin-split" aria-label="Campaign management">
+        <article class="panel-card">
+          <h2 id="uploadHeading">Upload new campaign</h2>
+          <form id="uploadCampaignForm" class="entry-form" action="/api/admin/campaigns" method="POST" enctype="multipart/form-data" aria-labelledby="uploadHeading">
+            <div class="field-group">
+              <label for="campaignNameInput">Campaign name</label>
+              <input id="campaignNameInput" name="name" type="text" maxlength="120" placeholder="e.g. Alpine Rural Pilot 2026" required>
+            </div>
+
+            <div class="field-group">
+              <label for="campaignDescInput">Description (optional)</label>
+              <input id="campaignDescInput" name="description" type="text" maxlength="600" placeholder="Short note about sample or scope">
+            </div>
+
+            <div class="field-group">
+              <label for="campaignBatchSize">Images per batch</label>
+              <input id="campaignBatchSize" name="batch_size" type="number" min="10" max="5000" value="200">
+            </div>
+
+            <div class="field-group">
+              <label for="campaignFilesInput">Images or ZIP archive</label>
+              <input id="campaignFilesInput" name="files" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.zip" required>
+              <p id="uploadSelectionHint" class="field-hint">Select multiple JPG/PNG/WEBP files or a .zip archive. Original filenames are preserved.</p>
+            </div>
+
+            <div class="field-group">
+              <label for="campaignTaxonomyInput">Custom taxonomy JSON (optional)</label>
+              <input id="campaignTaxonomyInput" name="taxonomy_file" type="file" accept=".json,application/json">
+              <p class="field-hint">Leave empty to use the bundled GRANULAR v3.1.1 rural taxonomy.</p>
+            </div>
+
+            <button id="uploadSubmitBtn" type="submit" class="btn btn-primary">Create campaign</button>
+          </form>
+        </article>
+
+        <article class="panel-card">
+          <h2>Campaigns</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Campaign</th>
+                  <th scope="col">Images</th>
+                  <th scope="col">Labels</th>
+                  <th scope="col">Labelers</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="campaignsTableBody"></tbody>
+            </table>
+          </div>
+
+          <h2>Labeler progress</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Labeler</th>
+                  <th scope="col">Labels</th>
+                  <th scope="col">Unique images</th>
+                  <th scope="col">Attempts</th>
+                  <th scope="col">Median sec</th>
+                  <th scope="col">Last saved (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="labelersTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/static/admin.js"></script>
+</body>
+</html>

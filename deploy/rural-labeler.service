@@ -1,0 +1,21 @@
+[Unit]
+Description=Rural EU Image Labeling Tool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=labeler
+Group=labeler
+WorkingDirectory=/opt/rural-eu-image-labeling-tool
+EnvironmentFile=/opt/rural-eu-image-labeling-tool/.env
+ExecStart=/opt/rural-eu-image-labeling-tool/.venv/bin/python -m app.main
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/rural-eu-image-labeling-tool/data
+
+[Install]
+WantedBy=multi-user.target

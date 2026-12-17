@@ -1,0 +1,94 @@
+"""FastAPI application factory and bare-metal entrypoint."""
+
+from __future__ import annotations
+
+import logging
+import os
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.config import STATIC_DIR, Settings
+from app.db import Database
+from app.routes_admin import build_admin_router
+from app.routes_labeler import build_labeler_router
+from app.security import LoginRateLimiter
+
+logger = logging.getLogger(__name__)
+
+CSP_HEADER = (
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+    "script-src 'self'; object-src 'none'; form-action 'self'; "
+    "frame-ancestors 'none'; base-uri 'self'"
+)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or Settings.from_env()
+    db = Database(
+        db_path=cfg.db_path,
+        journal_path=cfg.journal_path,
+        backups_dir=cfg.backups_dir,
+        backup_every_n_saves=cfg.backup_every_n_saves,
+        max_backups=cfg.max_backups,
+    )
+    rate_limiter = LoginRateLimiter()
+
+    app = FastAPI(
+        title="Rural EU Image Labeling Tool",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.state.settings = cfg
+    app.state.db = db
+
+    @app.middleware("http")
+    async def security_headers_middleware(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Content-Security-Policy", CSP_HEADER)
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def serve_index() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"}
+        )
+
+    @app.get("/admin", include_in_schema=False)
+    def serve_admin() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "admin.html", headers={"Cache-Control": "no-cache"}
+        )
+
+    app.include_router(build_labeler_router(cfg, db))
+    app.include_router(build_admin_router(cfg, db, rate_limiter))
+    return app
+
+
+def run_server() -> None:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    cfg = Settings.from_env()
+    if cfg.admin_token_generated:
+        logger.info(
+            "Generated initial admin token in %s (chmod 600).",
+            cfg.data_dir / ".admin_token",
+        )
+    host = os.environ.get("LABELER_HOST", "127.0.0.1")
+    port = int(os.environ.get("LABELER_PORT", "8765"))
+    uvicorn.run(create_app(cfg), host=host, port=port, workers=1, log_level="info")
+
+
+if __name__ == "__main__":
+    run_server()

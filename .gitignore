@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Runtime data, database, secrets, uploaded campaigns
+data/
+.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.ndjson
+*.parquet
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/

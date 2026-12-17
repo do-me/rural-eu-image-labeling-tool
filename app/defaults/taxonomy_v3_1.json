@@ -1,0 +1,210 @@
+{
+  "name": "GRANULAR Rural Europe Visual Evidence Taxonomy",
+  "version": "3.1.1-nature-benchmark",
+  "date": "2026-12-13",
+  "audit_note": "Conservative v3.1.1 revision following independent senior-researcher audit against all Teams comments, Tristan Berchoux (Oct 30, 2026), Ian McCallum v0.2 Excel, Pawlowska & Chmielinski (2026), and empirical LUCAS/Flickr diagnostics. Preserves 100% of the 57 Layer-1 code IDs, 6 Stage-0 usability gates, and 10 unobservable guards with zero code-breaking churn.",
+  "tristan_berchoux_alignment_note": "Integrates concrete machine-detectable rural proxies proposed by GRANULAR PI Tristan Berchoux (Oct 30, 2026) and cites Pawlowska & Chmielinski (2026, Journal of Rural Studies, doi:10.1016/j.jrurstud.2026.104478) alongside GRANULAR D2.2 (23 official Compass components in D2.2 wheel & Annex 1; Executive Summary & Pawlowska refer to 24). Distinguishes Natural Capital Stocks (Axis 1/5 biophysical cover & organisms) from realized Ecosystem Services & human-nature management cues (Axis 3/4 + freshwater/wetland ESS in LC08-LC10).",
+  "unit_of_observation": "Directly visible physical evidence in a single geotagged ground-level photograph",
+  "annotation_principle": "Code ONLY directly observable, clearly visible physical features, activities, or conditions inside the frame (ignore distant horizon slivers or unreadable specks). An unchecked label always means 'not observed in this frame', never 'absent from the locality'. Never infer socio-economic status, affordability, demographic trends, legal vacancy, climate attribution, or ownership from a single photo.",
+  "ui_subtype_policy": "All 57 Layer-1 labels are primary annotation targets. Subtypes appear conditionally ONLY when the parent Layer-1 code is checked. For volunteer human annotation campaigns, subtypes are required on the 6 policy-priority parent codes (LC05, LC06, BF05, BF11b, BF18, CM08) and optional on remaining parents.",
+  "epistemic_architecture": {
+    "layer_0_photo_gate": "Technical usability, framing type, and camera viewpoint gate applied BEFORE rural coding.",
+    "layer_1_visible_evidence": "Directly observable objects, land cover, built structures, activities, visible conditions, and organisms (human + VLM annotation target).",
+    "layer_2_interpreted_signal": "Spatial/temporal aggregation of Layer 1 visual evidence across owner-deduplicated photo events, combined with multi-platform weighting and EO embeddings (analytic stage, never single-photo human labeling).",
+    "layer_3_compass_dimension": "Crosswalk to the 4 functionalities and 23 official components of the GRANULAR D2.2 Prototype Rural Diversity Compass, explicitly annotated with visual detectability, selection-bias risk, and direct vs indirect spatial-correlate status."
+  },
+  "explicitly_unobservable_from_single_photos": [
+    "housing_affordability_or_tenure",
+    "legal_vacancy_or_second_home_ownership",
+    "demographic_ageing_or_migration_rates",
+    "household_income_or_gdp_economic_performance",
+    "broadband_speed_or_digital_literacy",
+    "healthcare_or_education_service_quality",
+    "land_ownership_concentration",
+    "causal_climate_change_attribution",
+    "true_tourism_demand_or_multilocal_residence_duration",
+    "individuals_personal_identity_age_or_ethnicity"
+  ],
+  "stage_0_photo_gate": {
+    "scene_usability": {
+      "selection_mode": "single_select_required",
+      "options": [
+        {
+          "code": "PG_OUTDOOR_SCENE",
+          "label": "Usable outdoor landscape, streetscape or rural place",
+          "proceed_to_layer_1": true,
+          "allowed_axes": ["land_cover_or_surface", "built_feature", "visible_activity", "visible_condition_or_management", "organism"],
+          "definition": "Outdoor photograph showing recognizable landscape, settlement, infrastructure, land use, or outdoor human activity."
+        },
+        {
+          "code": "PG_OUTDOOR_CLOSEUP",
+          "label": "Outdoor close-up or macro without place context",
+          "proceed_to_layer_1": "organisms_and_foreground_only",
+          "allowed_axes": ["organism"],
+          "allowed_foreground_codes": ["BF15", "CM07", "CM09", "OR01", "OR02", "OR03a", "OR03b"],
+          "definition": "Tight close-up of a flower, insect, bird, sign, food plate, vehicle detail, or texture where surrounding land cover or built context is not interpretable. Lock Axis 1 (LC01-LC14) and BF01-BF02; code ONLY Axis 5 organisms or unmistakable foreground signage/pollution (BF15, CM07, CM09); empty Layer-1 selection is valid for non-rural close-ups."
+        },
+        {
+          "code": "PG_INDOOR",
+          "label": "Indoor interior scene",
+          "proceed_to_layer_1": false,
+          "definition": "Photograph taken entirely indoors (museum interior, church interior, home, restaurant, shop) without outdoor rural setting."
+        },
+        {
+          "code": "PG_PORTRAIT_SELFIE",
+          "label": "Portrait, selfie or posed group dominating frame",
+          "proceed_to_layer_1": false,
+          "definition": "People occupy the majority of the frame with negligible interpretable rural environment."
+        },
+        {
+          "code": "PG_NON_PHOTO_GRAPHIC",
+          "label": "Non-photograph (map, LiDAR/DTM, satellite tile, screenshot, artwork, document)",
+          "proceed_to_layer_1": false,
+          "definition": "Synthetic raster, map, elevation hillshade, screenshot, diagram, scanned postcard, or graphic rather than a camera photograph."
+        },
+        {
+          "code": "PG_UNUSABLE_TECHNICAL",
+          "label": "Unusable (pitch black, severe motion blur, corrupt, occluded)",
+          "proceed_to_layer_1": false,
+          "definition": "Image cannot be reliably interpreted due to technical failure or darkness."
+        }
+      ]
+    },
+    "viewpoint": {
+      "selection_mode": "single_select_if_usable",
+      "options": [
+        {"code": "VP_GROUND", "label": "Eye-level ground photograph"},
+        {"code": "VP_ROAD_CORRIDOR", "label": "Vehicle-mounted or road-corridor dashcam view (e.g., Mapillary/Panoramax)"},
+        {"code": "VP_ELEVATED", "label": "Elevated overlook, ridge, tower or hillside vista"},
+        {"code": "VP_AERIAL", "label": "Aerial, drone or aircraft oblique/nadir photograph"},
+        {"code": "VP_WATERBORNE", "label": "Taken from boat, ferry or water surface"},
+        {"code": "VP_UNCLEAR", "label": "Viewpoint unclear"}
+      ]
+    }
+  },
+  "core_disambiguation_rules": [
+    "LC03 vs LC04 (mutually exclusive per parcel): Code LC04 ONLY when positive pastoral management cues are visible (mowing stripes, cut hay/silage bales, grazing livestock, uniform improved green sward inside farm fencing). Otherwise default to LC03 (including unimproved/alpine/wildflower meadows).",
+    "BF01 vs BF02 vs BF03: BF01 (>=3 clustered buildings) and BF02 (standalone house/farmstead separated by open land) are mutually exclusive for the same building group. Always co-code BF03 whenever recognizable everyday dwellings are visible inside BF01/BF02 or in a streetscape.",
+    "BF03 vs BF16/BF17: Code ordinary homes/cottages/farmhouses as BF03; churches, chapels, monasteries, museums, theatres as BF16; castles, forts, monuments, memorials, archaeological ruins as BF17. Historic/vernacular dwellings get BF03 + CM01 (never BF17).",
+    "BF05 vs BF06: Pharmacies, clinics, hospitals, schools, town halls, post offices, libraries, and emergency stations belong strictly to BF05. Everyday commercial shops, bakeries, local cafés/pubs, banks, repair garages, and farm shops belong to BF06. Both require legible signage, institutional emblems, or unmistakable storefront/civic architecture.",
+    "BF11a vs CM10 vs BF18 vs CM06: BF11a is strictly water/wastewater utility infrastructure (water towers, pumping stations, treatment works, reservoir sluices). ALL recycling banks, waste sorting stations, composting, and reuse yards belong exclusively to CM10. Code BF18 (hydropower) only if powerhouse/turbines/penstocks are visible; code CM06 for agricultural/flood dykes, levees, and irrigation/drainage ditches.",
+    "BF11b exclusion: Code BF11b ONLY for distinct power transmission pylons/substations or telecom/mobile masts & broadband cabinets. Exclude incidental wooden roadside utility wires and livestock electric fences. Only telecom_mobile_mast_or_broadband_cabinet maps to Digital Transformation.",
+    "BF07 vs BF08: BF07 = paved road OR >=2.5 m gravel/dirt vehicular track with car/tractor wheel ruts, road signs, or vehicles. BF08 = narrow footpath, single-track hiking trail, boardwalk, signed cycleway, or waymarked pedestrian path.",
+    "BF15 vs AC07 vs AC08: BF15 = physical visitor/recreation facilities, furniture, parks/playgrounds, ski lifts, or signage (no people required). AC07 = people visibly performing outdoor sport/leisure. AC08 = overt organized visitation cues ONLY (guided groups, tour buses, visitors reading heritage plaques/viewpoint boards; exclude ordinary passersby).",
+    "CM03 vs CM04 vs BF17: Medieval/ancient archaeological ruins = BF17 ONLY (never CM03). CM03 = chronic functional disuse/neglect/overgrowth on modern or vernacular buildings/relict structures. CM04 = acute event-linked physical destruction (storm blowdown, flood washout, burned shell, collapsed road/bridge).",
+    "OR01 vs LC01-LC03 & AC02 vs OR03a: Code OR01 ONLY for prominent foreground/macro wildflowers, fungi, lichens, or notable wild plants—never background trees, shrubs, or grass already coded in LC01-LC03. Code OR03a for any visible farmed livestock; co-code AC02 only for outdoor pastoral grazing or active human herding/milking/feeding (never AC02 on PG_OUTDOOR_CLOSEUP)."
+  ],
+  "axes": [
+    {
+      "id": "land_cover_or_surface",
+      "label": "Axis 1: Land cover and physical setting",
+      "selection_mode": "multi_select",
+      "labels": [
+        {"code": "LC01", "label": "Forest or woodland", "definition": "Tree-dominated land cover, including coniferous, broadleaf, mixed forest, or wooded slopes.", "interpreted_signal": "Wooded natural capital & timber cover", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "LC02", "label": "Shrubland, heath or moorland", "definition": "Open land dominated by woody shrubs, heath, maquis, garrigue, or moor vegetation.", "interpreted_signal": "Semi-natural open habitat", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks"], "detectability": "high", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "LC03", "label": "Semi-natural grassland", "definition": "Open herbaceous grassland, alpine meadow, wildflower meadow, or unimproved pasture without visible intensive mowing, baling, fencing for improved sward, or active grazing cues.", "interpreted_signal": "Open semi-natural grassland cover", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "LC04", "label": "Managed pasture or hay meadow", "definition": "Grassland with positive visible management cues: mowing stripes, cut hay/silage bales, grazing livestock, or uniform improved sward inside farm fencing (mutually exclusive with LC03 per parcel).", "interpreted_signal": "Active pastoral land use", "compass_functions": ["Productive"], "compass_components": ["Foodscapes"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "LC05", "label": "Arable or cultivated field", "definition": "Annual crop field, fallow/stubbled parcel, bare or heavily ploughed soil, cover-crop/residue retention, or cultivated mosaic/intercropping.", "subtypes": ["monoculture_annual_crop", "diverse_mosaic_or_intercropping", "bare_soil_or_heavy_ploughing", "fallow_stubble_or_cover_crop_residues"], "interpreted_signal": "Arable production & tillage/diversity management", "compass_functions": ["Productive", "Environmental"], "compass_components": ["Foodscapes", "Agri-environmental Performances", "Resource Use & Ownership"], "detectability": "high", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "LC06", "label": "Permanent crop", "definition": "Systematically planted long-lived woody crop (vineyard, orchard, nut grove, olive grove, or berry rows).", "subtypes": ["vineyard", "orchard_or_nut_grove", "olive_grove", "other_permanent_crop"], "interpreted_signal": "Perennial specialty agriculture", "compass_functions": ["Productive"], "compass_components": ["Foodscapes"], "detectability": "high", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "LC07", "label": "Horticulture or protected cultivation", "definition": "Market garden, plant nursery, glass greenhouse, or plastic polytunnel production.", "interpreted_signal": "Intensive protected agriculture", "compass_functions": ["Productive"], "compass_components": ["Foodscapes"], "detectability": "high", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "LC08", "label": "Wetland, marsh or peatland", "definition": "Water-saturated land with visible reedbed, marsh, fen, bog, or peatland characteristics.", "interpreted_signal": "Wetland & carbon-rich habitat", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks", "Eco-system Services Delivery/Profile"], "detectability": "medium", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "LC09", "label": "River, stream or canal", "definition": "Flowing inland watercourse, creek, river channel, or navigation canal.", "interpreted_signal": "Blue corridor & freshwater asset", "compass_functions": ["Environmental", "Recreational"], "compass_components": ["Natural Capital Stocks", "Eco-system Services Delivery/Profile"], "detectability": "high", "selection_bias_risk": "moderate_scenic_bias"},
+        {"code": "LC10", "label": "Lake, pond or reservoir", "definition": "Standing inland surface water body, natural lake, farm pond, or dammed reservoir.", "interpreted_signal": "Standing freshwater & amenity stock", "compass_functions": ["Environmental", "Recreational"], "compass_components": ["Natural Capital Stocks", "Eco-system Services Delivery/Profile", "Amenities"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "LC11", "label": "Coast, sea or estuary", "definition": "Marine water, rocky cliff coastline, fjord, or tidal estuary.", "interpreted_signal": "Coastal natural capital & marine amenity", "compass_functions": ["Environmental", "Recreational"], "compass_components": ["Natural Capital Stocks", "Amenities"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "LC12", "label": "Beach or dune", "definition": "Sandy, shingle, or dune-dominated coastal surface.", "interpreted_signal": "Coastal recreation & dune habitat", "compass_functions": ["Environmental", "Recreational"], "compass_components": ["Natural Capital Stocks", "Amenities"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "LC13", "label": "Mountain, exposed rock or scree", "definition": "High-relief terrain, mountain peaks, cliffs, or surface dominated by exposed rock or scree.", "interpreted_signal": "Topographic & alpine amenity", "compass_functions": ["Environmental", "Recreational"], "compass_components": ["Natural Capital Stocks", "Amenities"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "LC14", "label": "Snow, ice or glacier", "definition": "Substantial visible snowpack, frozen water, or glacial ice surface.", "interpreted_signal": "Cryospheric / winter condition", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks", "Climate Change Effects"], "detectability": "high", "selection_bias_risk": "moderate_seasonal_bias"}
+      ]
+    },
+    {
+      "id": "built_feature",
+      "label": "Axis 2: Built environment and infrastructure",
+      "selection_mode": "multi_select",
+      "labels": [
+        {"code": "BF01", "label": "Settlement or village cluster", "definition": "A visible group of >=3 buildings forming a village, hamlet, rural town, or suburban/ribbon sprawl cluster (mutually exclusive with BF02 for the same building group).", "subtypes": ["compact_village_or_town", "dispersed_hamlet", "suburban_or_ribbon_sprawl", "pattern_unclear"], "interpreted_signal": "Rural settlement morphology", "compass_functions": ["Residential"], "compass_components": ["Housing"], "detectability": "high", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "BF02", "label": "Isolated dwelling or farmstead", "definition": "A standalone house or farm complex visibly separated from any settlement cluster by open land.", "interpreted_signal": "Dispersed rural housing stock", "compass_functions": ["Residential"], "compass_components": ["Housing"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "BF03", "label": "Residential building", "definition": "Building visibly designed or used as an everyday dwelling (house, cottage, apartment block, farmhouse). Co-code with BF01/BF02 whenever dwellings are recognizable.", "interpreted_signal": "Visible housing stock", "compass_functions": ["Residential"], "compass_components": ["Housing"], "detectability": "high", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "BF04", "label": "Farm building or agricultural storage", "definition": "Barn, stable, livestock shed, grain silo, hayloft, machinery shed, or intensive confined-livestock housing/slurry facility.", "subtypes": ["traditional_or_small_farm_building", "modern_intensive_livestock_or_large_agri_facility"], "interpreted_signal": "Agricultural fixed capital & farm scale", "compass_functions": ["Productive"], "compass_components": ["Foodscapes", "Resource Use & Ownership"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "BF05", "label": "Public or community service facility", "definition": "Recognizable facility providing an everyday public, civic, or health service (schools, childcare, hospitals, clinics, pharmacies, care homes, town halls, libraries, post offices, emergency stations). Require legible signage, emblem, or unmistakable civic architecture.", "subtypes": ["school_or_childcare", "hospital_clinic_or_pharmacy", "civic_townhall_library_post_emergency", "other_public_service"], "interpreted_signal": "Visible essential service presence", "compass_functions": ["Residential"], "compass_components": ["Basic Services", "Cohesion & Wellbeing"], "detectability": "medium", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "BF06", "label": "Retail or everyday-service premises", "definition": "Recognizable everyday commercial premises (grocery shop, bakery, local café/pub, bank, repair garage, farm shop; excludes pharmacies which belong to BF05). Require legible signage or visible storefront display.", "interpreted_signal": "Local everyday commercial economy", "compass_functions": ["Residential", "Productive"], "compass_components": ["Basic Services", "Diversified Economies"], "detectability": "medium", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "BF07", "label": "Road or motor-vehicle infrastructure", "definition": "Paved road, >=2.5 m gravel/dirt vehicular track with car/tractor wheel ruts or road signs, street, car park, roundabout, or fuel/EV charging station.", "interpreted_signal": "Road connectivity & motorized access", "compass_functions": ["Residential"], "compass_components": ["Basic Services", "Commuting & Migration"], "detectability": "high", "selection_bias_risk": "low_selection_bias_mapillary_strong"},
+        {"code": "BF08", "label": "Walking, hiking or cycling path", "definition": "Narrow footpath, single-track hiking trail, boardwalk, signed cycleway, or waymarked non-motorized track.", "interpreted_signal": "Active mobility & trail infrastructure", "compass_functions": ["Residential", "Recreational"], "compass_components": ["Basic Services", "Infrastructure"], "detectability": "high", "selection_bias_risk": "moderate_scenic_bias"},
+        {"code": "BF09", "label": "Public-transport or railway infrastructure", "definition": "Bus stop, shelter, railway track, station, platform, tramway, or ferry terminal.", "interpreted_signal": "Public transit infrastructure", "compass_functions": ["Residential"], "compass_components": ["Basic Services", "Commuting & Migration"], "detectability": "high", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "BF10", "label": "Bridge, viaduct or tunnel", "definition": "Built structure carrying a road, railway, canal, or path across water, valley, or terrain barrier (co-code with CM01 for historic stone/vernacular bridges).", "interpreted_signal": "Physical transport engineering", "compass_functions": ["Residential", "Recreational"], "compass_components": ["Basic Services", "Infrastructure"], "detectability": "high", "selection_bias_risk": "moderate_scenic_bias"},
+        {"code": "BF11a", "label": "Water or wastewater utility infrastructure", "definition": "Explicitly recognizable water tower, pumping station, sewage/water treatment plant, or water-supply dam sluice. Excludes recycling/waste stations (CM10), ordinary road drains, agricultural flood dykes (CM06), and stone walls.", "interpreted_signal": "Water & sanitation utility presence", "compass_functions": ["Residential", "Environmental"], "compass_components": ["Basic Services"], "detectability": "medium", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "BF11b", "label": "Power or telecommunications utility infrastructure", "definition": "Distinct electricity transmission pylon, electrical substation, cellular/radio telecom mast, or broadband street cabinet. Excludes incidental wooden roadside utility wires and livestock electric fences.", "subtypes": ["power_grid_pylon_or_substation", "telecom_mobile_mast_or_broadband_cabinet"], "subtype_compass_note": "Map power_grid_pylon_or_substation to Basic Services only; map telecom_mobile_mast_or_broadband_cabinet to Basic Services + Digital Transformation.", "interpreted_signal": "Grid & digital-connectivity physical proxy", "compass_functions": ["Residential"], "compass_components": ["Basic Services", "Digital Transformation"], "detectability": "high", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "BF12", "label": "Industrial, logistics or processing facility", "definition": "Factory, sawmill, food processing plant, warehouse, logistics depot, or industrial yard.", "interpreted_signal": "Non-agricultural productive industrial base", "compass_functions": ["Productive"], "compass_components": ["Diversified Economies", "Labour & Employment"], "detectability": "high", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "BF13", "label": "Mine, quarry or extractive site", "definition": "Visible open-cast quarry, gravel pit, mine headframe, or extractive spoil heap.", "interpreted_signal": "Extractive resource economy", "compass_functions": ["Productive"], "compass_components": ["Resource Use & Ownership"], "detectability": "high", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "BF14", "label": "Port, marina or landing infrastructure", "definition": "Harbour, fishing quay, marina, pier, boat ramp, or inland waterway dock.", "interpreted_signal": "Maritime/waterway access & blue economy", "compass_functions": ["Productive", "Recreational"], "compass_components": ["Infrastructure", "Resource Use & Ownership"], "detectability": "high", "selection_bias_risk": "moderate_scenic_bias"},
+        {"code": "BF15", "label": "Visitor, accommodation or organized recreation facility", "definition": "Built facility, furniture, or signage explicitly serving visitors or organized recreation: hotels, guesthouses, mountain refuges/huts, campsites, ski lifts/cable cars, sports pitches, playgrounds, public parks, trail waymarks, information boards, picnic areas, viewpoints, visitor car parks, or legible holiday-rental signs (e.g., Ferienwohnung, Gîte, Casa Rural, B&B).", "subtypes": ["hotel_guesthouse_or_holiday_lodging", "campsite_caravan_or_rv_park", "visitor_centre_info_board_or_waymark", "picnic_area_viewpoint_or_trail_parking", "holiday_rental_or_lodging_sign", "sport_ski_playground_or_park_facility", "other_visitor_facility"], "interpreted_signal": "Organized recreation, public amenity & trail/lodging governance", "compass_functions": ["Recreational", "Residential"], "compass_components": ["Infrastructure", "Amenities", "Housing", "Seasonality & Multi-locality"], "detectability": "high", "selection_bias_risk": "moderate_scenic_bias"},
+        {"code": "BF16", "label": "Religious or cultural building", "definition": "Church, chapel, monastery, shrine, synagogue, mosque, museum, theatre, or dedicated cultural hall.", "interpreted_signal": "Built cultural & religious heritage", "compass_functions": ["Recreational", "Residential"], "compass_components": ["Cultural Attractiveness & Heritage", "Cohesion & Wellbeing"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "BF17", "label": "Fortification, monument or archaeological feature", "definition": "Castle, fortress, defensive tower, war memorial, historic monument, megalith, or medieval/ancient archaeological ruin (do NOT co-code historic ruins as CM03).", "interpreted_signal": "Monumental & archaeological heritage asset", "compass_functions": ["Recreational"], "compass_components": ["Cultural Attractiveness & Heritage"], "detectability": "high", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "BF18", "label": "Renewable-energy installation", "definition": "Visible built infrastructure generating renewable energy (wind turbine, utility solar farm, rooftop solar PV, hydropower powerhouse/penstocks, biomass/biogas plant, geothermal).", "subtypes": ["wind_turbine", "utility_solar_farm", "rooftop_solar_pv", "hydropower_plant", "biomass_or_biogas", "geothermal_or_other"], "interpreted_signal": "Visible renewable-energy deployment", "compass_functions": ["Environmental", "Productive"], "compass_components": ["Renewable Energy", "Circular Resource Use"], "detectability": "high", "selection_bias_risk": "low_selection_bias_eo_cross_checkable"}
+      ]
+    },
+    {
+      "id": "visible_activity",
+      "label": "Axis 3: Visible human activity",
+      "selection_mode": "multi_select",
+      "labels": [
+        {"code": "AC01", "label": "Crop cultivation or field work", "definition": "Visible ploughing, sowing, spraying, harvesting, tractors/combines actively working, or manual crop tending.", "interpreted_signal": "Active arable production", "compass_functions": ["Productive"], "compass_components": ["Foodscapes", "Labour & Employment"], "detectability": "high", "selection_bias_risk": "moderate_seasonal_bias"},
+        {"code": "AC02", "label": "Livestock farming or herding", "definition": "Farmed animals visibly grazing in outdoor pasture/rangeland, or active human herding, milking, shearing, or feeding (do not code on tight animal close-ups PG_OUTDOOR_CLOSEUP).", "interpreted_signal": "Active pastoralism & livestock economy", "compass_functions": ["Productive"], "compass_components": ["Foodscapes"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "AC03", "label": "Forestry or logging activity", "definition": "Visible tree felling, clearcut or freshly felled clearing, stacked harvested timber logs, forestry machinery, or active silviculture.", "interpreted_signal": "Active forestry production", "compass_functions": ["Productive"], "compass_components": ["Resource Use & Ownership"], "detectability": "high", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "AC04", "label": "Commercial fishing or aquaculture", "definition": "Working fishing vessels, fishing nets/traps, marine fish cages, oyster/mussel racks, or inland aquaculture fishponds/hatcheries.", "interpreted_signal": "Blue-economy & freshwater aquaculture production", "compass_functions": ["Productive"], "compass_components": ["Foodscapes", "Resource Use & Ownership"], "detectability": "medium", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "AC05", "label": "Industrial, construction or extractive work", "definition": "Active manufacturing, quarrying, heavy machinery earthworks, or active construction crews (for empty scaffolding without active work, code CM02 only).", "interpreted_signal": "Active industrial/construction labour", "compass_functions": ["Productive"], "compass_components": ["Diversified Economies", "Labour & Employment"], "detectability": "medium", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "AC06", "label": "Transport or mobility activity", "definition": "Visible motor vehicles, buses, trains, ferries, or freight actively moving along transport corridors (exclude stationary parked cars in empty lots/streets, which belong to BF07).", "interpreted_signal": "Observed transport & mobility flow", "compass_functions": ["Residential"], "compass_components": ["Commuting & Migration"], "detectability": "high", "selection_bias_risk": "low_selection_bias_mapillary_strong"},
+        {"code": "AC07", "label": "Outdoor recreation or sport", "definition": "People visibly engaged in active outdoor leisure or sport (hiking with gear, cycling, boating, angling, skiing, climbing).", "subtypes": ["hiking_or_walking", "cycling", "water_sport_or_angling", "winter_sport", "climbing_or_other_outdoor_sport"], "interpreted_signal": "Realized outdoor recreational use", "compass_functions": ["Recreational"], "compass_components": ["Amenities", "Infrastructure"], "detectability": "high", "selection_bias_risk": "severe_scenic_and_seasonal_bias"},
+        {"code": "AC08", "label": "Tourism or heritage visitation", "definition": "Overt organized visitation cues only: guided tour groups, tour bus passengers, visitors visibly reading heritage plaques or viewpoint boards, or ticketed heritage queues. Exclude ordinary pedestrians/passersby near churches or villages.", "subtypes": ["heritage_sightseeing", "guided_nature_or_farm_tourism", "other_tourism_activity"], "interpreted_signal": "Realized organized visitor & heritage tourism", "compass_functions": ["Recreational"], "compass_components": ["Creative Tourism", "Cultural Attractiveness & Heritage", "Seasonality & Multi-locality"], "detectability": "medium", "selection_bias_risk": "severe_scenic_and_seasonal_bias"},
+        {"code": "AC09", "label": "Rural craft, direct-sale or small-service activity", "definition": "Visible farmers' market stall, artisanal food/wine production, craft workshop, or local small-enterprise service.", "subtypes": ["direct_farm_sale_or_market", "artisanal_food_or_craft", "repair_or_local_service"], "interpreted_signal": "Diversified & short-chain rural economy", "compass_functions": ["Productive", "Recreational"], "compass_components": ["Diversified Economies", "Creative Tourism", "Foodscapes"], "detectability": "medium", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "AC10", "label": "Community event, festival or civic vitality", "definition": "Visible public gathering, village festival, local sports match, parade, fair, or collective community activity.", "interpreted_signal": "Visible local social cohesion & rural vitality", "compass_functions": ["Residential", "Recreational"], "compass_components": ["Cohesion & Wellbeing", "Cultural Attractiveness & Heritage"], "detectability": "medium", "selection_bias_risk": "moderate_event_bias"}
+      ]
+    },
+    {
+      "id": "visible_condition_or_management",
+      "label": "Axis 4: Visible landscape/building condition and management",
+      "selection_mode": "multi_select",
+      "labels": [
+        {"code": "CM01", "label": "Vernacular or historic architectural character", "definition": "Clearly recognizable regionally distinctive traditional building materials or historic vernacular form (half-timbered, dry-stone, thatched, alpine chalet, whitewashed Mediterranean, historic stone bridges, windmills, watermills, or heritage farm structures). Apply with regional visual anchor codebook.", "interpreted_signal": "Built vernacular heritage character", "compass_functions": ["Residential", "Recreational"], "compass_components": ["Housing", "Cultural Attractiveness & Heritage"], "detectability": "medium", "selection_bias_risk": "severe_scenic_bias"},
+        {"code": "CM02", "label": "New construction or active renovation", "definition": "Building, housing estate, or infrastructure visibly under construction, scaffolding, or major renovation.", "interpreted_signal": "Physical investment & renewal proxy (indirect spatial correlate of economic activity at Layer 2 only)", "compass_functions": ["Residential", "Productive"], "compass_components": ["Housing", "Infrastructure"], "indirect_layer2_correlates": ["Economic Performances"], "detectability": "high", "selection_bias_risk": "moderate_underreporting_vs_scenic"},
+        {"code": "CM03", "label": "Visible signs of abandonment or dereliction", "definition": "Chronic physical disuse or neglect on modern/vernacular buildings or visibly overgrown relict agricultural walls/terraces (boarded-up openings, broken windows, collapsed roof, heavy woody overgrowth). Record physical dereliction only; do not infer legal vacancy; exclude medieval/archaeological ruins (BF17).", "interpreted_signal": "Built-stock disinvestment proxy (indirect spatial correlate of demographic shrinkage at Layer 2 only)", "compass_functions": ["Residential"], "compass_components": ["Housing"], "indirect_layer2_correlates": ["Demographic Trends"], "detectability": "high", "selection_bias_risk": "moderate_urbex_bias"},
+        {"code": "CM04", "label": "Visible structural damage or acute failure", "definition": "Acute event-linked physical destruction to a building, road, or bridge (storm blowdown, flood washout, fire shell, landslide impact). Exclude chronic neglect/dereliction (CM03) and weathered historic stone.", "interpreted_signal": "Built-asset acute hazard impact", "compass_functions": ["Residential", "Environmental"], "compass_components": ["Housing", "Climate Change Effects"], "detectability": "high", "selection_bias_risk": "rare_event_underreporting"},
+        {"code": "CM05", "label": "Ecological field-boundary or agroforestry feature", "definition": "Hedgerow, dry-stone field wall, tree line, vegetated buffer strip, farm pond/field margin, riparian corridor, or agroforestry mosaic.", "interpreted_signal": "High-nature-value farmland structure, ecological & vernacular boundary heritage", "compass_functions": ["Environmental", "Productive", "Recreational"], "compass_components": ["Agri-environmental Performances", "Natural Capital Stocks", "Cultural Attractiveness & Heritage"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "CM06", "label": "Land, soil or water management structure", "definition": "Deliberate physical engineering managing soil or water (agricultural terraces, irrigation systems, drainage ditches/canals, flood dykes/levees, coastal defences).", "subtypes": ["agricultural_terraces", "irrigation_system", "drainage_ditch_or_canal", "flood_dyke_or_retention_levee", "coastal_defence_groyne_or_seawall"], "interpreted_signal": "Landscape engineering, adaptation & terrace heritage", "compass_functions": ["Environmental", "Productive", "Recreational"], "compass_components": ["Agri-environmental Performances", "Climate Change Effects", "Cultural Attractiveness & Heritage"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "CM07", "label": "Conservation, restoration or protected-area cue", "definition": "Explicit nature-reserve/Natura 2000 signage, wildlife hide, rewetting/restoration works, nest box, or protected habitat fencing.", "interpreted_signal": "Active biodiversity governance", "compass_functions": ["Environmental"], "compass_components": ["Eco-system Services Delivery/Profile", "Agri-environmental Performances"], "detectability": "medium", "selection_bias_risk": "moderate_selection_bias"},
+        {"code": "CM08", "label": "Visible environmental hazard or ecological stress", "definition": "Material visible physical damage or acute stress to land/vegetation (cracked drought soil, dry riverbeds, flooding/flood marks, wildfire burn scars, storm windthrow, landslides/erosion, standing dead trees/forest dieback). Record appearance without inferring climate causality; exclude normal autumn dormancy, ripe/harvested cereals, and seasonal summer-dry Mediterranean grass.", "subtypes": ["drought_or_dry_riverbed", "flooding_or_flood_marks", "wildfire_or_burn_scar", "windthrow_or_storm_damage", "erosion_or_landslide", "standing_dead_trees_or_forest_dieback"], "interpreted_signal": "Observed environmental stress / hazard footprint", "compass_functions": ["Environmental"], "compass_components": ["Climate Change Effects", "Agri-environmental Performances"], "detectability": "medium", "selection_bias_risk": "rare_event_underreporting"},
+        {"code": "CM09", "label": "Litter, illegal dumping or visible pollution", "definition": "Accumulated litter, fly-tipping, agricultural plastic waste, algal scum, or visible effluent discharge.", "interpreted_signal": "Visible local environmental degradation", "compass_functions": ["Environmental"], "compass_components": ["Agri-environmental Performances"], "detectability": "medium", "selection_bias_risk": "severe_underreporting_vs_scenic"},
+        {"code": "CM10", "label": "Recycling, composting or circular-economy cue", "definition": "Organized waste sorting bank, municipal recycling depot, waste collection station, composting site, repair café, or material reuse yard (sole code for waste/recycling infrastructure).", "interpreted_signal": "Visible circular-resource infrastructure", "compass_functions": ["Environmental"], "compass_components": ["Circular Resource Use"], "detectability": "medium", "selection_bias_risk": "severe_underreporting_vs_scenic"}
+      ]
+    },
+    {
+      "id": "organism",
+      "label": "Axis 5: Visible organisms (coarse functional groups)",
+      "selection_mode": "multi_select",
+      "labels": [
+        {"code": "OR01", "label": "Wild flora visibly prominent", "definition": "Prominent foreground or macro subject of wildflowers, fungi, lichens, moss, or a distinct non-crop wild plant. NEVER code for generic background trees, shrubs, or grass already captured in LC01-LC03.", "interpreted_signal": "Visible floristic biodiversity cue", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks"], "detectability": "high", "selection_bias_risk": "moderate_inaturalist_heavy"},
+        {"code": "OR02", "label": "Wild fauna visibly present", "definition": "Non-domesticated wild animal (bird, mammal, insect, amphibian, reptile) clearly visible.", "interpreted_signal": "Visible wildlife biodiversity cue", "compass_functions": ["Environmental"], "compass_components": ["Natural Capital Stocks"], "detectability": "high", "selection_bias_risk": "moderate_inaturalist_heavy"},
+        {"code": "OR03a", "label": "Farmed livestock visibly present", "definition": "Cattle, sheep, goats, pigs, poultry, or working farm equines in an agricultural/pastoral setting.", "interpreted_signal": "Visible livestock agriculture", "compass_functions": ["Productive"], "compass_components": ["Foodscapes"], "detectability": "high", "selection_bias_risk": "low_selection_bias"},
+        {"code": "OR03b", "label": "Companion or recreational animal visibly present", "definition": "Pet dog, cat, or leisure riding horse outside commercial livestock production.", "interpreted_signal": "Non-agricultural domestic animal (confounder guard)", "compass_functions": ["Recreational"], "compass_components": ["Amenities"], "detectability": "high", "selection_bias_risk": "low_selection_bias"}
+      ]
+    }
+  ],
+  "v02_to_v311_migration_map": {
+    "added_stage_0": ["PG_OUTDOOR_SCENE", "PG_OUTDOOR_CLOSEUP", "PG_INDOOR", "PG_PORTRAIT_SELFIE", "PG_NON_PHOTO_GRAPHIC", "PG_UNUSABLE_TECHNICAL", "VP_GROUND", "VP_ROAD_CORRIDOR", "VP_ELEVATED", "VP_AERIAL", "VP_WATERBORNE", "VP_UNCLEAR"],
+    "split_codes": {
+      "BF11": ["BF11a", "BF11b"],
+      "OR03": ["OR03a", "OR03b"]
+    },
+    "added_codes": ["AC10"],
+    "v311_audit_fixes": [
+      "Resolved BF05 vs BF06 pharmacy contradiction (pharmacies solely in BF05)",
+      "Resolved BF11a vs CM10 recycling duplication (BF11a=water/wastewater only; CM10=all recycling/waste)",
+      "Removed sub-pixel short-let keybox from BF15 (retained legible holiday_rental_or_lodging_sign); added ski lifts/mountain huts/playgrounds/parks",
+      "Split BF11b via 2 subtypes so only telecom masts/broadband cabinets map to Digital Transformation (excluded wooden roadside wires)",
+      "Renamed CM08 bark_beetle -> standing_dead_trees_or_forest_dieback, added dry riverbeds/flood marks & seasonal dormancy exclusion",
+      "Tightened AC08 (overt organized visitation only) and OR01 (prominent foreground wild flora only)",
+      "Added BF04 farm-scale subtypes, BF01 suburban_or_ribbon_sprawl, CM01 historic bridges/mills, CM05/CM06 heritage link, AC03 clearcut, AC04 inland fishponds, VP_ROAD_CORRIDOR",
+      "Reclassified CM02->Economic Performances & CM03->Demographic Trends as indirect Layer-2 spatial correlates"
+    ],
+    "total_layer1_labels": 57
+  }
+}

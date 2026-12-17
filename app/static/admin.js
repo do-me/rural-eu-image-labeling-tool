@@ -1,16 +1,10 @@
 // Admin dashboard client with live SVG graphs, exports, and campaign upload
 
 import { featureAxisColor, renderDailyBarChart, renderHorizontalBarChart } from "/static/charts.js";
-import { fetchJson, initThemeControls } from "/static/theme.js";
+import { STAGE0_LABELS, fetchJson, initThemeControls } from "/static/theme.js";
 
-const STAGE0_LABELS = {
-  PG_OUTDOOR_SCENE: "Outdoor scene",
-  PG_OUTDOOR_CLOSEUP: "Outdoor close-up",
-  PG_INDOOR: "Indoor",
-  PG_PORTRAIT_SELFIE: "Portrait / selfie",
-  PG_NON_PHOTO_GRAPHIC: "Non-photo / map",
-  PG_UNUSABLE_TECHNICAL: "Unusable / blurry",
-};
+const DEFAULT_UPLOAD_HINT =
+  "Select multiple JPG/PNG/WEBP files or a .zip archive. Original filenames are preserved.";
 
 const els = {
   adminLoginView: document.getElementById("adminLoginView"),
@@ -64,9 +58,11 @@ function showAdminBanner(msg, type = "ok") {
   els.adminBanner.hidden = !msg;
 }
 
-function showLoginView() {
+function showLoginView(message = "") {
   els.adminAppView.hidden = true;
   els.adminLoginView.hidden = false;
+  els.loginError.textContent = message;
+  els.loginError.hidden = !message;
   els.adminTokenInput.focus();
 }
 
@@ -200,7 +196,7 @@ async function toggleCampaignStatus(campaignId, isActive) {
     showAdminBanner(`Campaign ${campaignId} ${isActive ? "activated" : "archived"}.`, "ok");
     await refreshDashboard();
   } catch (err) {
-    if (err.status === 401) showLoginView();
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
     else showAdminBanner(err.message, "err");
   }
 }
@@ -213,11 +209,11 @@ async function refreshDashboard() {
     const s = data.summary;
 
     els.kpiTotalLabels.textContent = s.total_labels.toLocaleString();
-    els.kpiTotalEvents.textContent = `${s.total_events.toLocaleString()} immutable events`;
+    els.kpiTotalEvents.textContent = `${s.total_events.toLocaleString()} immutable ${s.total_events === 1 ? "event" : "events"}`;
     els.kpiCoveredImages.textContent = `${s.unique_labeled_images.toLocaleString()} / ${s.total_images.toLocaleString()}`;
     els.kpiDoubleCoded.textContent = `${s.double_coded_images.toLocaleString()} double-coded`;
     els.kpiLabelers.textContent = s.unique_labelers.toLocaleString();
-    els.kpiCampaigns.textContent = `${s.campaign_count} campaigns`;
+    els.kpiCampaigns.textContent = `${s.campaign_count} ${s.campaign_count === 1 ? "campaign" : "campaigns"}`;
     els.kpiMedianSec.textContent = `${s.median_sec_per_image.toFixed(1)} s`;
     els.kpiFlagged.textContent = `${s.flagged_uncertain.toLocaleString()} flagged borderline`;
     els.kpiBackups.textContent = String(s.backup_count);
@@ -263,7 +259,7 @@ async function refreshDashboard() {
 
     renderDailyBarChart(els.chartDaily, data.daily_activity || []);
   } catch (err) {
-    if (err.status === 401) showLoginView();
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
     else showAdminBanner(err.message, "err");
   }
 }
@@ -297,10 +293,10 @@ async function handleUploadCampaign(e) {
       "ok"
     );
     els.uploadCampaignForm.reset();
-    els.uploadSelectionHint.textContent = "Select multiple JPG/PNG/WEBP files or a .zip archive. Original filenames are preserved.";
+    els.uploadSelectionHint.textContent = DEFAULT_UPLOAD_HINT;
     await refreshDashboard();
   } catch (err) {
-    if (err.status === 401) showLoginView();
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
     else showAdminBanner(err.message, "err");
   } finally {
     els.uploadSubmitBtn.disabled = false;
@@ -350,7 +346,10 @@ async function init() {
   els.uploadCampaignForm.addEventListener("submit", handleUploadCampaign);
   els.campaignFilesInput.addEventListener("change", () => {
     const fl = els.campaignFilesInput.files;
-    if (!fl || fl.length === 0) return;
+    if (!fl || fl.length === 0) {
+      els.uploadSelectionHint.textContent = DEFAULT_UPLOAD_HINT;
+      return;
+    }
     let totalBytes = 0;
     for (const f of fl) totalBytes += f.size;
     els.uploadSelectionHint.textContent = `Selected ${fl.length.toLocaleString()} file(s), ${(totalBytes / (1024 * 1024)).toFixed(1)} MB total.`;

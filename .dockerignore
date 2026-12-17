@@ -1,0 +1,13 @@
+.git
+.gitignore
+.venv
+.env
+data
+docs
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.DS_Store

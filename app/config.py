@@ -14,7 +14,32 @@ STATIC_DIR = PACKAGE_DIR / "static"
 DEFAULT_TAXONOMY_PATH = PACKAGE_DIR / "defaults" / "taxonomy_v3_1.json"
 
 
-def _env_int(name: str, default: int, minimum: int = 1) -> int:
+def load_dotenv_if_present(env_path: Path | None = None) -> None:
+    """Load KEY=VALUE pairs from .env without overriding already-set process env vars."""
+    path = env_path or (REPO_ROOT / ".env")
+    if not path.is_file():
+        return
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if not key or key in os.environ:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+def env_int(name: str, default: int, minimum: int = 1) -> int:
     raw = os.environ.get(name, "").strip()
     if not raw:
         return default
@@ -57,6 +82,7 @@ class Settings:
     backups_dir: Path
     campaigns_dir: Path
     exemplars_dir: Path
+    tmp_dir: Path
     admin_token: str
     admin_token_generated: bool
     session_secret: bytes
@@ -70,13 +96,14 @@ class Settings:
 
     @classmethod
     def from_env(cls, data_dir_override: Path | None = None) -> Settings:
-        raw_dir = data_dir_override or Path(
-            os.environ.get("LABELER_DATA_DIR", str(REPO_ROOT / "data"))
-        )
+        load_dotenv_if_present()
+        raw_env_dir = os.environ.get("LABELER_DATA_DIR", "").strip()
+        raw_dir = data_dir_override or Path(raw_env_dir or str(REPO_ROOT / "data"))
         data_dir = raw_dir.expanduser().resolve()
         journal_dir = data_dir / "journal"
         backups_dir = data_dir / "backups"
         campaigns_dir = data_dir / "campaigns"
+        tmp_dir = data_dir / ".tmp"
         env_exemplars = os.environ.get("LABELER_EXEMPLARS_DIR", "").strip()
         exemplars_dir = (
             Path(env_exemplars).expanduser().resolve()
@@ -84,7 +111,7 @@ class Settings:
             else (data_dir / "exemplars")
         )
 
-        for directory in (data_dir, journal_dir, backups_dir, campaigns_dir):
+        for directory in (data_dir, journal_dir, backups_dir, campaigns_dir, tmp_dir):
             directory.mkdir(parents=True, exist_ok=True)
 
         admin_token, generated = _resolve_admin_token(data_dir)
@@ -104,20 +131,19 @@ class Settings:
             backups_dir=backups_dir,
             campaigns_dir=campaigns_dir,
             exemplars_dir=exemplars_dir,
+            tmp_dir=tmp_dir,
             admin_token=admin_token,
             admin_token_generated=generated,
             session_secret=session_secret,
             secure_cookies=os.environ.get("LABELER_SECURE_COOKIES", "0").strip() == "1",
             trusted_proxies=_env_set("LABELER_TRUSTED_PROXIES"),
-            backup_every_n_saves=_env_int(
-                "LABELER_BACKUP_EVERY_N_SAVES", 25, minimum=1
-            ),
-            max_backups=_env_int("LABELER_MAX_BACKUPS", 20, minimum=1),
-            max_upload_image_bytes=_env_int(
+            backup_every_n_saves=env_int("LABELER_BACKUP_EVERY_N_SAVES", 25, minimum=1),
+            max_backups=env_int("LABELER_MAX_BACKUPS", 20, minimum=1),
+            max_upload_image_bytes=env_int(
                 "LABELER_MAX_UPLOAD_IMAGE_BYTES", 25 * 1024 * 1024
             ),
-            max_upload_zip_bytes=_env_int(
+            max_upload_zip_bytes=env_int(
                 "LABELER_MAX_UPLOAD_ZIP_BYTES", 1024 * 1024 * 1024
             ),
-            max_upload_files=_env_int("LABELER_MAX_UPLOAD_FILES", 10_000),
+            max_upload_files=env_int("LABELER_MAX_UPLOAD_FILES", 10_000),
         )

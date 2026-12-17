@@ -36,8 +36,9 @@ export function renderHorizontalBarChart(host, rows, options = {}) {
 
   const maxVal = Math.max(1, ...rows.map((r) => r.value));
   const labelW = options.labelWidth || 132;
-  const barMaxW = 290;
-  const valueW = 78;
+  const maxChars = Math.max(8, Math.floor((labelW - 14) / 6.6));
+  const barMaxW = 280;
+  const valueW = 96;
   const rowH = 26;
   const padY = 8;
   const width = labelW + barMaxW + valueW;
@@ -53,7 +54,7 @@ export function renderHorizontalBarChart(host, rows, options = {}) {
   rows.forEach((row, idx) => {
     const y = padY + idx * rowH;
     const barW = Math.max(2, (row.value / maxVal) * barMaxW);
-    const shortLabel = row.label.length > 20 ? `${row.label.slice(0, 19)}...` : row.label;
+    const shortLabel = row.label.length > maxChars ? `${row.label.slice(0, maxChars - 1)}...` : row.label;
 
     svg.appendChild(
       svgEl(
@@ -157,7 +158,9 @@ export function renderDailyBarChart(host, items) {
     rect.appendChild(svgEl("title", {}, `${d.date}: ${d.count} labels`));
     svg.appendChild(rect);
 
-    if (idx % labelStride === 0 || idx === items.length - 1) {
+    const isLast = idx === items.length - 1;
+    const farFromLast = items.length - 1 - idx >= Math.ceil(labelStride / 2);
+    if (isLast || (idx % labelStride === 0 && farFromLast)) {
       svg.appendChild(
         svgEl(
           "text",

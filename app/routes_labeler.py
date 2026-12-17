@@ -7,6 +7,7 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -43,7 +44,7 @@ class AnnotationSaveRequest(BaseModel):
     dominant_code: str | None = Field(default=None, max_length=32)
     flagged_uncertain: bool = False
     notes: str = Field(default="", max_length=600)
-    elapsed_ms: int = Field(default=0, ge=0, le=3_600_000)
+    elapsed_ms: int = Field(default=0, ge=0)
 
 
 def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
@@ -59,12 +60,72 @@ def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
         return {}
 
 
-def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
-    router = APIRouter()
+def _build_workspace_response(
+    cfg: Settings, db: Database, session_id: str
+) -> dict[str, Any]:
+    sess = db.get_session(session_id)
+    if sess is None:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    campaign = db.get_campaign(sess["campaign_id"])
+    if campaign is None:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+    if not campaign["is_active"]:
+        raise HTTPException(status_code=403, detail="This campaign is archived.")
 
+    images = db.get_campaign_images(campaign["id"])
+    saved = db.get_session_annotations(session_id)
+    rules = extract_taxonomy_rules(campaign["taxonomy"])
+    first_unlabeled = max(0, len(images) - 1)
+    for idx, item in enumerate(images):
+        if item["image_id"] not in saved:
+            first_unlabeled = idx
+            break
+
+    return {
+        "session": {
+            "session_id": sess["id"],
+            "campaign_id": sess["campaign_id"],
+            "labeler_name": sess["labeler_name"],
+            "attempt_no": int(sess["attempt_no"]),
+            "started_at": sess["started_at"],
+            "last_activity_at": sess["last_activity_at"],
+        },
+        "campaign": {
+            "id": campaign["id"],
+            "name": campaign["name"],
+            "description": campaign["description"],
+            "image_count": len(images),
+        },
+        "taxonomy": campaign["taxonomy"],
+        "taxonomy_rules": {
+            "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
+            "restricted_gates": {
+                k: sorted(v) for k, v in rules["restricted_gates"].items()
+            },
+            "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
+            "required_subtype_parents": sorted(rules["required_subtypes"]),
+        },
+        "exemplars": _load_exemplars_manifest(cfg.exemplars_dir),
+        "images": [
+            {
+                "image_id": im["image_id"],
+                "seq": im["seq"],
+                "blind_id": im["blind_id"],
+                "batch": im["batch"],
+                "requires_double_annotation": im["requires_double_annotation"],
+                "url": f"/api/campaigns/{campaign['id']}/images/{quote(im['image_id'], safe='')}",
+            }
+            for im in images
+        ],
+        "annotations": saved,
+        "first_unlabeled_index": first_unlabeled,
+    }
+
+
+def _register_session_routes(router: APIRouter, cfg: Settings, db: Database) -> None:
     @router.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok", "campaigns": len(db.list_campaigns(active_only=False))}
+        return {"status": "ok", "campaigns": db.count_campaigns()}
 
     @router.get("/api/campaigns")
     def public_campaigns() -> dict[str, Any]:
@@ -85,10 +146,7 @@ def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
     def start_session(req: SessionStartRequest) -> dict[str, Any]:
         try:
             sess = db.start_or_resume_session(
-                campaign_id=req.campaign_id,
-                raw_name=req.labeler_name,
-                mode=req.mode,
-                session_id=req.session_id,
+                req.campaign_id, req.labeler_name, req.mode, req.session_id
             )
             return {"session": sess}
         except CampaignInactiveError as exc:
@@ -100,66 +158,12 @@ def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
 
     @router.get("/api/sessions/{session_id}/workspace")
     def get_workspace(session_id: str) -> dict[str, Any]:
-        sess = db.get_session(session_id)
-        if sess is None:
-            raise HTTPException(status_code=404, detail="Session not found.")
-        campaign = db.get_campaign(sess["campaign_id"])
-        if campaign is None:
-            raise HTTPException(status_code=404, detail="Campaign not found.")
-        if not campaign["is_active"]:
-            raise HTTPException(status_code=403, detail="This campaign is archived.")
+        return _build_workspace_response(cfg, db, session_id)
 
-        images = db.get_campaign_images(campaign["id"])
-        saved = db.get_session_annotations(session_id)
-        rules = extract_taxonomy_rules(campaign["taxonomy"])
-        exemplars = _load_exemplars_manifest(cfg.exemplars_dir)
 
-        first_unlabeled = max(0, len(images) - 1)
-        for idx, item in enumerate(images):
-            if item["image_id"] not in saved:
-                first_unlabeled = idx
-                break
-
-        return {
-            "session": {
-                "session_id": sess["id"],
-                "campaign_id": sess["campaign_id"],
-                "labeler_name": sess["labeler_name"],
-                "attempt_no": int(sess["attempt_no"]),
-                "started_at": sess["started_at"],
-                "last_activity_at": sess["last_activity_at"],
-            },
-            "campaign": {
-                "id": campaign["id"],
-                "name": campaign["name"],
-                "description": campaign["description"],
-                "image_count": len(images),
-            },
-            "taxonomy": campaign["taxonomy"],
-            "taxonomy_rules": {
-                "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
-                "restricted_gates": {
-                    k: sorted(v) for k, v in rules["restricted_gates"].items()
-                },
-                "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
-                "required_subtype_parents": sorted(rules["required_subtypes"]),
-            },
-            "exemplars": exemplars,
-            "images": [
-                {
-                    "image_id": im["image_id"],
-                    "seq": im["seq"],
-                    "blind_id": im["blind_id"],
-                    "batch": im["batch"],
-                    "requires_double_annotation": im["requires_double_annotation"],
-                    "url": f"/api/campaigns/{campaign['id']}/images/{im['image_id']}",
-                }
-                for im in images
-            ],
-            "annotations": saved,
-            "first_unlabeled_index": first_unlabeled,
-        }
-
+def _register_annotation_and_media_routes(
+    router: APIRouter, cfg: Settings, db: Database
+) -> None:
     @router.post("/api/annotations")
     def save_annotation(req: AnnotationSaveRequest) -> dict[str, Any]:
         sess = db.get_session(req.session_id)
@@ -181,10 +185,7 @@ def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
 
         try:
             result = db.save_annotation(
-                session_id=req.session_id,
-                image_id=req.image_id,
-                cleaned=cleaned,
-                client_request_id=req.client_request_id,
+                req.session_id, req.image_id, cleaned, req.client_request_id
             )
             return {"ok": True, **result}
         except RequestIdConflictError as exc:
@@ -219,4 +220,9 @@ def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
             raise HTTPException(status_code=404, detail="Exemplar not found.")
         return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
 
+
+def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:
+    router = APIRouter()
+    _register_session_routes(router, cfg, db)
+    _register_annotation_and_media_routes(router, cfg, db)
     return router

@@ -118,7 +118,11 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
         proceed = opt.get("proceed_to_layer_1")
         if proceed is False or (proceed is None and code in DEFAULT_NON_OUTDOOR_GATES):
             non_outdoor_gates.add(code)
-        elif proceed == "restricted_foreground_only" or code == "PG_OUTDOOR_CLOSEUP":
+        elif (
+            proceed in ("organisms_and_foreground_only", "restricted_foreground_only")
+            or isinstance(opt.get("allowed_foreground_codes"), list)
+            or code == "PG_OUTDOOR_CLOSEUP"
+        ):
             allowed = opt.get("allowed_foreground_codes")
             restricted_gates[code] = (
                 {str(c) for c in allowed}

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import STATIC_DIR, Settings
+from app.config import STATIC_DIR, Settings, env_int
 from app.db import Database
 from app.routes_admin import build_admin_router
 from app.routes_labeler import build_labeler_router
@@ -25,8 +26,19 @@ CSP_HEADER = (
 )
 
 
+def _prune_stale_tmp_dirs(cfg: Settings) -> None:
+    if not cfg.tmp_dir.is_dir():
+        return
+    for child in cfg.tmp_dir.iterdir():
+        if child.is_dir():
+            shutil.rmtree(child, ignore_errors=True)
+        else:
+            child.unlink(missing_ok=True)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
+    _prune_stale_tmp_dirs(cfg)
     db = Database(
         db_path=cfg.db_path,
         journal_path=cfg.journal_path,
@@ -54,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault("Content-Security-Policy", CSP_HEADER)
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
+        elif request.url.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -62,6 +76,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_index() -> FileResponse:
         return FileResponse(
             STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"}
+        )
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def serve_favicon() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "favicon.svg",
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=86400"},
         )
 
     @app.get("/admin", include_in_schema=False)
@@ -85,9 +107,16 @@ def run_server() -> None:
             "Generated initial admin token in %s (chmod 600).",
             cfg.data_dir / ".admin_token",
         )
-    host = os.environ.get("LABELER_HOST", "127.0.0.1")
-    port = int(os.environ.get("LABELER_PORT", "8765"))
-    uvicorn.run(create_app(cfg), host=host, port=port, workers=1, log_level="info")
+    host = os.environ.get("LABELER_HOST", "").strip() or "127.0.0.1"
+    port = env_int("LABELER_PORT", 8765, minimum=1)
+    uvicorn.run(
+        create_app(cfg),
+        host=host,
+        port=port,
+        workers=1,
+        proxy_headers=False,
+        log_level="info",
+    )
 
 
 if __name__ == "__main__":

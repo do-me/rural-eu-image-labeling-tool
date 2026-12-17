@@ -1,4 +1,13 @@
-// Shared theme management, safe storage access, and resilient JSON fetch helper
+// Shared theme management, Stage-0 display labels, safe storage, and resilient JSON fetch
+
+export const STAGE0_LABELS = {
+  PG_OUTDOOR_SCENE: "Outdoor scene",
+  PG_OUTDOOR_CLOSEUP: "Outdoor close-up",
+  PG_INDOOR: "Indoor",
+  PG_PORTRAIT_SELFIE: "Portrait / selfie",
+  PG_NON_PHOTO_GRAPHIC: "Non-photo / map",
+  PG_UNUSABLE_TECHNICAL: "Unusable / blurry",
+};
 
 const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -78,7 +87,10 @@ export async function fetchJson(url, options = {}) {
     }
   }
   if (!resp.ok) {
-    const message = (data && (data.detail || data.error)) || `Request failed (HTTP ${resp.status}).`;
+    const rawDetail = data && (data.detail || data.error);
+    const message = Array.isArray(rawDetail)
+      ? rawDetail.map((d) => d?.msg || JSON.stringify(d)).join("; ")
+      : rawDetail || `Request failed (HTTP ${resp.status}).`;
     const err = new Error(message);
     err.status = resp.status;
     err.data = data;

@@ -79,7 +79,7 @@ class LoginRateLimiter:
 def get_client_ip(request: Request, trusted_proxies: frozenset[str]) -> str:
     peer = request.client.host if request.client else "unknown"
     if trusted_proxies and peer in trusted_proxies:
-        xff = request.headers.get("X-Forwarded-For", "")
+        xff = ",".join(request.headers.getlist("X-Forwarded-For"))
         hops = [h.strip() for h in xff.split(",") if h.strip()]
         for hop in reversed(hops):
             if hop not in trusted_proxies:
@@ -166,7 +166,32 @@ def authenticate_admin_request(
     return cookie_ok, cookie_ok
 
 
-def enforce_same_origin_for_cookie_mutation(request: Request) -> None:
+def _normalize_host_port(netloc: str, scheme: str) -> str:
+    clean = netloc.strip().lower()
+    if not clean:
+        return ""
+    if scheme == "https" and clean.endswith(":443"):
+        return clean[:-4]
+    if scheme == "http" and clean.endswith(":80"):
+        return clean[:-3]
+    return clean
+
+
+def _expected_request_host(request: Request, trusted_proxies: frozenset[str]) -> str:
+    peer = request.client.host if request.client else ""
+    if trusted_proxies and peer in trusted_proxies:
+        xfh = ",".join(request.headers.getlist("X-Forwarded-Host"))
+        first_hop = next((h.strip() for h in xfh.split(",") if h.strip()), "")
+        if first_hop:
+            return first_hop
+    return request.headers.get("Host", "").strip()
+
+
+def enforce_same_origin_for_cookie_mutation(
+    request: Request,
+    trusted_proxies: frozenset[str] = frozenset(),
+    secure_cookies: bool = False,
+) -> None:
     """Fail-closed same-origin verification for cookie-authenticated mutations."""
     fetch_site = request.headers.get("Sec-Fetch-Site", "").strip().lower()
     if fetch_site and fetch_site not in ("same-origin", "none"):
@@ -183,6 +208,12 @@ def enforce_same_origin_for_cookie_mutation(request: Request) -> None:
         return
 
     parsed = urlparse(source)
-    host_header = request.headers.get("Host", "").strip().lower()
-    if not parsed.netloc or not host_header or parsed.netloc.lower() != host_header:
+    scheme = (parsed.scheme or "").lower()
+    if secure_cookies and scheme != "https":
+        raise HTTPException(status_code=403, detail="Cross-origin request rejected.")
+
+    expected_raw = _expected_request_host(request, trusted_proxies)
+    actual_host = _normalize_host_port(parsed.netloc, scheme)
+    expected_host = _normalize_host_port(expected_raw, scheme)
+    if not actual_host or not expected_host or actual_host != expected_host:
         raise HTTPException(status_code=403, detail="Cross-origin request rejected.")

@@ -12,9 +12,11 @@ EnvironmentFile=/opt/rural-eu-image-labeling-tool/.env
 ExecStart=/opt/rural-eu-image-labeling-tool/.venv/bin/python -m app.main
 Restart=always
 RestartSec=3
+LimitNOFILE=65536
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
+# Must exist and be owned by labeler:labeler (matches LABELER_DATA_DIR in .env)
 ReadWritePaths=/opt/rural-eu-image-labeling-tool/data
 
 [Install]

@@ -47,24 +47,24 @@
     --ax-3: #9333ea;
     --ax-4: #0891b2;
 
-    --bg: var(--bg-light);
-    --surface: var(--surface-light);
-    --surface-alt: var(--surface-alt-light);
-    --photo-bg: var(--photo-bg-light);
-    --text: var(--text-light);
-    --muted: var(--muted-light);
-    --border: var(--border-light);
-    --accent: var(--accent-light);
-    --accent-contrast: var(--accent-contrast-light);
-    --accent-soft: var(--accent-soft-light);
-    --ok-bg: var(--ok-bg-light);
-    --ok-text: var(--ok-text-light);
-    --warn-bg: var(--warn-bg-light);
-    --warn-text: var(--warn-text-light);
-    --err-bg: var(--err-bg-light);
-    --err-text: var(--err-text-light);
-    --scroll-track: var(--scroll-track-light);
-    --scroll-thumb: var(--scroll-thumb-light);
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+    --photo-bg: light-dark(var(--photo-bg-light), var(--photo-bg-dark));
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-contrast: light-dark(var(--accent-contrast-light), var(--accent-contrast-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+    --ok-text: light-dark(var(--ok-text-light), var(--ok-text-dark));
+    --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+    --warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
+    --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
+    --err-text: light-dark(var(--err-text-light), var(--err-text-dark));
+    --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
+    --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
 
     color-scheme: light dark;
     accent-color: var(--accent);
@@ -79,8 +79,52 @@
     color-scheme: light;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+  @supports not (color: light-dark(white, black)) {
+    :root {
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --photo-bg: var(--photo-bg-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-contrast: var(--accent-contrast-light);
+      --accent-soft: var(--accent-soft-light);
+      --ok-bg: var(--ok-bg-light);
+      --ok-text: var(--ok-text-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-text: var(--warn-text-light);
+      --err-bg: var(--err-bg-light);
+      --err-text: var(--err-text-light);
+      --scroll-track: var(--scroll-track-light);
+      --scroll-thumb: var(--scroll-thumb-light);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --photo-bg: var(--photo-bg-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-contrast: var(--accent-contrast-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --ok-bg: var(--ok-bg-dark);
+        --ok-text: var(--ok-text-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-text: var(--warn-text-dark);
+        --err-bg: var(--err-bg-dark);
+        --err-text: var(--err-text-dark);
+        --scroll-track: var(--scroll-track-dark);
+        --scroll-thumb: var(--scroll-thumb-dark);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
       --bg: var(--bg-dark);
       --surface: var(--surface-dark);
       --surface-alt: var(--surface-alt-dark);
@@ -99,50 +143,6 @@
       --err-text: var(--err-text-dark);
       --scroll-track: var(--scroll-track-dark);
       --scroll-thumb: var(--scroll-thumb-dark);
-    }
-  }
-
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-    --bg: var(--bg-dark);
-    --surface: var(--surface-dark);
-    --surface-alt: var(--surface-alt-dark);
-    --photo-bg: var(--photo-bg-dark);
-    --text: var(--text-dark);
-    --muted: var(--muted-dark);
-    --border: var(--border-dark);
-    --accent: var(--accent-dark);
-    --accent-contrast: var(--accent-contrast-dark);
-    --accent-soft: var(--accent-soft-dark);
-    --ok-bg: var(--ok-bg-dark);
-    --ok-text: var(--ok-text-dark);
-    --warn-bg: var(--warn-bg-dark);
-    --warn-text: var(--warn-text-dark);
-    --err-bg: var(--err-bg-dark);
-    --err-text: var(--err-text-dark);
-    --scroll-track: var(--scroll-track-dark);
-    --scroll-thumb: var(--scroll-thumb-dark);
-  }
-
-  @supports (color: light-dark(white, black)) {
-    :root {
-      --bg: light-dark(var(--bg-light), var(--bg-dark));
-      --surface: light-dark(var(--surface-light), var(--surface-dark));
-      --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
-      --photo-bg: light-dark(var(--photo-bg-light), var(--photo-bg-dark));
-      --text: light-dark(var(--text-light), var(--text-dark));
-      --muted: light-dark(var(--muted-light), var(--muted-dark));
-      --border: light-dark(var(--border-light), var(--border-dark));
-      --accent: light-dark(var(--accent-light), var(--accent-dark));
-      --accent-contrast: light-dark(var(--accent-contrast-light), var(--accent-contrast-dark));
-      --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-      --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
-      --ok-text: light-dark(var(--ok-text-light), var(--ok-text-dark));
-      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
-      --warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
-      --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
-      --err-text: light-dark(var(--err-text-light), var(--err-text-dark));
-      --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
-      --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
     }
   }
 }
@@ -215,13 +215,16 @@
     outline-offset: 2px;
   }
 
-  [inert], [inert] * {
+  [inert] {
     opacity: 0.42;
+  }
+
+  [inert], [inert] * {
     cursor: default;
     user-select: none;
   }
 
-  [hidden] {
+  [hidden]:not([hidden="until-found"]) {
     display: none !important;
   }
 }
@@ -327,6 +330,14 @@
     gap: 0.5rem;
   }
 
+  #workspaceView:not([hidden]) {
+    flex: 1;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
   .app-header {
     flex: none;
     background: var(--surface);
@@ -414,6 +425,10 @@
   }
 
   @media (max-width: 1060px) {
+    #workspaceView:not([hidden]) {
+      overflow: visible;
+    }
+
     .studio-grid {
       grid-template-columns: 1fr;
       overflow: visible;
@@ -734,12 +749,6 @@
   .badge-ok {
     background: var(--ok-bg);
     color: var(--ok-text);
-    border-color: transparent;
-  }
-
-  .badge-warn {
-    background: var(--warn-bg);
-    color: var(--warn-text);
     border-color: transparent;
   }
 
@@ -1110,12 +1119,9 @@
     z-index: 2;
   }
 
-  .panels-host > [role="tabpanel"][hidden] {
+  .panels-host > [role="tabpanel"][hidden="until-found"] {
     z-index: 0;
     pointer-events: none;
-    visibility: hidden;
-    block-size: 0;
-    overflow: hidden;
   }
 
   .panel-inner {

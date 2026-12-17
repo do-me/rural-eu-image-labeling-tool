@@ -12,34 +12,108 @@ export function bindDialogLightDismiss() {
       downOutside = isOutside(e, dlg);
     });
     dlg.addEventListener("pointerup", (e) => {
-      if (downOutside && isOutside(e, dlg)) dlg.close();
+      const shouldClose = downOutside && isOutside(e, dlg);
+      downOutside = false;
+      if (shouldClose) dlg.close();
+    });
+    dlg.addEventListener("pointercancel", () => {
+      downOutside = false;
     });
   }
 }
 
-export function createZoomController(elements) {
-  const { dialog, title, img, viewport, zoomOutBtn, zoomInBtn, zoomResetBtn, zoomReadout } = elements;
-  const z = {
-    scale: 1,
-    tx: 0,
-    ty: 0,
-    dragging: false,
-    pointerId: null,
-    startX: 0,
-    startY: 0,
-    originTx: 0,
-    originTy: 0,
-  };
+function clampPan(z, viewport, img) {
+  const vp = viewport.getBoundingClientRect();
+  const imgW = img.offsetWidth || vp.width;
+  const imgH = img.offsetHeight || vp.height;
+  const maxX = Math.max(0, (imgW * z.scale - vp.width) / 2 + 40);
+  const maxY = Math.max(0, (imgH * z.scale - vp.height) / 2 + 40);
+  z.tx = Math.max(-maxX, Math.min(maxX, z.tx));
+  z.ty = Math.max(-maxY, Math.min(maxY, z.ty));
+}
 
-  function clampPan() {
-    const vp = viewport.getBoundingClientRect();
-    const imgW = img.offsetWidth || vp.width;
-    const imgH = img.offsetHeight || vp.height;
-    const maxX = Math.max(0, (imgW * z.scale - vp.width) / 2 + 40);
-    const maxY = Math.max(0, (imgH * z.scale - vp.height) / 2 + 40);
-    z.tx = Math.max(-maxX, Math.min(maxX, z.tx));
-    z.ty = Math.max(-maxY, Math.min(maxY, z.ty));
-  }
+function bindPointerPan(z, viewport, render) {
+  viewport.addEventListener("pointerdown", (e) => {
+    if (z.scale <= 1 || e.button !== 0) return;
+    z.dragging = true;
+    z.pointerId = e.pointerId;
+    z.startX = e.clientX;
+    z.startY = e.clientY;
+    z.originTx = z.tx;
+    z.originTy = z.ty;
+    try {
+      viewport.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic or already-released pointer captures
+    }
+    render();
+  });
+
+  viewport.addEventListener("pointermove", (e) => {
+    if (!z.dragging || e.pointerId !== z.pointerId) return;
+    z.tx = z.originTx + (e.clientX - z.startX);
+    z.ty = z.originTy + (e.clientY - z.startY);
+    render();
+  });
+
+  const endDrag = (e) => {
+    if (!z.dragging || e.pointerId !== z.pointerId) return;
+    z.dragging = false;
+    z.pointerId = null;
+    render();
+  };
+  viewport.addEventListener("pointerup", endDrag);
+  viewport.addEventListener("pointercancel", endDrag);
+  viewport.addEventListener("lostpointercapture", endDrag);
+}
+
+function bindZoomInputs(elements, z, zoomAt, step, reset) {
+  const { dialog, viewport, zoomOutBtn, zoomInBtn, zoomResetBtn, img } = elements;
+  zoomInBtn.addEventListener("click", () => step(0.5));
+  zoomOutBtn.addEventListener("click", () => step(-0.5));
+  zoomResetBtn.addEventListener("click", reset);
+  img.addEventListener("load", reset);
+
+  viewport.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+      const factor = Math.exp(-clampedDelta * 0.0025);
+      zoomAt(z.scale * factor, e.clientX, e.clientY);
+    },
+    { passive: false }
+  );
+
+  viewport.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    if (z.scale > 1.05) reset();
+    else zoomAt(2.5, e.clientX, e.clientY);
+  });
+
+  dialog.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      step(0.5);
+    } else if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      step(-0.5);
+    } else if (e.key === "0") {
+      e.preventDefault();
+      reset();
+    }
+  });
+  dialog.addEventListener("close", () => {
+    reset();
+    img.removeAttribute("src");
+  });
+}
+
+export function createZoomController(elements) {
+  const { dialog, title, img, viewport, zoomOutBtn, zoomInBtn, zoomReadout } = elements;
+  const z = { scale: 1, tx: 0, ty: 0, dragging: false, pointerId: null, startX: 0, startY: 0, originTx: 0, originTy: 0 };
 
   function render() {
     if (z.scale <= 1.001) {
@@ -47,7 +121,7 @@ export function createZoomController(elements) {
       z.tx = 0;
       z.ty = 0;
     } else {
-      clampPan();
+      clampPan(z, viewport, img);
     }
     img.style.transform = `translate(${z.tx.toFixed(1)}px, ${z.ty.toFixed(1)}px) scale(${z.scale.toFixed(3)})`;
     zoomReadout.textContent = `${Math.round(z.scale * 100)}%`;
@@ -97,66 +171,7 @@ export function createZoomController(elements) {
     dialog.showModal();
   }
 
-  zoomInBtn.addEventListener("click", () => step(0.5));
-  zoomOutBtn.addEventListener("click", () => step(-0.5));
-  zoomResetBtn.addEventListener("click", reset);
-
-  viewport.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      zoomAt(z.scale * (e.deltaY < 0 ? 1.18 : 1 / 1.18), e.clientX, e.clientY);
-    },
-    { passive: false }
-  );
-
-  viewport.addEventListener("dblclick", (e) => {
-    e.preventDefault();
-    if (z.scale > 1.05) reset();
-    else zoomAt(2.5, e.clientX, e.clientY);
-  });
-
-  viewport.addEventListener("pointerdown", (e) => {
-    if (z.scale <= 1 || e.button !== 0) return;
-    z.dragging = true;
-    z.pointerId = e.pointerId;
-    z.startX = e.clientX;
-    z.startY = e.clientY;
-    z.originTx = z.tx;
-    z.originTy = z.ty;
-    viewport.setPointerCapture(e.pointerId);
-    render();
-  });
-
-  viewport.addEventListener("pointermove", (e) => {
-    if (!z.dragging || e.pointerId !== z.pointerId) return;
-    z.tx = z.originTx + (e.clientX - z.startX);
-    z.ty = z.originTy + (e.clientY - z.startY);
-    render();
-  });
-
-  const endDrag = (e) => {
-    if (!z.dragging || e.pointerId !== z.pointerId) return;
-    z.dragging = false;
-    z.pointerId = null;
-    render();
-  };
-  viewport.addEventListener("pointerup", endDrag);
-  viewport.addEventListener("pointercancel", endDrag);
-
-  dialog.addEventListener("keydown", (e) => {
-    if (e.key === "+" || e.key === "=") {
-      e.preventDefault();
-      step(0.5);
-    } else if (e.key === "-" || e.key === "_") {
-      e.preventDefault();
-      step(-0.5);
-    } else if (e.key === "0") {
-      e.preventDefault();
-      reset();
-    }
-  });
-  dialog.addEventListener("close", reset);
-
+  bindPointerPan(z, viewport, render);
+  bindZoomInputs(elements, z, zoomAt, step, reset);
   return { open, reset };
 }

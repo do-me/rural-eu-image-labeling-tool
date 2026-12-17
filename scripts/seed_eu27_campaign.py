@@ -32,6 +32,54 @@ def link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def _collect_image_records(
+    manifest: list[dict],
+    images_src_dir: Path,
+    dest_images_dir: Path,
+    campaign_id: str,
+) -> list[dict]:
+    records: list[dict] = []
+    for item in manifest:
+        fname = Path(str(item["filename"])).name
+        src_img = (images_src_dir / fname).resolve()
+        if not src_img.is_relative_to(images_src_dir) or not src_img.is_file():
+            continue
+        dst_img = (dest_images_dir / fname).resolve()
+        if not dst_img.is_relative_to(dest_images_dir):
+            raise ValueError(f"Unsafe target filename: {fname}")
+        link_or_copy(src_img, dst_img)
+        raw = src_img.read_bytes()
+        with Image.open(src_img) as im:
+            width, height = im.size
+        seq = len(records) + 1
+        records.append(
+            {
+                "id": f"{campaign_id}__{item['blind_id']}",
+                "seq": seq,
+                "blind_id": str(item["blind_id"]),
+                "original_filename": fname,
+                "stored_relpath": fname,
+                "batch": int(item.get("batch", 1)),
+                "requires_double_annotation": bool(
+                    item.get("requires_double_annotation", False)
+                ),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "width": int(width),
+                "height": int(height),
+            }
+        )
+    return records
+
+
+def _copy_exemplars(exemplars_src: Path, exemplars_dst: Path) -> None:
+    if not exemplars_src.is_dir():
+        return
+    exemplars_dst.mkdir(parents=True, exist_ok=True)
+    for src_file in exemplars_src.iterdir():
+        if src_file.is_file():
+            link_or_copy(src_file, exemplars_dst / src_file.name)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Seed an existing blind annotation package into SQLite."
@@ -53,11 +101,7 @@ def main() -> None:
         )
 
     pkg_dir = Path(args.pkg_dir).expanduser().resolve()
-    manifest_path = pkg_dir / "blind_annotation_manifest.json"
     images_src_dir = (pkg_dir / "images_blind").resolve()
-    tax_path = pkg_dir / "taxonomy_v3_1.json"
-    exemplars_src = pkg_dir / "labeling_ui" / "exemplars"
-
     settings = Settings.from_env(Path(args.data_dir) if args.data_dir else None)
     db = Database(
         db_path=settings.db_path,
@@ -66,14 +110,16 @@ def main() -> None:
         backup_every_n_saves=settings.backup_every_n_saves,
         max_backups=settings.max_backups,
     )
-
     if db.get_campaign(args.campaign_id) is not None:
         sys.stdout.write(
             f"Campaign '{args.campaign_id}' already exists in {settings.db_path}.\n"
         )
         return
 
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = json.loads(
+        (pkg_dir / "blind_annotation_manifest.json").read_text(encoding="utf-8")
+    )
+    tax_path = pkg_dir / "taxonomy_v3_1.json"
     raw_tax = (
         json.loads(tax_path.read_text(encoding="utf-8"))
         if tax_path.is_file()
@@ -81,59 +127,24 @@ def main() -> None:
     )
     taxonomy = validate_taxonomy_structure(raw_tax)
 
-    dest_images_dir = (settings.campaigns_dir / args.campaign_id / "images").resolve()
+    campaign_root = (settings.campaigns_dir / args.campaign_id).resolve()
+    dest_images_dir = (campaign_root / "images").resolve()
     dest_images_dir.mkdir(parents=True, exist_ok=True)
-
-    records: list[dict] = []
-    for seq, item in enumerate(manifest, start=1):
-        fname = Path(str(item["filename"])).name
-        src_img = (images_src_dir / fname).resolve()
-        if not src_img.is_relative_to(images_src_dir) or not src_img.is_file():
-            continue
-        dst_img = (dest_images_dir / fname).resolve()
-        if not dst_img.is_relative_to(dest_images_dir):
-            raise ValueError(f"Unsafe target filename: {fname}")
-        link_or_copy(src_img, dst_img)
-        raw = src_img.read_bytes()
-        with Image.open(src_img) as im:
-            width, height = im.size
-        records.append(
-            {
-                "id": f"{args.campaign_id}__{item['blind_id']}",
-                "seq": seq,
-                "blind_id": str(item["blind_id"]),
-                "original_filename": fname,
-                "stored_relpath": fname,
-                "batch": int(item.get("batch", 1)),
-                "requires_double_annotation": bool(
-                    item.get("requires_double_annotation", False)
-                ),
-                "sha256": hashlib.sha256(raw).hexdigest(),
-                "width": int(width),
-                "height": int(height),
-            }
+    try:
+        records = _collect_image_records(
+            manifest, images_src_dir, dest_images_dir, args.campaign_id
         )
-
-    if not records:
-        shutil.rmtree(settings.campaigns_dir / args.campaign_id, ignore_errors=True)
-        raise SystemExit(
-            f"No valid images found under {images_src_dir}; aborting seed."
+        if not records:
+            raise SystemExit(
+                f"No valid images found under {images_src_dir}; aborting seed."
+            )
+        db.create_campaign(
+            args.campaign_id, args.campaign_name, args.description, taxonomy, records
         )
-
-    db.create_campaign(
-        campaign_id=args.campaign_id,
-        name=args.campaign_name,
-        description=args.description,
-        taxonomy=taxonomy,
-        images=records,
-    )
-
-    if exemplars_src.is_dir():
-        settings.exemplars_dir.mkdir(parents=True, exist_ok=True)
-        for src_file in exemplars_src.iterdir():
-            if src_file.is_file():
-                link_or_copy(src_file, settings.exemplars_dir / src_file.name)
-
+    except BaseException:
+        shutil.rmtree(campaign_root, ignore_errors=True)
+        raise
+    _copy_exemplars(pkg_dir / "labeling_ui" / "exemplars", settings.exemplars_dir)
     sys.stdout.write(
         f"Seeded campaign '{args.campaign_id}' with {len(records):,} images into {settings.data_dir}\n"
     )

@@ -152,8 +152,13 @@ export function populateFormFromSource(state, els, source) {
       });
     }
     state.dominantCode = source.dominant_code || "";
+    const soleCode = state.selected.size === 1 ? state.selected.keys().next().value : "";
+    const isSingletonDominant =
+      Boolean(soleCode) &&
+      state.dominantCode === soleCode &&
+      !state.exclusiveFallbackCodes?.has(soleCode);
     state.dominantExplicit = Boolean(source.dominant_code) || source.status === "submitted";
-    state.dominantAutoAssigned = false;
+    state.dominantAutoAssigned = isSingletonDominant;
     if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
     els.flagUncertain.checked = Boolean(source.flagged_uncertain);
     if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);

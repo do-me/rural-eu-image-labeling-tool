@@ -86,6 +86,16 @@ function updateProgressUI(state, els) {
     state.filtered.length === 0 ? "0 in filter" : `#${state.currentIndex + 1} / ${state.filtered.length.toLocaleString()}`;
 }
 
+function syncSingletonDominant(state) {
+  if (state.selected.size !== 1 || state.dominantCode) return;
+  const sole = state.selected.keys().next().value;
+  if (sole && !state.exclusiveFallbackCodes?.has(sole)) {
+    state.dominantCode = sole;
+    state.dominantExplicit = true;
+    state.dominantAutoAssigned = true;
+  }
+}
+
 function syncQa00FooterButton(state, els) {
   if (!els.qa00FooterBtn) return;
   const gate = getSelectedRadio("stage0_usability");
@@ -141,6 +151,7 @@ function refreshTaxonomyViews(ctx) {
           state.dominantExplicit = false;
           state.dominantAutoAssigned = false;
         }
+        syncSingletonDominant(state);
       }
       refreshTaxonomyViews(ctx);
       const refocus = document.getElementById(checkboxId);
@@ -204,6 +215,7 @@ function applyStage0Locking(ctx) {
         }
       }
     }
+    syncSingletonDominant(state);
     if (state.taxonomy.axes.length >= 5) selectTab(state, els, "4");
   }
   refreshTaxonomyViews(ctx);

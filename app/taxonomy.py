@@ -274,11 +274,16 @@ def validate_annotation_payload(
                 None,
                 "For Outdoor scene, select at least one visible Layer 1 feature.",
             )
-        if dominant_code and (
-            dominant_code not in cleaned_labels
-            or dominant_code in rules["exclusive_fallback_codes"]
-        ):
-            dominant_code = None
+        if dominant_code:
+            if dominant_code in rules["exclusive_fallback_codes"]:
+                dominant_code = None
+            elif dominant_code not in cleaned_labels:
+                if not is_draft:
+                    return (
+                        None,
+                        f"Dominant feature '{dominant_code}' must be one of the selected Layer 1 features.",
+                    )
+                dominant_code = None
 
     try:
         elapsed_ms = max(0, min(int(payload.get("elapsed_ms", 0) or 0), 3_600_000))

@@ -461,3 +461,19 @@ def test_v324_cm08_split_qa00_null_dominant_and_seeder_guard(tmp_path: Path) -> 
         )
         assert ok_qa00.status_code == 200, ok_qa00.text
         assert ok_qa00.json()["saved"]["dominant_code"] is None
+
+        # 3. Submitted annotation with an unselected/invalid dominant_code must fail (never masquerade as tie)
+        bad_dom = client.post(
+            "/api/annotations",
+            json={
+                "session_id": sid,
+                "image_id": imgs[0]["image_id"],
+                "status": "submitted",
+                "stage0_usability": "PG_OUTDOOR_SCENE",
+                "stage0_viewpoint": "VP_GROUND",
+                "labels": {"LC03": {"certainty": "clear", "subtypes": []}},
+                "dominant_code": "BF07",
+            },
+        )
+        assert bad_dom.status_code == 400
+        assert "Dominant feature" in bad_dom.json()["detail"]

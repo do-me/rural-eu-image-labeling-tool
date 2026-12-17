@@ -45,7 +45,7 @@
             "visible_condition_or_management",
             "organism"
           ],
-          "definition": "Use when the outdoor setting or activity is interpretable, even if a person or object is prominent. Retain stitched 360-degree panoramas, low-light scenes, historic photos, or lightly masked views if readable. Review all five axes."
+          "definition": "Use when the outdoor setting or activity is interpretable, even if a person or object is prominent. Retain continuous stitched 360-degree panoramas, readable letterboxed panoramas, low-light or motion-blurred scenes that remain readable, historic photos, or lightly masked views. Monochrome/B&W styling alone never implies historic_or_archival_photo. Review all five axes."
         },
         {
           "code": "PG_OUTDOOR_CLOSEUP",
@@ -111,19 +111,19 @@
           "code": "PG_PORTRAIT_SELFIE",
           "label": "Portrait, selfie, or posed group dominating frame",
           "proceed_to_layer_1": false,
-          "definition": "Person or posed group fills the frame and the outdoor setting is negligible. Keep as PG_OUTDOOR_SCENE if the surrounding place is clearly interpretable."
+          "definition": "Person or posed group fills the frame and the outdoor setting is negligible. Keep as PG_OUTDOOR_SCENE only when the visible surroundings independently show an interpretable spatial or activity relationship (e.g. water meeting a built shore, active outdoor sport, or furnished terrace) — a generic grass or foliage backdrop behind a posed subject stays PG_PORTRAIT_SELFIE."
         },
         {
           "code": "PG_NON_PHOTO_GRAPHIC",
           "label": "Non-photograph (map, satellite tile, screenshot, artwork, document)",
           "proceed_to_layer_1": false,
-          "definition": "Maps, remote-sensing products, drawings, graphics, or documents. Retain real camera photographs including panoramas and historic photos if interpretable."
+          "definition": "Maps, remote-sensing products, drawings, graphics, documents, or multi-panel photo collages/sheets of discrete photos. Retain single continuous camera photographs including stitched 360-degree panoramas and historic photos if interpretable."
         },
         {
           "code": "PG_UNUSABLE_TECHNICAL",
           "label": "Unusable or unreadable setting (dark, blurred, corrupt, or indoor/outdoor unresolved)",
           "proceed_to_layer_1": false,
-          "definition": "No reliable outdoor evidence due to corruption, severe blur, occlusion, darkness, or an ambiguous dark/tent/stage venue where indoor vs. outdoor cannot be resolved and no rural setting is visible. Privacy blur patches alone do not invalidate a scene."
+          "definition": "No reliable outdoor evidence due to corruption, padded tiny-thumbnail rendering, severe unreadable blur, occlusion, darkness, or a sharp isolated subject/stage/tent where indoor vs. outdoor setting cannot be resolved and no rural setting is visible. Readable motion blur and privacy blur patches alone do not invalidate a scene."
         }
       ]
     },
@@ -181,15 +181,15 @@
     ]
   },
   "core_disambiguation_rules": [
-    "Actively choose Stage 0 usability (and viewpoint on Outdoor scenes) on every photo — zero preselected defaults. On usable photos with 2+ selected features, actively choose Dominant Feature as the single visually focal selected parent (ties yield 'No single dominant'; dominance is inapplicable on skipped, empty, or QA00 frames). Review all five axes before confirming. Check 'Historic / archival photo' on vintage/B&W archival scans so they stay separate from 2020s baselines. Use QA00 in the footer bar alone only when a usable outdoor scene matches zero classes.",
+    "Actively choose Stage 0 usability (and viewpoint on Outdoor scenes) on every photo — zero preselected defaults. On usable photos with 2+ selected features, actively choose Dominant Feature as the single visually focal selected parent (ties yield 'No single dominant'; dominance is inapplicable on skipped, empty, or QA00 frames). Review all five axes before confirming. Check 'Historic / archival photo' only when period cues indicate an archival/vintage photograph (monochrome/B&W styling alone does not qualify). Use QA00 in the footer bar alone only when a usable outdoor scene matches zero classes.",
     "2-Second Legibility / Non-Speck Rule: Code features clearly interpretable at normal full-screen viewing without pixel-peeping. Do NOT hunt for <1% frame-edge slivers, distant indistinct background dots (e.g. 4-px livestock or masts), or blurred/generic foreign house names on distant facades. For VP_AERIAL or panoramic vistas, code visually prominent foreground/midground land-cover patches and distinct landmark complexes rather than microscopic background details.",
     "Regardless of viewpoint (VP_ROAD_CORRIDOR or pedestrian 360-degree VP_GROUND), ALWAYS ignore the camera vehicle, handlebars, tripod, helmet, or camera rider/operator (never code the mapper as AC06 or AC11). Ignore privacy blur boxes and corner watermarks.",
     "Use PG_OUTDOOR_CLOSEUP for any outdoor macro, close-up, or telephoto subject without an interpretable wider rural setting (e.g. isolated leaves on unbounded water); a readable channel with visible banks counts as PG_OUTDOOR_SCENE. Empty Layer-1 selection and blank/VP_UNCLEAR viewpoint are valid for detail shots.",
     "LC03 and LC04 are alternatives per grass patch. Fences, green colour, short turf, mown roadside verges, dormant winter grass, and unmarked green grass leys (LUCAS B55) stay LC03. Require field-scale mown swaths, hay/silage bales on grass, or livestock visibly grazing with head down in mouth-to-sward contact for LC04; exclude residential lawns (LC16).",
     "LC05 requires crop stand, tilled furrows, stubble/residue, or active agricultural plastic mulch (NEVER code active farm mulch as CM09 waste). Bare earth without cultivation goes to LC15; newly planted staked perennial rows go to LC06. Prefer LC06, LC07, or LC16 over LC05 on the same patch.",
-    "CM05 vs. LC17 vs. LC01 vs. LC16: Reserve CM05 for foreground/midground field hedgerows (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone/field walls visibly bordering fields (add CM03 if breached, but never pair non-field stone masonry like a lighthouse wall with CM05), planted field-margin tree rows/alleys, and distinct continuous vegetated strips visibly separating or bordering an agricultural field or watercourse (distinguishable from an ordinary roadside verge; metric width thresholds are tested geospatially in Layer 2). Exclude narrow roadside grass verges and unplowed furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along paved/unpaved roads or tracks (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), and trees contiguous with an already-coded LC01 woodland edge.",
-    "LC08 vs. LC18: Open water pools embedded inside emergent marsh/reedbeds are already covered by LC08; do NOT add LC18 unless a distinct separate water body is visible.",
-    "BF01 (3+ buildings forming a multi-owner settlement cluster; outbuildings of a single farm do not qualify) and BF02 (an isolated dwelling or coherent single-farmstead compound of any outbuilding count visibly surrounded by open land) are alternatives per group. Leave ambiguous horizon groupings at individual building level. Code BF03 only when residential architectural cues are legible; use BF20 only for prominent foreground/midground buildings of unresolved use or non-fortified manors/chateaux (do NOT hunt secondary background roofs inside an already-coded BF01 settlement for an extra BF20 tag).",
+    "CM05 vs. LC17 vs. LC01 vs. LC16: Reserve CM05 for foreground/midground field hedgerows (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone/field walls visibly bordering fields (add CM03 if breached, but never pair non-field stone masonry like a lighthouse wall with CM05), planted field-margin tree rows/alleys, and distinct continuous vegetated strips visibly separating or bordering an agricultural field or watercourse (clearly distinguishable from an ordinary roadside verge and from the woodland edge itself — tight crops at a forest edge stay LC01/LC05; metric width thresholds are tested geospatially in Layer 2). Exclude narrow roadside grass verges and unplowed furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along paved/unpaved roads or tracks (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), and trees contiguous with an already-coded LC01 woodland edge.",
+    "LC08 vs. LC10 / LC18: Open water pools embedded inside emergent marsh/reedbeds are already covered by LC08; do NOT add LC10 or LC18 unless a distinct separate water body is visible.",
+    "BF01 (3+ distinct buildings arranged as a settlement beyond a single apparent compound; outbuildings of a single farm alone do not qualify) and BF02 (an isolated dwelling or coherent single-farmstead compound of any outbuilding count visibly surrounded by open land) are alternatives per group. Leave ambiguous horizon groupings at individual building level. Code BF03 only when residential architectural cues are legible; use BF20 only for prominent foreground/midground buildings of unresolved use or non-fortified manors/chateaux (do NOT hunt secondary background roofs inside an already-coded BF01 settlement for an extra BF20 tag).",
     "BF05 (public/health services incl. pharmacies) and BF06 (shops/cafes/workshops) require premises-level signage, shopfront, menu, or comparable fixtures. For BF15 (accommodation/recreation), accept readable explicit hospitality/recreation signage OR unmistakable dedicated hardware (holiday cabin clusters WITH visible campground/lodging cues — repeated gables beside a road alone do not establish lodging — campsite pitches, communal picnic tables, lookout towers, all-season cableways/ski lifts, playgrounds, sports courts); NEVER infer lodging from generic foreign house/farm names (e.g. 'Sonnenhof'), plain unequipped jetties (BF14), or temporary event obstacles (AC07/AC10).",
     "BF07 covers motor roads, paired-rut vehicle tracks, parking, fuel, and EV charging; BF08 covers footpaths, sidewalks, and marked cycleways. BF21 covers parcel fences/gates/enclosures — ALWAYS exclude highway metal crash guardrails, Jersey concrete medians, and traffic bollards (integral to BF07). BF19 covers village plazas, public benches/taps, pedestrian crossings, single bins, and off-site directional service signs — exclude ordinary traffic/street-name signs and church/building walkways (BF08). BF13 includes cut/milled peat extraction; BF14 includes working ports, marinas, aquaculture/fishing structures, and lighthouses; BF17 includes historic windmills/watermills.",
     "Activity codes (AC01-AC11) require visible ongoing action or active lane occupancy: stacked logs are CM11; empty scaffolding is CM02; parked vehicles are not AC06 (flag ambiguous stopped track vehicles as uncertain without inferring motion); closed storefronts or passive outdoor cafe seating alone are BF06/BF15 (AC09 requires visible active market trading, serving, or repair/craft). Use AC07 for active sport, cued leisure, or guided visits/interpretive display engagement; ordinary walking/cycling/sitting goes to AC11.",
@@ -274,7 +274,7 @@
         {
           "code": "LC08",
           "label": "Marsh, bog, or wetland vegetation",
-          "definition": "Reedbeds, emergent marsh plants, wetland pools embedded within marsh vegetation, fen, or peatland bog vegetation. Do not add LC18 for open pools embedded inside a marsh. A puddle, ordinary river bank, or damp grass alone is insufficient."
+          "definition": "Reedbeds, emergent marsh plants, wetland pools embedded within marsh vegetation, fen, or peatland bog vegetation. Do not add LC10 or LC18 for open pools embedded inside a marsh unless a distinct separate water body is visible. A puddle, ordinary river bank, or damp grass alone is insufficient."
         },
         {
           "code": "LC09",
@@ -284,7 +284,7 @@
         {
           "code": "LC10",
           "label": "Lake, pond, or reservoir",
-          "definition": "Bounded standing inland water body (pond, lake, or dammed reservoir). Add CM06 if a dam/weir is visible. Use LC18 if inland vs. sea cannot be resolved."
+          "definition": "Bounded standing inland water body (pond, lake, or dammed reservoir). Exclude open water pools embedded inside LC08 marsh/reedbeds. Add CM06 if a dam/weir is visible. Use LC18 if inland vs. sea cannot be resolved."
         },
         {
           "code": "LC11",
@@ -605,7 +605,7 @@
         {
           "code": "CM05",
           "label": "Field boundary or planted landscape feature",
-          "definition": "Foreground or midground linear field hedgerow (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone or field wall visibly bordering agricultural land (add CM03 if visibly breached/collapsed), planted field-margin tree row or structured agroforestry alley, or a distinct, continuous vegetated strip visibly separating or bordering an agricultural field or watercourse (distinguishable from an ordinary roadside verge). Exclude narrow roadside grass verges and unplowed furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along paved or unpaved roads/tracks (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), and distant horizon treelines (LC17/LC01). Metric width compliance is tested geospatially in Layer 2.",
+          "definition": "Foreground or midground linear field hedgerow (including Atlantic/UK/Irish sunken-lane bocage hedgebanks), dry-stone or field wall visibly bordering agricultural land (add CM03 if visibly breached/collapsed), planted field-margin tree row or structured agroforestry alley, or a distinct, continuous vegetated strip visibly separating or bordering an agricultural field or watercourse (distinguishable from an ordinary roadside verge). Exclude narrow roadside grass verges and unplowed furrow weed strips (LC03), clipped garden hedges (LC16), tree rows along paved or unpaved roads/tracks (LC17), open irregular dehesa/montado wood-pasture (LC03/LC04 + LC17), trees contiguous with an already-coded LC01 woodland edge (leave tight forest-edge crops as LC01/LC05 unless a distinct linear field feature is separable from the woodland edge), and distant horizon treelines (LC17/LC01). Metric width compliance is tested geospatially in Layer 2.",
           "subtypes": [
             "field_hedge_or_bocage",
             "dry_stone_or_field_wall",
@@ -966,7 +966,7 @@
       "LC03_vs_LUCAS_B55_observability": "Empirical finding from the 500-image pilot (n=80 blinded LUCAS 2022 sites): sown temporary grass leys (LUCAS B55) are visually indistinguishable from permanent grassland (E20) in single snapshots and must remain LC03 in Layer 1 (temporal observability limit requiring multi-temporal EO/LUCAS in Layer 2).",
       "sampling_and_priority_standard": "Grounded in Olofsson et al. (2014) and Stehman (2014): combine a probability-stratified core sample (unbiased continental prevalence) with an embedding/attribute rare-class enrichment stratum (~50-100 targeted positives per rare class), tracked with inverse-probability stratum weights and allocated via hidden server-side priority scheduling."
     },
-    "compass_polarity_policy": "Every candidate Compass link carries an explicit role: `positive_enabling` (supports function), `negative_pressure` (degradation, disuse, or disturbance acting against function — NEVER summed into positive multifunctionality counts), or `context_neutral` (transport connectivity, bare surface, or unresolved modifier validated only as a covariate). For BF09, BF14, BF15, and BF18, use subtype-level links.",
+    "compass_polarity_policy": "Every candidate Compass link carries an explicit role: `positive_enabling` (supports function), `negative_pressure` (degradation or disuse acting against function — NEVER summed into positive multifunctionality counts), `disturbance_indicator` (observable physical disturbance without fixed causal or ecological sign, e.g. CM08 — validate externally rather than assuming uniform negative direction), or `context_neutral` (transport connectivity, bare surface, or unresolved modifier validated only as a covariate). For BF09, BF14, BF15, and BF18, use subtype-level links.",
     "compass_negative_pressures": {
       "CM03": {
         "dimension": "Structure-dependent (requires co-located building-use attribution)",
@@ -1030,7 +1030,6 @@
         "Productive"
       ],
       "BF18:rooftop_solar": [
-        "Residential",
         "Productive"
       ],
       "BF18:other_renewable": [
@@ -1042,7 +1041,7 @@
       "viewpoint_support": "Always stratify single-photo multifunctionality by VP_GROUND/VP_ROAD_CORRIDOR vs. VP_ELEVATED/VP_AERIAL because oblique aerial frames span much larger viewsheds."
     },
     "frame_level_inference_caveats": [
-      "Frame-level co-occurrence cannot prove object-level linkage (e.g., BF03 + CM03 or BF03 + BF18:rooftop_solar in one photograph does not prove the dwelling itself is damaged or carries the panels); validate object-level links in targeted audits where required by a specific claim.",
+      "Frame-level co-occurrence cannot prove object-level linkage (e.g., BF03 + CM03 or BF03 + BF18:rooftop_solar in one photograph does not prove the dwelling itself is damaged or carries the panels; rooftop solar also occurs on barns/warehouses, so Residential attribution for BF18:rooftop_solar requires host-building verification); validate object-level links in targeted audits where required by a specific claim.",
       "Blank optional subtypes and required `type_unclear` represent unrecorded/unresolved status — NEVER convert either into verified hard-negative training labels.",
       "Even probability samples within a photo archive estimate the covered photo archive population; continental land-cover or service prevalence requires an independent spatial target frame (LUCAS System A) and explicit coverage/ignorance weighting."
     ]
@@ -1112,7 +1111,8 @@
       "BF15: required additional visible campground/lodging cue before coding repeated identical gables as `lodging_or_camping`.",
       "LC16: replaced inferred 'public park' ownership test with visible park equipment or park signage.",
       "OR03a/AC02/LC04: clarified solitary farm animal with husbandry cues (ear tag/livestock fence) qualifies for OR03a; required visible mouth-to-sward grazing contact for AC02/LC04.",
-      "VP_GROUND vs VP_ROAD_CORRIDOR & Rule 1 dominance: separated 360-degree camera projection from road-corridor viewpoint, and defined dominant_code as single visually focal selected parent (inapplicable on skipped, empty, or QA00 frames)."
+      "VP_GROUND vs VP_ROAD_CORRIDOR & Rule 1 dominance: separated 360-degree camera projection from road-corridor viewpoint, and defined dominant_code as single visually focal selected parent (inapplicable on skipped, empty, or QA00 frames).",
+      "Pre-human wording polish (v3.2.4 editorial verdict): replaced 'multi-owner' in Rule 9 with observable settlement morphology; aligned LC08/LC10/LC18 embedded-marsh-pool exclusion; clarified Stage-0 boundaries (multi-panel collages -> PG_NON_PHOTO_GRAPHIC, portrait spatial-relation test, readable motion blur vs indeterminate setting, monochrome != archival); clarified CM05 forest-edge separability; aligned hidden research_metadata polarity vocabulary (`disturbance_indicator`) and made BF18:rooftop_solar strictly Productive unless host structure is verified."
     ]
   }
 }

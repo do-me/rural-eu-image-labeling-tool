@@ -42,8 +42,8 @@ def create_campaign(
         )
         conn.executemany(
             "INSERT INTO campaign_images (id, campaign_id, seq, blind_id, original_filename, "
-            "stored_relpath, batch, requires_double_annotation, sha256, width, height, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stored_relpath, batch, requires_double_annotation, priority, sha256, width, height, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 (
                     im["id"],
@@ -54,6 +54,7 @@ def create_campaign(
                     im["stored_relpath"],
                     int(im.get("batch", 1)),
                     1 if im.get("requires_double_annotation") else 0,
+                    float(im.get("priority", 0.0)),
                     im["sha256"],
                     int(im.get("width", 0)),
                     int(im.get("height", 0)),
@@ -185,7 +186,7 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
         rows = conn.execute(
             "SELECT id, seq, blind_id, original_filename, stored_relpath, batch, "
-            "requires_double_annotation, width, height FROM campaign_images "
+            "requires_double_annotation, priority, width, height FROM campaign_images "
             "WHERE campaign_id = ? ORDER BY seq ASC",
             (campaign_id,),
         ).fetchall()
@@ -198,11 +199,51 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
             "stored_relpath": r["stored_relpath"],
             "batch": int(r["batch"]),
             "requires_double_annotation": bool(r["requires_double_annotation"]),
+            "priority": float(r["priority"]),
             "width": int(r["width"]),
             "height": int(r["height"]),
         }
         for r in rows
     ]
+
+
+def update_image_priorities(
+    db: Database, campaign_id: str, priorities: dict[str, float]
+) -> dict[str, int]:
+    """Update hidden scheduling priorities by image_id, blind_id, or original_filename."""
+    with db.write_tx() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM campaigns WHERE id = ?", (campaign_id,)
+        ).fetchone()
+        if exists is None:
+            raise KeyError(f"Unknown campaign: {campaign_id}")
+        rows = conn.execute(
+            "SELECT id, blind_id, original_filename FROM campaign_images WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchall()
+        lookup: dict[str, str] = {}
+        for r in rows:
+            iid = str(r["id"])
+            lookup[iid] = iid
+            lookup[str(r["blind_id"])] = iid
+            lookup[str(r["original_filename"])] = iid
+        updates: list[tuple[float, str, str]] = []
+        matched_ids: set[str] = set()
+        unmatched = 0
+        for key, raw_val in priorities.items():
+            target_id = lookup.get(str(key).strip())
+            if target_id is None:
+                unmatched += 1
+                continue
+            val = max(-1_000_000.0, min(1_000_000.0, float(raw_val)))
+            updates.append((val, campaign_id, target_id))
+            matched_ids.add(target_id)
+        if updates:
+            conn.executemany(
+                "UPDATE campaign_images SET priority = ? WHERE campaign_id = ? AND id = ?",
+                updates,
+            )
+    return {"updated_count": len(matched_ids), "unmatched_count": unmatched}
 
 
 def get_image_record(

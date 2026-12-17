@@ -58,8 +58,8 @@
           </div>
 
           <div id="quotaFieldGroup" class="field-group" hidden>
-            <label for="initialQuotaInput">Images to pre-allocate</label>
-            <p id="quotaAvailabilityHint" class="field-hint">Choose how many images to start with. You can add more anytime in Settings.</p>
+            <label for="initialQuotaInput">How many images would you like to label?</label>
+            <p id="quotaAvailabilityHint" class="field-hint">Choose a starting number. The app selects your images automatically, and you can add more anytime in Settings.</p>
             <input
               id="initialQuotaInput"
               name="requested_count"
@@ -134,13 +134,6 @@
 
         <div class="header-controls">
           <div class="control-chip">
-            <label for="batchFilter">Batch</label>
-            <select id="batchFilter" name="batch_filter">
-              <option value="all">All</option>
-            </select>
-          </div>
-
-          <div class="control-chip">
             <label for="statusFilter">Queue</label>
             <select id="statusFilter" name="status_filter">
               <option value="all">All</option>
@@ -168,7 +161,6 @@
           <div class="badges-row">
             <h2 id="viewer-heading" class="visually-hidden">Photograph viewer</h2>
             <span id="blindIdBadge" class="badge badge-mono badge-strong">-</span>
-            <span id="batchBadge" class="badge">Batch 1</span>
             <span id="savedBadge" class="badge badge-muted">Unlabeled</span>
           </div>
 
@@ -315,8 +307,8 @@
   <dialog id="queueSettingsDialog" class="modal-dialog settings-dialog" closedby="any" aria-labelledby="queueSettingsTitle">
     <div class="modal-header">
       <div>
-        <h1 id="queueSettingsTitle">Queue settings</h1>
-        <p class="modal-sub">Add more images anytime or release unfinished ones back to the shared pool.</p>
+        <h1 id="queueSettingsTitle">Your labeling queue</h1>
+        <p class="modal-sub">Add more images anytime or release unfinished ones if you are stopping early.</p>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
@@ -327,26 +319,18 @@
 
       <div class="settings-metrics">
         <div class="settings-metric">
-          <span class="settings-metric-label">Assigned to you</span>
-          <strong id="settingsAssignedVal">0 / 0</strong>
+          <span class="settings-metric-label">Your queue</span>
+          <strong id="settingsAssignedVal">0</strong>
         </div>
         <div class="settings-metric">
-          <span class="settings-metric-label">Labeled by you</span>
+          <span class="settings-metric-label">Confirmed by you</span>
           <strong id="settingsLabeledVal">0</strong>
-        </div>
-        <div class="settings-metric">
-          <span class="settings-metric-label">Campaign covered</span>
-          <strong id="settingsCoveredVal">0 / 0</strong>
-        </div>
-        <div class="settings-metric">
-          <span class="settings-metric-label">Shared pool</span>
-          <strong id="settingsUntouchedVal">0 untouched</strong>
         </div>
       </div>
 
       <section class="settings-section" aria-labelledby="addMoreHeading">
-        <h2 id="addMoreHeading">Add more images to your batch</h2>
-        <p id="addMoreHint" class="field-hint">Untouched images are always allocated first so every photo gets covered.</p>
+        <h2 id="addMoreHeading">Add more images</h2>
+        <p id="addMoreHint" class="field-hint">The app automatically selects the next images for you.</p>
         <form id="addMoreForm" class="settings-add-form" novalidate>
           <div class="field-group">
             <label for="addMoreCountInput">Number of additional images</label>

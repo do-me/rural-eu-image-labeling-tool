@@ -69,7 +69,6 @@ const els = {
   positionLabel: byId("positionLabel"),
   progressBar: byId("progressBar"),
   savedStats: byId("savedStats"),
-  batchFilter: byId("batchFilter"),
   statusFilter: byId("statusFilter"),
   openSettingsBtn: byId("openSettingsBtn"),
   openRulesBtn: byId("openRulesBtn"),
@@ -79,8 +78,6 @@ const els = {
   settingsStatus: byId("settingsStatus"),
   settingsAssignedVal: byId("settingsAssignedVal"),
   settingsLabeledVal: byId("settingsLabeledVal"),
-  settingsCoveredVal: byId("settingsCoveredVal"),
-  settingsUntouchedVal: byId("settingsUntouchedVal"),
   addMoreForm: byId("addMoreForm"),
   addMoreCountInput: byId("addMoreCountInput"),
   addMoreHint: byId("addMoreHint"),
@@ -91,7 +88,6 @@ const els = {
   releaseUnfinishedBtn: byId("releaseUnfinishedBtn"),
 
   blindIdBadge: byId("blindIdBadge"),
-  batchBadge: byId("batchBadge"),
   savedBadge: byId("savedBadge"),
   jumpInput: byId("jumpInput"),
   jumpBtn: byId("jumpBtn"),
@@ -163,19 +159,6 @@ const workspace = createWorkspaceController(state, els, zoomCtrl, {
   openQueueSettings: () => queueSettings?.open(),
 });
 
-function syncBatchFilterOptions() {
-  const prev = els.batchFilter.value || "all";
-  const batches = [...new Set(state.images.map((i) => i.batch))].sort((a, b) => a - b);
-  els.batchFilter.textContent = "";
-  els.batchFilter.appendChild(new Option(`All (${state.images.length.toLocaleString()})`, "all"));
-  for (const b of batches) {
-    els.batchFilter.appendChild(
-      new Option(`Batch ${b} (${state.images.filter((i) => i.batch === b).length})`, String(b))
-    );
-  }
-  els.batchFilter.value = batches.some((b) => String(b) === prev) ? prev : "all";
-}
-
 function showEntryView() {
   state.dirty = false;
   state.session = null;
@@ -203,7 +186,6 @@ function showWorkspaceView() {
 
 queueSettings = createQueueSettingsController(state, els, {
   confirmLeaveOrFlush: () => workspace.confirmLeaveOrFlush(),
-  syncBatchFilterOptions,
   rebuildQueue: (targetId) => workspace.rebuildQueue(targetId),
   showBanner: (msg, type, action) => workspace.showBanner(msg, type, action),
   resyncWorkspace: (sid) => loadWorkspace(sid, false),
@@ -258,7 +240,6 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
 
   els.campaignTitle.textContent = state.campaign.name;
   els.labelerPill.textContent = `${state.session.labeler_name} (Attempt #${state.session.attempt_no})`;
-  syncBatchFilterOptions();
 
   buildDynamicTabs(state, els, workspace.selectTab);
   renderStage0Options(
@@ -280,7 +261,6 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true) {
   showWorkspaceView();
 
   const target = jumpToFirstUnlabeled ? state.images[data.first_unlabeled_index] : state.images[0];
-  els.batchFilter.value = "all";
   els.statusFilter.value = "all";
   workspace.rebuildQueue(target ? target.image_id : null);
 

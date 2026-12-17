@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -60,6 +61,10 @@ class CampaignUpdateRequest(BaseModel):
 class LabelerReleaseRequest(BaseModel):
     labeler_key: str = Field(..., min_length=1, max_length=64)
     campaign_id: str | None = Field(default=None, max_length=64)
+
+
+class ImagePrioritiesRequest(BaseModel):
+    priorities: dict[str, float] = Field(..., min_length=1)
 
 
 def _parse_int_field(raw: Any, default: int, name: str, lo: int, hi: int) -> int:
@@ -271,6 +276,25 @@ def _register_lease_routes(
     db: Database,
     require_admin: Callable[[Request], None],
 ) -> None:
+    @router.post(
+        "/api/admin/campaigns/{campaign_id}/priorities",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_update_priorities(
+        campaign_id: str, req: ImagePrioritiesRequest
+    ) -> dict[str, Any]:
+        cid = _validate_optional_campaign_id(campaign_id)
+        if not cid:
+            raise HTTPException(status_code=400, detail="Invalid campaign_id.")
+        if any(not math.isfinite(float(v)) for v in req.priorities.values()):
+            raise HTTPException(
+                status_code=400, detail="Priority values must be finite numbers."
+            )
+        try:
+            res = db_campaigns.update_image_priorities(db, cid, req.priorities)
+            return {"ok": True, "campaign_id": cid, **res}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     @router.post(
         "/api/admin/campaigns/{campaign_id}/release-stale",
         dependencies=[Depends(require_admin)],

@@ -43,11 +43,8 @@ function syncEntryQuotaControls(state, els) {
   els.initialQuotaInput.value = String(defN);
   els.initialQuotaInput.dispatchEvent(new Event("input", { bubbles: true }));
 
-  const uncovered = camp.uncovered_images ?? maxN;
-  const untouched = camp.untouched_images ?? uncovered;
   els.quotaAvailabilityHint.textContent =
-    `${uncovered.toLocaleString()} of ${maxN.toLocaleString()} images still need a label ` +
-    `(${untouched.toLocaleString()} untouched). You can add more anytime in Settings.`;
+    `Up to ${maxN.toLocaleString()} images available. The app picks your next images automatically, and you can add more anytime in Settings.`;
 
   for (const btn of els.entryQuotaPresets.querySelectorAll("button[data-quota-preset]")) {
     const raw = btn.dataset.quotaPreset;

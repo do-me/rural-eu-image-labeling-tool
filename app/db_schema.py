@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS campaign_images (
     stored_relpath TEXT NOT NULL,
     batch INTEGER NOT NULL DEFAULT 1,
     requires_double_annotation INTEGER NOT NULL DEFAULT 0,
+    priority REAL NOT NULL DEFAULT 0.0,
     sha256 TEXT NOT NULL,
     width INTEGER NOT NULL DEFAULT 0,
     height INTEGER NOT NULL DEFAULT 0,
@@ -144,6 +145,14 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     if "unmapped_feature" not in ann_cols:
         conn.execute(
             "ALTER TABLE annotations ADD COLUMN unmapped_feature INTEGER NOT NULL DEFAULT 0"
+        )
+    img_cols = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(campaign_images)").fetchall()
+    }
+    if "priority" not in img_cols:
+        conn.execute(
+            "ALTER TABLE campaign_images ADD COLUMN priority REAL NOT NULL DEFAULT 0.0"
         )
     # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(

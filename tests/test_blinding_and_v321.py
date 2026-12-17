@@ -287,3 +287,40 @@ def test_explicit_require_subtype_false_overrides_legacy_defaults(
             },
         )
         assert ok.status_code == 200, ok.text
+
+
+def test_hidden_priority_scheduling_and_v322_default(tmp_path: Path) -> None:
+    app = create_app(Settings.from_env(data_dir_override=tmp_path))
+    with TestClient(app) as client:
+        _login_admin(client, app.state.settings.admin_token)
+        camp = _upload_campaign(client, "priority-test", count=5)
+        cid = camp["id"]
+        imgs_db = client.app.state.db.get_campaign_images(cid)
+        # Boost the last two images (seq 4 and 5) to high priority via blind_id and filename.
+        prio_resp = client.post(
+            f"/api/admin/campaigns/{cid}/priorities",
+            json={
+                "priorities": {
+                    imgs_db[4]["blind_id"]: 100.0,
+                    imgs_db[3]["original_filename"]: 50.0,
+                }
+            },
+            headers=SAME_ORIGIN,
+        )
+        assert prio_resp.status_code == 200, prio_resp.text
+        assert prio_resp.json()["updated_count"] == 2
+
+        sess = client.post(
+            "/api/sessions/start",
+            json={
+                "campaign_id": cid,
+                "labeler_name": "PrioRater",
+                "mode": "continue",
+                "requested_count": 2,
+            },
+        ).json()["session"]
+        ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
+        assert ws["taxonomy"]["version"] == "3.2.2-pilot-hardened"
+        got_ids = [im["image_id"] for im in ws["images"]]
+        assert got_ids == [imgs_db[4]["image_id"], imgs_db[3]["image_id"]]
+        assert all("priority" not in im for im in ws["images"])

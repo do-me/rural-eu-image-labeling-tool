@@ -5,15 +5,12 @@ import { fetchJson } from "/static/theme.js";
 
 function formatAllocationSummary(allocation) {
   const n = allocation.allocated_count || 0;
-  if (n === 0) return "All images in this campaign are already in your queue.";
-  const b = allocation.breakdown || {};
-  const parts = [];
-  if (b.untouched > 0) parts.push(`${b.untouched.toLocaleString()} untouched`);
-  if (b.irr_overlap > 0) parts.push(`${b.irr_overlap.toLocaleString()} IRR double-coded`);
-  if (b.shared_in_progress > 0) parts.push(`${b.shared_in_progress.toLocaleString()} shared in-progress`);
-  if (b.extra_overlap > 0) parts.push(`${b.extra_overlap.toLocaleString()} extra overlap`);
-  const detail = parts.length ? ` (${parts.join(", ")})` : "";
-  return `Added ${n.toLocaleString()} ${n === 1 ? "image" : "images"} to your queue${detail}.`;
+  if (n === 0) return "All available images are already in your queue.";
+  return `Added ${n.toLocaleString()} ${n === 1 ? "image" : "images"} to your queue.`;
+}
+
+function countSubmitted(savedByImageId) {
+  return Object.values(savedByImageId || {}).filter((a) => a?.status === "submitted").length;
 }
 
 function showModalStatus(els, message, type = "ok") {
@@ -24,20 +21,13 @@ function showModalStatus(els, message, type = "ok") {
 
 function renderSettingsSnapshot(state, els, busy = false) {
   const assigned = state.images.length;
-  const labeled = Object.keys(state.savedByImageId).length;
+  const labeled = countSubmitted(state.savedByImageId);
   const unfinished = Math.max(0, assigned - labeled);
   const campaignTotal = state.campaign?.image_count || assigned;
   const remainingAddable = Math.max(0, campaignTotal - assigned);
-  const cov = state.coverage || {};
 
-  els.settingsAssignedVal.textContent = `${assigned.toLocaleString()} / ${campaignTotal.toLocaleString()}`;
+  els.settingsAssignedVal.textContent = `${assigned.toLocaleString()} ${assigned === 1 ? "image" : "images"}`;
   els.settingsLabeledVal.textContent = `${labeled.toLocaleString()} (${unfinished.toLocaleString()} left)`;
-  els.settingsCoveredVal.textContent =
-    typeof cov.covered_images === "number"
-      ? `${cov.covered_images.toLocaleString()} / ${campaignTotal.toLocaleString()} (${(cov.coverage_pct || 0).toFixed(1)}%)`
-      : "-";
-  els.settingsUntouchedVal.textContent =
-    typeof cov.untouched_images === "number" ? `${cov.untouched_images.toLocaleString()} untouched` : "-";
 
   els.addMoreCountInput.max = String(Math.max(1, remainingAddable));
   const parsed = Number.parseInt(els.addMoreCountInput.value, 10);
@@ -52,10 +42,10 @@ function renderSettingsSnapshot(state, els, busy = false) {
   els.addAllRemainingBtn.disabled = !canAdd || busy;
   els.addAllRemainingBtn.textContent = canAdd
     ? `Add all remaining (${remainingAddable.toLocaleString()})`
-    : "All campaign images assigned";
+    : "All images assigned";
   els.addMoreHint.textContent = canAdd
-    ? `Up to ${remainingAddable.toLocaleString()} more images available. Untouched images are always prioritized first.`
-    : "Every image in this campaign is already in your queue.";
+    ? `Up to ${remainingAddable.toLocaleString()} more images available. The app chooses the highest-priority images automatically.`
+    : "Every available image is already in your queue.";
 
   for (const btn of els.addMorePresets.querySelectorAll("button[data-add-preset]")) {
     const val = Number(btn.dataset.addPreset);
@@ -69,27 +59,24 @@ function renderSettingsSnapshot(state, els, busy = false) {
       ? `Release ${unfinished.toLocaleString()} unfinished ${unfinished === 1 ? "image" : "images"}`
       : "No unfinished images to release";
   els.releaseHint.textContent =
-    `Stopping early? Release unlabeled images back to the shared pool so other labelers can cover them. ` +
-    `Your ${labeled.toLocaleString()} saved ${labeled === 1 ? "label is" : "labels are"} never removed.`;
+    `Stopping early? Release unconfirmed images so other labelers can work on them. ` +
+    `Your ${labeled.toLocaleString()} confirmed ${labeled === 1 ? "label is" : "labels are"} never removed.`;
 }
 
 function resetConflictingFiltersForTarget(state, els, targetId) {
   if (!targetId) return;
   const item = state.images.find((im) => im.image_id === targetId);
   if (!item) return;
-  if (els.batchFilter.value !== "all" && String(item.batch) !== els.batchFilter.value) {
-    els.batchFilter.value = "all";
-  }
   const sVal = els.statusFilter.value;
-  const isDone = Boolean(state.savedByImageId[item.image_id]);
-  if ((sVal === "done" && !isDone) || (sVal === "todo" && isDone) || (sVal === "irr" && !item.requires_double_annotation)) {
+  const isDone = state.savedByImageId[item.image_id]?.status === "submitted";
+  if ((sVal === "done" && !isDone) || (sVal === "todo" && isDone)) {
     els.statusFilter.value = "all";
   }
 }
 
 async function runAllocation(state, els, hooks, payload) {
   const prevLen = state.images.length;
-  const hadAllDone = Object.keys(state.savedByImageId).length >= prevLen;
+  const hadAllDone = countSubmitted(state.savedByImageId) >= prevLen;
   const wasEmpty = state.filtered.length === 0;
   const res = await fetchJson(
     `/api/sessions/${encodeURIComponent(state.session.session_id)}/allocate`,
@@ -108,7 +95,6 @@ async function runAllocation(state, els, hooks, payload) {
   const firstNewId = res.allocation?.allocated_image_ids?.[0] || null;
   const currentId = state.filtered[state.currentIndex]?.image_id || null;
   const navTarget = (hadAllDone || wasEmpty) && firstNewId ? firstNewId : currentId || firstNewId;
-  hooks.syncBatchFilterOptions();
   if ((hadAllDone || wasEmpty) && firstNewId) {
     resetConflictingFiltersForTarget(state, els, firstNewId);
   }
@@ -138,13 +124,11 @@ async function runReleaseUnfinished(state, els, hooks) {
       (state.campaign.image_count || 0) - state.images.length
     );
   }
-  hooks.syncBatchFilterOptions();
   if (state.images.length > 0 && els.statusFilter.value === "todo") {
     els.statusFilter.value = "all";
   }
   hooks.rebuildQueue(null);
   if (state.images.length > 0 && state.filtered.length === 0) {
-    els.batchFilter.value = "all";
     els.statusFilter.value = "all";
     hooks.rebuildQueue(null);
   }
@@ -180,7 +164,7 @@ function bindSettingsModalEvents(state, els, hooks, openFn, withBusy) {
   });
   els.releaseUnfinishedBtn.addEventListener("click", () => {
     void withBusy(async () => {
-      const unfinished = Math.max(0, state.images.length - Object.keys(state.savedByImageId).length);
+      const unfinished = Math.max(0, state.images.length - countSubmitted(state.savedByImageId));
       if (unfinished === 0) {
         showModalStatus(els, "All assigned images are already saved.", "ok");
         return;
@@ -208,7 +192,7 @@ export function createQueueSettingsController(state, els, hooks) {
       state.coverage = data.coverage;
       const drifted =
         data.assigned_count !== state.images.length ||
-        data.labeled_count !== Object.keys(state.savedByImageId).length;
+        data.labeled_count !== countSubmitted(state.savedByImageId);
       if (drifted && !state.dirty && !state.saving && hooks.resyncWorkspace) {
         await hooks.resyncWorkspace(sid);
         if (seq !== statusReqSeq || state.session?.session_id !== sid) return;

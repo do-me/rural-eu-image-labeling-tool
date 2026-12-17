@@ -16,13 +16,6 @@ function bindViewerAndFilterControls(state, els, zoomCtrl, actions) {
   els.prevBtn.addEventListener("click", () => actions.moveImage(-1));
   els.nextBtn.addEventListener("click", () => actions.moveImage(1));
 
-  els.batchFilter.addEventListener("change", async () => {
-    if (!(await actions.confirmLeaveOrFlush())) {
-      els.batchFilter.value = state.batchFilter;
-      return;
-    }
-    actions.rebuildQueue(null);
-  });
   els.statusFilter.addEventListener("change", async () => {
     if (!(await actions.confirmLeaveOrFlush())) {
       els.statusFilter.value = state.statusFilter;

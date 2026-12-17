@@ -28,7 +28,7 @@ def _load_campaign_state_in_tx(
         raise KeyError(f"Unknown campaign: {campaign_id}")
 
     images = conn.execute(
-        "SELECT id, seq, requires_double_annotation FROM campaign_images "
+        "SELECT id, seq, requires_double_annotation, priority FROM campaign_images "
         "WHERE campaign_id = ? ORDER BY seq ASC",
         (campaign_id,),
     ).fetchall()
@@ -152,27 +152,28 @@ def _rank_candidates(
     labeler_key: str,
     excluded_ids: set[str],
 ) -> tuple[
-    list[tuple[int, int, str]],
-    list[tuple[int, int, int, str]],
-    list[tuple[int, int, int, str]],
-    list[tuple[int, int, int, str, int, str]],
-    list[tuple[int, int, int, int, str]],
+    list[tuple[Any, ...]],
+    list[tuple[Any, ...]],
+    list[tuple[Any, ...]],
+    list[tuple[Any, ...]],
+    list[tuple[Any, ...]],
 ]:
     done_raters = state["done_raters"]
     fresh_claims = state["fresh_claims"]
     stale_claims = state["stale_claims"]
 
-    tier_irr_ready: list[tuple[int, int, str]] = []
-    tier_untouched: list[tuple[int, int, int, str]] = []
-    tier_irr_other: list[tuple[int, int, int, str]] = []
-    tier_in_progress: list[tuple[int, int, int, str, int, str]] = []
-    tier_extra: list[tuple[int, int, int, int, str]] = []
+    tier_irr_ready: list[tuple[Any, ...]] = []
+    tier_untouched: list[tuple[Any, ...]] = []
+    tier_irr_other: list[tuple[Any, ...]] = []
+    tier_in_progress: list[tuple[Any, ...]] = []
+    tier_extra: list[tuple[Any, ...]] = []
 
     for im in state["images"]:
         iid = im["id"]
         if iid in excluded_ids:
             continue
         seq = int(im["seq"])
+        neg_prio = -float(im["priority"] or 0.0)
         target = 2 if im["requires_double_annotation"] else 1
         raters = done_raters.get(iid, set())
         done_n = len(raters)
@@ -185,18 +186,22 @@ def _rank_candidates(
 
         if me_prev == 1:
             # Same labeler cannot increase distinct-rater coverage; sort behind unseen items
-            tier_extra.append((me_prev, done_n, fresh_other, seq, iid))
+            tier_extra.append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
         elif done_n == 0 and fresh_other == 0:
-            tier_untouched.append((1 if stale_other > 0 else 0, me_prev, seq, iid))
+            tier_untouched.append(
+                (1 if stale_other > 0 else 0, neg_prio, me_prev, seq, iid)
+            )
         elif target >= 2 and done_n == 1 and fresh_other == 0:
-            tier_irr_ready.append((1 if stale_other > 0 else 0, seq, iid))
+            tier_irr_ready.append((1 if stale_other > 0 else 0, neg_prio, seq, iid))
         elif done_n > 0 and (done_n + fresh_other) < target:
-            tier_irr_other.append((me_prev, done_n, seq, iid))
+            tier_irr_other.append((me_prev, done_n, neg_prio, seq, iid))
         elif done_n < target:
             oldest = min(other_fresh_map.values()) if other_fresh_map else ""
-            tier_in_progress.append((me_prev, done_n, fresh_other, oldest, seq, iid))
+            tier_in_progress.append(
+                (me_prev, done_n, fresh_other, neg_prio, oldest, seq, iid)
+            )
         else:
-            tier_extra.append((me_prev, done_n, fresh_other, seq, iid))
+            tier_extra.append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
 
     tier_irr_ready.sort()
     tier_untouched.sort()
@@ -214,11 +219,11 @@ def _rank_candidates(
 
 def _select_prioritized_ids(
     count: int,
-    tier_irr_ready: list[tuple[int, int, str]],
-    tier_untouched: list[tuple[int, int, int, str]],
-    tier_irr_other: list[tuple[int, int, int, str]],
-    tier_in_progress: list[tuple[int, int, int, str, int, str]],
-    tier_extra: list[tuple[int, int, int, int, str]],
+    tier_irr_ready: list[tuple[Any, ...]],
+    tier_untouched: list[tuple[Any, ...]],
+    tier_irr_other: list[tuple[Any, ...]],
+    tier_in_progress: list[tuple[Any, ...]],
+    tier_extra: list[tuple[Any, ...]],
 ) -> tuple[list[str], dict[str, int]]:
     chosen: list[str] = []
     breakdown = {

@@ -74,7 +74,6 @@ function updateProgressUI(state, els) {
 
 function resetEmptyWorkspace(state, els, refreshViews) {
   els.blindIdBadge.textContent = "NONE";
-  els.batchBadge.textContent = "Empty";
   els.savedBadge.textContent = "Empty";
   els.savedBadge.className = "badge badge-muted";
   els.activePhoto.removeAttribute("src");
@@ -218,7 +217,6 @@ function loadCurrentImage(ctx) {
   if (draft && !useDraft) clearLocalDraft(state.session.session_id, item.image_id);
 
   els.blindIdBadge.textContent = item.blind_id;
-  els.batchBadge.textContent = `Batch ${item.batch}`;
   if (saved?.status === "submitted") {
     els.savedBadge.textContent = `Confirmed (${saved.stage0_usability.replace("PG_", "")})`;
     els.savedBadge.className = "badge badge-ok";
@@ -288,12 +286,9 @@ function saveAnnotation(ctx, options = {}) {
 
 function rebuildQueue(ctx, targetImageId = null) {
   const { state, els } = ctx;
-  const bVal = els.batchFilter.value;
   const sVal = els.statusFilter.value;
-  state.batchFilter = bVal;
   state.statusFilter = sVal;
   state.filtered = state.images.filter((item) => {
-    if (bVal !== "all" && String(item.batch) !== bVal) return false;
     const isDone = state.savedByImageId[item.image_id]?.status === "submitted";
     if (sVal === "todo" && isDone) return false;
     if (sVal === "done" && !isDone) return false;
@@ -322,7 +317,6 @@ async function jumpToBlindId(ctx) {
   }
   const inAll = state.images.find(match);
   if (inAll) {
-    els.batchFilter.value = "all";
     els.statusFilter.value = "all";
     rebuildQueue(ctx, inAll.image_id);
     els.jumpInput.value = "";

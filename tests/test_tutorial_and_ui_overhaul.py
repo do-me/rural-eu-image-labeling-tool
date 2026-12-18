@@ -35,6 +35,7 @@ def test_tutorial_endpoint_and_images_are_read_only_and_blinded(tmp_path: Path) 
     for item in items:
         assert item["blind_id"].startswith("TUT_")
         assert item["rationale"].strip()
+        assert (item.get("license_info") or "").strip(), f"missing license_info on {item['blind_id']}"
         assert bare_code_re.search(item["title"]) is None, f"code in title: {item['title']}"
         assert bare_code_re.search(item["rationale"]) is None, f"bare code in {item['blind_id']}: {item['rationale']}"
         cleaned, err = validate_annotation_payload(item["annotation"], tax)
@@ -149,11 +150,15 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert 'id="panelSplitter"' in html
     assert 'id="toastRegion"' in html and 'popover="manual"' in html
     assert 'id="classHovercard"' in html
-    assert 'id="boundariesPopover"' in html and 'popover="auto"' in html
+    assert 'id="boundariesPopover"' not in html
     assert 'id="activePhotoViewport"' in html
+    assert 'id="activePhotoLicense"' in html
+    assert 'id="lightboxLicense"' in html
     assert 'id="subtypeDrawer"' in html
     assert 'id="taxonomySearchBar"' in html
-    assert "Show example images" in html
+    assert 'id="examplesCountInput"' in html
+    assert 'id="examplesSwitch"' in html
+    assert "example images" in html
     assert "ID: <strong id=\"blindIdBadge\">" in html
     assert 'id="tutorialBanner"' in html
 
@@ -167,6 +172,8 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert all(len(exemplars[k]) == 3 for k in parent_keys)
     assert len(sub_map) == 83
     assert len(stage0_map) == 12
+    assert "field" in (stage0_map["PG_OUTDOOR_SCENE"].get("caption") or "").lower()
+    assert stage0_map["PG_OUTDOOR_SCENE"].get("license") == "CC BY-SA 4.0"
     sample_file = next(iter(sub_map.values()))["filename"]
     sample_s0 = next(iter(stage0_map.values()))["filename"]
     assert client.get(f"/exemplars/{sample_file}").status_code == 200
@@ -182,3 +189,44 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     stale_ex = stale_client.get("/api/tutorial").json()["exemplars"]
     assert len(stale_ex.get("_subtypes") or {}) == 83
     assert len(stale_ex.get("_stage0") or {}) == 12
+
+
+def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:
+    cfg = Settings.from_env(data_dir_override=tmp_path / "data")
+    app = create_app(cfg)
+    db = app.state.db
+    db.create_campaign(
+        campaign_id="lic-test",
+        name="License Test Campaign",
+        description="Checks license_info persistence",
+        taxonomy=load_default_taxonomy(),
+        images=[
+            {
+                "id": "lic-test__00001",
+                "seq": 1,
+                "blind_id": "LIC_001",
+                "original_filename": "LIC_001.jpg",
+                "stored_relpath": "00001.jpg",
+                "batch": 1,
+                "requires_double_annotation": False,
+                "priority": 0.0,
+                "license_info": "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)",
+                "sha256": "0" * 64,
+                "width": 512,
+                "height": 384,
+            }
+        ],
+    )
+    client = TestClient(app)
+    start = client.post(
+        "/api/sessions/start",
+        json={"campaign_id": "lic-test", "labeler_name": "Tester", "mode": "fresh", "requested_count": 1},
+    )
+    assert start.status_code == 200
+    sid = start.json()["session"]["session_id"]
+    ws = client.get(f"/api/sessions/{sid}/workspace")
+    assert ws.status_code == 200
+    imgs = ws.json()["images"]
+    assert len(imgs) == 1
+    assert imgs[0]["license_info"] == "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
+

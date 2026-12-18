@@ -2549,9 +2549,12 @@
   "_stage0": {
     "PG_OUTDOOR_SCENE": {
       "filename": "S0_PG_OUTDOOR_SCENE.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Outdoor scene"
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Lusi Lindwurm",
+      "caption": "Outdoor scene (wide rural field & meadow)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Alp18-169_Almwiese.jpg",
+      "commons_title": "File:Alp18-169 Almwiese.jpg"
     },
     "PG_OUTDOOR_CLOSEUP": {
       "filename": "S0_PG_OUTDOOR_CLOSEUP.jpg",

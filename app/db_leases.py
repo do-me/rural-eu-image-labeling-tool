@@ -52,7 +52,7 @@ def get_session_queue_images(db: Database, session_id: str) -> list[dict[str, An
         rows = conn.execute(
             """
             SELECT ci.id, ci.seq, ci.blind_id, ci.original_filename, ci.stored_relpath,
-                   ci.batch, ci.requires_double_annotation, ci.width, ci.height,
+                   ci.batch, ci.requires_double_annotation, ci.license_info, ci.width, ci.height,
                    sa.slot_order, sa.status AS assignment_status
             FROM session_assignments sa
             JOIN campaign_images ci ON ci.id = sa.image_id
@@ -71,6 +71,7 @@ def get_session_queue_images(db: Database, session_id: str) -> list[dict[str, An
             "stored_relpath": r["stored_relpath"],
             "batch": int(r["batch"]),
             "requires_double_annotation": bool(r["requires_double_annotation"]),
+            "license_info": str(r["license_info"] or ""),
             "assignment_status": r["assignment_status"],
             "width": int(r["width"]),
             "height": int(r["height"]),

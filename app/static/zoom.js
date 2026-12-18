@@ -111,8 +111,69 @@ function bindZoomInputs(elements, z, zoomAt, step, reset) {
   });
 }
 
+const PLATFORM_SLUGS = new Set([
+  "wikimedia", "wikimedia commons", "panoramax", "panoramio", "flickr", "lucas",
+  "osv5m_mapillary", "mapillary", "gbif_inat", "nasa_globe",
+]);
+
+function parseSafeHttpUrl(raw) {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderLicenseMeta(licenseEl, licenseInfo) {
+  if (!licenseEl) return;
+  licenseEl.textContent = "";
+  if (!licenseInfo) {
+    licenseEl.hidden = true;
+    return;
+  }
+  if (typeof licenseInfo === "string") {
+    const txt = licenseInfo.trim();
+    if (!txt) {
+      licenseEl.hidden = true;
+      return;
+    }
+    licenseEl.textContent = txt.startsWith("License:") ? txt : `License: ${txt}`;
+    licenseEl.hidden = false;
+    return;
+  }
+  const parts = [];
+  const lic = String(licenseInfo.license || "").trim();
+  const artist = String(licenseInfo.artist || "").trim();
+  const source = String(licenseInfo.source || "").trim();
+  const safeHref = parseSafeHttpUrl(String(licenseInfo.page_url || "").trim());
+  if (lic) parts.push(`License: ${lic}`);
+  if (artist && !PLATFORM_SLUGS.has(artist.toLowerCase()) && artist.toLowerCase() !== source.toLowerCase()) {
+    parts.push(`Photo by ${artist}`);
+  }
+  if (source) parts.push(source);
+  if (parts.length === 0) {
+    licenseEl.hidden = true;
+    return;
+  }
+  const textSpan = document.createElement("span");
+  textSpan.textContent = parts.join(" — ");
+  licenseEl.appendChild(textSpan);
+  if (safeHref) {
+    const link = document.createElement("a");
+    link.href = safeHref;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.className = "lightbox-source-link";
+    link.textContent = "Source";
+    licenseEl.appendChild(link);
+  }
+  licenseEl.hidden = false;
+}
+
 export function createZoomController(elements) {
-  const { dialog, title, img, viewport, zoomOutBtn, zoomInBtn, zoomReadout } = elements;
+  const { dialog, title, img, licenseEl, viewport, zoomOutBtn, zoomInBtn, zoomReadout } = elements;
   const z = { scale: 1, tx: 0, ty: 0, dragging: false, pointerId: null, startX: 0, startY: 0, originTx: 0, originTy: 0 };
 
   function render() {
@@ -163,14 +224,16 @@ export function createZoomController(elements) {
     zoomAt(z.scale + delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
-  function open(url, blindId) {
+  function open(url, blindId, licenseInfo = null) {
     if (!url) return;
     title.textContent = `Inspect image: ${blindId}`;
     img.src = url;
+    renderLicenseMeta(licenseEl, licenseInfo);
     reset();
     dialog.showModal();
   }
 
+  dialog.addEventListener("close", () => renderLicenseMeta(licenseEl, null));
   bindPointerPan(z, viewport, render);
   bindZoomInputs(elements, z, zoomAt, step, reset);
   return { open, reset };

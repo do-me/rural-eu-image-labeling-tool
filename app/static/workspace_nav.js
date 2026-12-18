@@ -15,12 +15,23 @@ export function getEnabledTabOrder(state) {
   return getTabOrder(state).filter((k) => !document.getElementById(`tab-${k}`)?.disabled);
 }
 
+function revealTabHorizontally(tablist, tab) {
+  if (!tablist || !tab) return;
+  const listRect = tablist.getBoundingClientRect();
+  const tabRect = tab.getBoundingClientRect();
+  if (listRect.width <= 0 || tabRect.width <= 0) return;
+  if (tabRect.left < listRect.left) {
+    tablist.scrollLeft -= listRect.left - tabRect.left + 8;
+  } else if (tabRect.right > listRect.right) {
+    tablist.scrollLeft += tabRect.right - listRect.right + 8;
+  }
+}
+
 export function selectTab(state, els, tabKey, shouldScrollTab = true, hooks = null) {
   const key = String(tabKey);
   const targetTabBtn = document.getElementById(`tab-${key}`);
   if (!document.getElementById(`panel-${key}`) || targetTabBtn?.disabled) return;
   const prevTab = state.activeTab;
-  hooks?.hideBoundaries?.();
 
   let closedDrawer = false;
   if (state.expandedCardCode) {
@@ -48,7 +59,10 @@ export function selectTab(state, els, tabKey, shouldScrollTab = true, hooks = nu
     }
     const panel = document.getElementById(`panel-${tab.dataset.axisIdx}`);
     if (panel) panel.hidden = isActive ? false : "until-found";
-    if (isActive && shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (isActive) {
+      if (shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+      else revealTabHorizontally(els.axisTablist, tab);
+    }
   }
   if (prevTab !== key) els.layer1ScrollArea.scrollTop = 0;
   if (closedDrawer) {
@@ -96,10 +110,8 @@ export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyView
   const meta = state.labelIndex.get(code);
   if (!meta) return;
   if (els.rulesDialog.open) els.rulesDialog.close();
-  ctx.boundariesPop?.hide();
   if (state.exclusiveFallbackCodes?.has(code)) {
     selectTab(state, els, "summary", true, {
-      hideBoundaries: () => ctx.boundariesPop?.hide(false),
       onDrawerClosed: () => refreshTaxonomyViews(ctx),
     });
     els.qa00FooterBtn?.focus();
@@ -173,6 +185,13 @@ function renderViewerHeaderAndImage(ctx, item, saved) {
     els.activePhoto.src = item.url;
   }
   els.activePhoto.alt = `Rural European scene ${item.blind_id}`;
+  if (els.activePhotoLicense) {
+    const lic = String(item.license_info || "").trim();
+    els.activePhotoLicense.textContent = lic
+      ? (lic.startsWith("License:") ? lic : `License: ${lic}`)
+      : "License: Open-license archive (author and location blinded during coding)";
+    els.activePhotoLicense.hidden = false;
+  }
   document.title = isTutorial
     ? `Tutorial ${item.blind_id} - Rural EU Labeler`
     : `${item.blind_id} - ${state.campaign.name}`;
@@ -189,8 +208,11 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   updateProgressUI(state, els);
   if (state.filtered.length === 0) {
     setAutoSaveIndicator(els, "Auto-save on", "muted");
-    ctx.boundariesPop?.hide();
     state.tabBeforeSearch = null;
+    if (els.activePhotoLicense) {
+      els.activePhotoLicense.textContent = "";
+      els.activePhotoLicense.hidden = true;
+    }
     ctx.photoStage?.setEnabled(false);
     resetEmptyWorkspace(state, els, () => hooks.refreshTaxonomyViews());
     syncUrlState(state);
@@ -199,7 +221,6 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
 
   const item = state.filtered[state.currentIndex];
   const isTutorial = Boolean(state.tutorialMode);
-  ctx.boundariesPop?.hide();
   state.tabBeforeSearch = null;
   if (els.layer1ScrollArea) els.layer1ScrollArea.inert = false;
   if (els.axisTablist) els.axisTablist.inert = false;

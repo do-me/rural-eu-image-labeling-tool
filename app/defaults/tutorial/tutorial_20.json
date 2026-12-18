@@ -53,7 +53,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY / CC BY-SA 3.0 (Panoramio Archive; author blinded during coding)"
     },
     {
       "image_id": "TUT_02",
@@ -97,7 +98,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "Licence Ouverte / Etalab 2.0 (Panoramax; author blinded during coding)"
     },
     {
       "image_id": "TUT_03",
@@ -147,7 +149,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 2.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_04",
@@ -199,7 +202,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
     },
     {
       "image_id": "TUT_05",
@@ -243,7 +247,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
     },
     {
       "image_id": "TUT_06",
@@ -279,7 +284,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "EC Open Reuse (Eurostat LUCAS)"
     },
     {
       "image_id": "TUT_07",
@@ -319,7 +325,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "EC Open Reuse (Eurostat LUCAS)"
     },
     {
       "image_id": "TUT_08",
@@ -361,7 +368,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 4.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_09",
@@ -407,7 +415,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY 3.0 (Panoramio Archive; author blinded during coding)"
     },
     {
       "image_id": "TUT_10",
@@ -445,7 +454,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY 2.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_11",
@@ -495,7 +505,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 2.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_12",
@@ -541,7 +552,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY / CC BY-SA 3.0 (Panoramio Archive; author blinded during coding)"
     },
     {
       "image_id": "TUT_13",
@@ -581,7 +593,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
     },
     {
       "image_id": "TUT_14",
@@ -621,7 +634,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 2.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_15",
@@ -662,7 +676,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "EC Open Reuse (Eurostat LUCAS)"
     },
     {
       "image_id": "TUT_16",
@@ -700,7 +715,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "GFDL / CC BY-SA (Wikimedia Commons; author blinded during coding)"
     },
     {
       "image_id": "TUT_17",
@@ -738,7 +754,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 4.0 (Panoramax; author blinded during coding)"
     },
     {
       "image_id": "TUT_18",
@@ -768,7 +785,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY (GBIF / iNaturalist; author blinded during coding)"
     },
     {
       "image_id": "TUT_19",
@@ -789,7 +807,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY-SA 2.0 (Flickr; author blinded during coding)"
     },
     {
       "image_id": "TUT_20",
@@ -810,7 +829,8 @@
         "historic_or_archival_photo": false,
         "notes": "",
         "elapsed_ms": 0
-      }
+      },
+      "license_info": "CC BY 2.0 (Flickr; author blinded during coding)"
     }
   ]
 }

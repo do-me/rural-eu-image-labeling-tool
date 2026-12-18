@@ -173,7 +173,7 @@ function buildStage0OptionCard(opt, opts) {
     thumbBtn.setAttribute("aria-label", `Zoom example image for ${cap}`);
     thumbBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      onZoomImage?.(url, cap);
+      onZoomImage?.(url, cap, stage0Ex);
     });
     const img = document.createElement("img");
     img.src = url;

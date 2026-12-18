@@ -15,7 +15,6 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Notifications" popover="manual"></div>
   <div id="toastLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
   <div id="classHovercard" class="class-hovercard" role="tooltip" popover="manual" hidden></div>
-  <div id="boundariesPopover" class="boundaries-popover" popover="auto" hidden></div>
 
   <section id="entryView" class="entry-shell" aria-labelledby="entryHeading">
     <div class="entry-topbar">
@@ -229,7 +228,8 @@
             >
           </div>
           <figcaption class="photo-note">
-            Code only what is clearly visible. Scroll or double-click photo to zoom in place; drag to pan.
+            <span>Code only what is clearly visible. Scroll or double-click photo to zoom in place; drag to pan.</span>
+            <span id="activePhotoLicense" class="photo-license"></span>
           </figcaption>
         </figure>
       </section>
@@ -257,10 +257,25 @@
             </div>
 
             <div class="right-tools">
-              <label class="examples-switch-label" for="examplesSwitch">
-                <span>Show example images</span>
-                <input id="examplesSwitch" type="checkbox" switch>
-              </label>
+              <div class="examples-control" role="group" aria-label="Example images display">
+                <label class="examples-switch-label" for="examplesCountInput">Show</label>
+                <input
+                  id="examplesCountInput"
+                  type="number"
+                  class="examples-count-input"
+                  min="0"
+                  max="3"
+                  step="1"
+                  value="3"
+                  inputmode="numeric"
+                  aria-label="Number of example images per class (0 to 3)"
+                  title="Number of example images per class (0 to 3)"
+                >
+                <label class="examples-switch-label" for="examplesSwitch">
+                  <span>example images</span>
+                  <input id="examplesSwitch" type="checkbox" switch>
+                </label>
+              </div>
             </div>
           </div>
 
@@ -414,6 +429,7 @@
     <div id="zoomViewport" class="zoom-viewport" tabindex="0" aria-label="Zoomable image viewport">
       <img id="lightboxImg" alt="Zoomable photograph for detailed inspection" draggable="false">
     </div>
+    <div id="lightboxLicense" class="lightbox-license" hidden></div>
     <div class="zoom-hint">
       Scroll mouse wheel or use + / - to zoom (100% to 500%). Drag to pan when zoomed in. Double-click to toggle zoom.
     </div>

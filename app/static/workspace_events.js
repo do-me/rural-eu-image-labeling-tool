@@ -1,6 +1,7 @@
 // Workspace DOM event bindings and IME-safe keyboard shortcuts
 
 import { clearLocalDraft } from "/static/drafts.js";
+import { tokenizeSearchQuery } from "/static/taxonomy_search.js";
 import { setSelectedRadio } from "/static/taxonomy_ui.js";
 import { storageSet } from "/static/theme.js";
 import { getEnabledTabOrder } from "/static/workspace_nav.js";
@@ -33,24 +34,84 @@ function bindViewerAndFilterControls(state, els, actions) {
   });
 }
 
-function bindFormAndTaxonomyControls(state, els, actions) {
-  els.examplesSwitch.addEventListener("change", () => {
-    state.showExamples = els.examplesSwitch.checked;
+export function syncExamplesDisplay(state, els) {
+  const effective = state.showExamples ? Math.max(0, Math.min(3, state.examplesCount)) : 0;
+  if (els.examplesSwitch) els.examplesSwitch.checked = effective > 0;
+  if (els.examplesCountInput && document.activeElement !== els.examplesCountInput) {
+    els.examplesCountInput.value = String(state.examplesCount);
+  }
+  els.annotationForm.dataset.exampleCount = String(effective);
+  els.annotationForm.classList.toggle("hide-examples", effective === 0);
+}
+
+function bindExamplesControls(state, els) {
+  const persist = () => {
     storageSet(localStorage, "rl_show_examples", String(state.showExamples));
-    els.annotationForm.classList.toggle("hide-examples", !state.showExamples);
+    storageSet(localStorage, "rl_examples_count", String(state.examplesCount));
+    syncExamplesDisplay(state, els);
+  };
+
+  els.examplesSwitch?.addEventListener("change", () => {
+    state.showExamples = els.examplesSwitch.checked;
+    if (state.showExamples && state.examplesCount === 0) {
+      state.examplesCount = state.lastNonZeroExamplesCount || 3;
+      if (els.examplesCountInput) els.examplesCountInput.value = String(state.examplesCount);
+    }
+    persist();
   });
+
+  const applyCountInput = (clampEmpty) => {
+    const input = els.examplesCountInput;
+    const raw = (input?.value || "").trim();
+    if (!raw) {
+      if (clampEmpty && input) {
+        input.value = String(state.examplesCount);
+        input.setAttribute("aria-invalid", "false");
+      }
+      return;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num)) {
+      if (clampEmpty && input) {
+        input.value = String(state.examplesCount);
+        input.setAttribute("aria-invalid", "false");
+      }
+      return;
+    }
+    const clamped = Math.max(0, Math.min(3, Math.trunc(num)));
+    state.examplesCount = clamped;
+    if (clamped > 0) {
+      state.lastNonZeroExamplesCount = clamped;
+      state.showExamples = true;
+    } else {
+      state.showExamples = false;
+    }
+    if (clampEmpty && input) {
+      input.value = String(clamped);
+      input.setAttribute("aria-invalid", "false");
+    }
+    persist();
+  };
+
+  els.examplesCountInput?.addEventListener("input", () => applyCountInput(false));
+  els.examplesCountInput?.addEventListener("change", () => applyCountInput(true), { capture: true });
+  els.examplesCountInput?.addEventListener("blur", () => applyCountInput(true), { capture: true });
+}
+
+function bindFormAndTaxonomyControls(state, els, actions) {
+  bindExamplesControls(state, els);
 
   els.prevAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, -1));
   els.nextAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, 1));
 
   els.taxonomySearch.addEventListener("input", () => {
-    const q = els.taxonomySearch.value.trim();
+    const hasQuery = tokenizeSearchQuery(els.taxonomySearch.value).length > 0;
     actions.refreshTaxonomyViews();
     const allDisabled = Boolean(document.getElementById("tab-all")?.disabled);
-    if (!allDisabled && q.length > 0 && state.activeTab !== "all") {
+    if (!allDisabled && hasQuery && state.activeTab !== "all") {
       state.tabBeforeSearch = state.activeTab;
       actions.selectTab("all", false);
-    } else if (q.length === 0) {
+    } else if (!hasQuery) {
       const prev = state.tabBeforeSearch;
       state.tabBeforeSearch = null;
       if (state.activeTab === "all" && prev) actions.selectTab(prev, false);
@@ -143,18 +204,31 @@ function handleGlobalKeydown(e, state, els, photoStage, actions) {
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !state.tutorialMode) {
     e.preventDefault();
     actions.saveAnnotation(false);
-  } else if (e.key === "Escape" && actions.isBoundariesOpen?.()) {
-    e.preventDefault();
-    actions.hideBoundaries(true);
-  } else if (e.key === "Escape" && state.expandedCardCode) {
-    e.preventDefault();
-    actions.closeSubtypeDrawer();
+  } else if (e.key === "Escape") {
+    const hoveredCards = window.matchMedia("(hover: none)").matches
+      ? []
+      : [
+          ...document.querySelectorAll(
+            ".tax-card.has-extra:not(.is-locked, .is-hover-suppressed):is(:hover, :has(:focus-visible))"
+          ),
+        ];
+    if (hoveredCards.length > 0) {
+      e.preventDefault();
+      for (const card of hoveredCards) {
+        card.classList.add("is-hover-suppressed");
+        if (card.querySelector(".tax-card-extra")?.contains(document.activeElement)) {
+          card.querySelector('input[type="checkbox"]')?.focus({ preventScroll: true });
+        }
+      }
+    } else if (state.expandedCardCode) {
+      e.preventDefault();
+      actions.closeSubtypeDrawer();
+    }
   } else if (
     !e.ctrlKey &&
     !e.metaKey &&
     !e.altKey &&
     e.key === "Enter" &&
-    !actions.isBoundariesOpen?.() &&
     !isNativeEnterControl(active)
   ) {
     e.preventDefault();

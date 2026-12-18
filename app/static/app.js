@@ -7,12 +7,12 @@ import { initAccessibleValidation } from "/static/form_validation.js";
 import { createInlinePhotoController } from "/static/photo_stage.js";
 import { createQueueSettingsController } from "/static/queue_settings.js";
 import { initVerticalSplitter } from "/static/splitter.js";
-import { createBoundariesPopoverController } from "/static/subtype_drawer.js";
 import { buildDynamicTabs, renderRulesModal, renderStage0Tab } from "/static/taxonomy_ui.js";
 import { fetchJson, initThemeControls, storageGet, storageRemove, storageSet } from "/static/theme.js";
 import { createToastManager } from "/static/toast.js";
 import { clearUrlState, readUrlState, syncUrlState } from "/static/url_state.js";
 import { createWorkspaceController } from "/static/workspace.js";
+import { syncExamplesDisplay } from "/static/workspace_events.js";
 import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
 
 const state = createAppState();
@@ -23,6 +23,7 @@ const zoomCtrl = createZoomController({
   dialog: els.lightboxDialog,
   title: els.lightboxTitle,
   img: els.lightboxImg,
+  licenseEl: els.lightboxLicense,
   viewport: els.zoomViewport,
   zoomOutBtn: els.zoomOutBtn,
   zoomInBtn: els.zoomInBtn,
@@ -42,13 +43,11 @@ let workspace = null;
 const crossRefs = createCrossRefController(state, els.classHovercard, (code) => {
   workspace?.jumpToClassCode(code, false);
 });
-const boundariesPop = createBoundariesPopoverController(els.boundariesPopover, crossRefs);
 
 let queueSettings = null;
 workspace = createWorkspaceController(state, els, {
   zoomCtrl,
   photoStage,
-  boundariesPop,
   toast,
   crossRefs,
   hooks: { openQueueSettings: () => queueSettings?.open() },
@@ -69,7 +68,10 @@ function showEntryView() {
   state.tabBeforeSearch = null;
   photoStage.setEnabled(false);
   els.activePhoto.removeAttribute("src");
-  boundariesPop.hide();
+  if (els.activePhotoLicense) {
+    els.activePhotoLicense.textContent = "";
+    els.activePhotoLicense.hidden = true;
+  }
   document.title = "Rural EU Image Labeler";
   els.tutorialBanner.hidden = true;
   els.workspaceView.hidden = true;
@@ -123,13 +125,12 @@ function hydrateTaxonomyState(data) {
       workspace.markDirty();
       workspace.refreshTaxonomyViews();
     },
-    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
+    onZoomImage: (url, caption, licenseInfo) => zoomCtrl.open(url, caption, licenseInfo),
   });
   workspace.mountTaxonomyPanels();
   workspace.mountSummaryPanel();
   renderRulesModal(state, els, crossRefs);
-  els.examplesSwitch.checked = state.showExamples;
-  els.annotationForm.classList.toggle("hide-examples", !state.showExamples);
+  syncExamplesDisplay(state, els);
 }
 
 function applyTutorialChrome(isTutorial) {

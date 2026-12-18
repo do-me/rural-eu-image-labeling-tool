@@ -132,6 +132,7 @@ def _format_queue_images(
             "slot_order": im.get("slot_order", im["seq"]),
             "blind_id": im["blind_id"],
             "batch": im["batch"],
+            "license_info": im.get("license_info") or "",
             "url": f"/api/campaigns/{campaign_id}/images/{quote(im['image_id'], safe='')}",
         }
         for im in images

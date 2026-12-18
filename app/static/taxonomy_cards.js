@@ -1,7 +1,12 @@
-// Zero-CLS Layer-1 taxonomy cards: build DOM once, update in place, positive-only cards & search,
-// on-demand Boundaries popover, large full-width exemplars, and reserved subtype chip bar
+// Zero-CLS Layer-1 taxonomy cards: build DOM once, update in place, positive-only view & search,
+// foreground hover expansion for exclusions/anchors, full-width exemplars, and reserved subtype bar
 
 import { getSubtypeLabel } from "/static/subtype_drawer.js";
+import {
+  buildPositiveSearchHaystack,
+  matchesSearchTokens,
+  tokenizeSearchQuery,
+} from "/static/taxonomy_search.js";
 import { getAxisDisplayTitle, getSelectedRadio } from "/static/taxonomy_ui.js";
 
 function createConfidenceSlot(lbl, idPrefix, onCertaintyChange) {
@@ -54,7 +59,7 @@ function buildExemplarStrip(lbl, exItems, onZoomImage) {
     btn.setAttribute("aria-label", `Zoom example image for ${caption}`);
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      onZoomImage(url, caption);
+      onZoomImage(url, caption, ex);
     });
     const img = document.createElement("img");
     img.src = url;
@@ -89,33 +94,58 @@ function buildReservedSubtypesBar(lbl, idPrefix, onToggleExpand) {
   return { bar, chipsWrap, toggleBtn };
 }
 
-function buildPositiveSearchHaystack(lbl) {
-  // Search strictly positive descriptors (never exclude_bullets, full definition, or type_unclear)
-  const positiveSubs = (lbl.subtypes || []).filter((s) => s !== "type_unclear");
-  const positiveSubLabels = Object.entries(lbl.subtype_labels || {})
-    .filter(([k]) => k !== "type_unclear")
-    .map(([, v]) => v);
-  return [
-    lbl.code,
-    lbl.label,
-    lbl.summary || "",
-    ...(lbl.include_bullets || []),
-    ...positiveSubs,
-    ...positiveSubLabels,
-    ...(lbl.regional_anchors || []),
-  ]
-    .join(" ")
-    .toLowerCase();
+function buildExtraHoverDrawer(lbl, crossRefs) {
+  const outer = document.createElement("div");
+  outer.className = "tax-card-extra";
+  outer.setAttribute("role", "region");
+  outer.setAttribute("aria-label", `Exclusions and boundary rules for ${lbl.label}`);
+
+  const inner = document.createElement("div");
+  inner.className = "tax-card-extra-inner";
+  const pad = document.createElement("div");
+  pad.className = "tax-card-extra-pad";
+
+  if (lbl.exclude_bullets?.length) {
+    const heading = document.createElement("div");
+    heading.className = "tax-extra-heading";
+    heading.textContent = "Do not use / exclude:";
+    const ul = document.createElement("ul");
+    ul.className = "card-bullets is-exclude";
+    for (const item of lbl.exclude_bullets) {
+      const li = document.createElement("li");
+      crossRefs.renderRichText(li, item, lbl.code);
+      ul.appendChild(li);
+    }
+    pad.append(heading, ul);
+  }
+
+  if (lbl.regional_anchors?.length) {
+    const heading = document.createElement("div");
+    heading.className = "tax-extra-heading";
+    heading.textContent = "Regional craft examples across Europe:";
+    const ul = document.createElement("ul");
+    ul.className = "card-bullets is-neutral";
+    for (const anchor of lbl.regional_anchors) {
+      const li = document.createElement("li");
+      li.textContent = anchor;
+      ul.appendChild(li);
+    }
+    pad.append(heading, ul);
+  }
+
+  inner.appendChild(pad);
+  outer.appendChild(inner);
+  return outer;
 }
 
 function buildClassCardNode(lbl, idPrefix, state, callbacks, crossRefs) {
   const reqSub = state.requiredSubtypeParents.has(lbl.code);
   const hasSubtypes = Boolean(lbl.subtypes?.length);
-  const hasBoundaries = Boolean(lbl.exclude_bullets?.length || lbl.regional_anchors?.length);
+  const hasExtra = Boolean(lbl.exclude_bullets?.length || lbl.regional_anchors?.length);
   const exItems = state.exemplars?.[lbl.code] || [];
 
   const card = document.createElement("article");
-  card.className = "tax-card";
+  card.className = hasExtra ? "tax-card has-extra" : "tax-card";
   card.dataset.cardCode = lbl.code;
 
   const top = document.createElement("div");
@@ -136,31 +166,17 @@ function buildClassCardNode(lbl, idPrefix, state, callbacks, crossRefs) {
   const codePill = document.createElement("span");
   codePill.className = "tax-code";
   codePill.textContent = lbl.code;
-  head.append(codePill, document.createTextNode(lbl.label));
+  head.append(codePill, document.createTextNode(` ${lbl.label}`));
   if (reqSub) {
     const reqBadge = document.createElement("span");
     reqBadge.className = "req-pill";
     reqBadge.textContent = "Subtype required";
-    head.appendChild(reqBadge);
+    head.append(document.createTextNode(" "), reqBadge);
   }
   labelEl.appendChild(head);
 
   const actionsWrap = document.createElement("div");
   actionsWrap.className = "tax-card-actions";
-  if (hasBoundaries) {
-    const bBtn = document.createElement("button");
-    bBtn.type = "button";
-    bBtn.className = "btn-boundaries";
-    bBtn.textContent = "?";
-    bBtn.setAttribute("aria-label", `Exclusions and boundaries for ${lbl.label}`);
-    bBtn.setAttribute("aria-expanded", "false");
-    bBtn.title = "View exclusions & boundary rules";
-    bBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      callbacks.onOpenBoundaries(bBtn, lbl);
-    });
-    actionsWrap.appendChild(bBtn);
-  }
   const certSelect = createConfidenceSlot(lbl, idPrefix, callbacks.onCertaintyChange);
   actionsWrap.appendChild(certSelect);
 
@@ -175,6 +191,14 @@ function buildClassCardNode(lbl, idPrefix, state, callbacks, crossRefs) {
   if (hasSubtypes) {
     subtypeBar = buildReservedSubtypesBar(lbl, idPrefix, callbacks.onToggleExpand);
     card.appendChild(subtypeBar.bar);
+  }
+
+  if (hasExtra) {
+    card.appendChild(buildExtraHoverDrawer(lbl, crossRefs));
+    card.addEventListener("pointerleave", () => card.classList.remove("is-hover-suppressed"));
+    card.addEventListener("focusout", (e) => {
+      if (!card.contains(e.relatedTarget)) card.classList.remove("is-hover-suppressed");
+    });
   }
 
   return {
@@ -338,7 +362,7 @@ function syncHeaderTabBadges(state, els, codedAxesCount, totalClasses) {
 export function syncTaxonomyPanels(state, els, searchQuery) {
   const dom = state.taxonomyDom;
   if (!dom) return;
-  const q = String(searchQuery || "").trim().toLowerCase();
+  const qTokens = tokenizeSearchQuery(searchQuery);
   const allowedSubset = state.restrictedGates.get(getSelectedRadio("stage0_usability")) || null;
   const readOnly = Boolean(state.tutorialMode);
 
@@ -352,7 +376,7 @@ export function syncTaxonomyPanels(state, els, searchQuery) {
     let checkedCount = 0;
 
     grp.axisRefs.forEach((ref, i) => {
-      const visible = !q || ref.searchHay.includes(q);
+      const visible = matchesSearchTokens(ref.searchHay, qTokens);
       if (visible) axisMatches += 1;
       if (state.selected.has(ref.code)) checkedCount += 1;
       syncCardNode(ref, state, allowedSubset, readOnly, visible);
@@ -386,8 +410,10 @@ export function syncTaxonomyPanels(state, els, searchQuery) {
     dom.allEmptyNote.textContent = `No taxonomy classes match "${searchQuery.trim()}".`;
   }
   if (els.searchMatchBadge) {
-    els.searchMatchBadge.hidden = !q;
-    if (q) els.searchMatchBadge.textContent = `${totalMatches} match${totalMatches === 1 ? "" : "es"}`;
+    els.searchMatchBadge.hidden = qTokens.length === 0;
+    if (qTokens.length > 0) {
+      els.searchMatchBadge.textContent = `${totalMatches} match${totalMatches === 1 ? "" : "es"}`;
+    }
   }
   syncHeaderTabBadges(state, els, codedAxesCount, totalClasses);
 }

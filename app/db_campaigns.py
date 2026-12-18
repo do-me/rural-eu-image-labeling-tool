@@ -42,8 +42,8 @@ def create_campaign(
         )
         conn.executemany(
             "INSERT INTO campaign_images (id, campaign_id, seq, blind_id, original_filename, "
-            "stored_relpath, batch, requires_double_annotation, priority, sha256, width, height, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stored_relpath, batch, requires_double_annotation, priority, license_info, sha256, width, height, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 (
                     im["id"],
@@ -55,6 +55,7 @@ def create_campaign(
                     int(im.get("batch", 1)),
                     1 if im.get("requires_double_annotation") else 0,
                     float(im.get("priority", 0.0)),
+                    str(im.get("license_info") or "")[:240],
                     im["sha256"],
                     int(im.get("width", 0)),
                     int(im.get("height", 0)),
@@ -186,7 +187,7 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
         rows = conn.execute(
             "SELECT id, seq, blind_id, original_filename, stored_relpath, batch, "
-            "requires_double_annotation, priority, width, height FROM campaign_images "
+            "requires_double_annotation, priority, license_info, width, height FROM campaign_images "
             "WHERE campaign_id = ? ORDER BY seq ASC",
             (campaign_id,),
         ).fetchall()
@@ -200,6 +201,7 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
             "batch": int(r["batch"]),
             "requires_double_annotation": bool(r["requires_double_annotation"]),
             "priority": float(r["priority"]),
+            "license_info": str(r["license_info"] or ""),
             "width": int(r["width"]),
             "height": int(r["height"]),
         }

@@ -1,4 +1,4 @@
-// Docked zero-CLS subtype picker drawer (in-place sync) and on-demand Boundaries popover
+// Docked zero-CLS subtype picker drawer (in-place sync preserves scroll & thumbnails)
 
 export function getSubtypeLabel(lbl, slug) {
   if (lbl?.subtype_labels?.[slug]) return lbl.subtype_labels[slug];
@@ -27,7 +27,7 @@ function buildSubtypeTile(lbl, subSlug, state, callbacks) {
     thumbBtn.setAttribute("aria-label", `Zoom example for ${cap}`);
     thumbBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      callbacks.onZoomImage(url, cap);
+      callbacks.onZoomImage(url, cap, subEx);
     });
     const img = document.createElement("img");
     img.src = url;
@@ -154,154 +154,4 @@ export function renderSubtypeDrawer(state, els, callbacks) {
   }
   drawer.appendChild(grid);
   syncSubtypeDrawerTiles(drawer, entry, readOnly);
-}
-
-function populateBoundariesContent(popoverEl, lbl, crossRefs, hide) {
-  popoverEl.textContent = "";
-
-  const head = document.createElement("div");
-  head.className = "boundaries-pop-head";
-  const title = document.createElement("strong");
-  title.textContent = `${lbl.code} ${lbl.label}: boundaries & exclusions`;
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.className = "btn-icon-remove";
-  closeBtn.setAttribute("aria-label", "Close boundaries");
-  closeBtn.textContent = "\u00d7";
-  closeBtn.addEventListener("click", () => hide(true));
-  head.append(title, closeBtn);
-  popoverEl.appendChild(head);
-
-  if (lbl.exclude_bullets?.length) {
-    const lblEx = document.createElement("div");
-    lblEx.className = "boundaries-pop-sub";
-    lblEx.textContent = "Do not use / exclude:";
-    const ul = document.createElement("ul");
-    ul.className = "card-bullets is-exclude";
-    for (const item of lbl.exclude_bullets) {
-      const li = document.createElement("li");
-      crossRefs.renderRichText(li, item, lbl.code);
-      ul.appendChild(li);
-    }
-    popoverEl.append(lblEx, ul);
-  }
-
-  if (lbl.regional_anchors?.length) {
-    const lblReg = document.createElement("div");
-    lblReg.className = "boundaries-pop-sub";
-    lblReg.textContent = "Regional craft examples across Europe (6 macro-regions):";
-    const ul = document.createElement("ul");
-    ul.className = "card-bullets is-neutral";
-    for (const anchor of lbl.regional_anchors) {
-      const li = document.createElement("li");
-      li.textContent = anchor;
-      ul.appendChild(li);
-    }
-    popoverEl.append(lblReg, ul);
-  }
-  return closeBtn;
-}
-
-function positionPopoverNear(popoverEl, trigger) {
-  popoverEl.style.insetBlockStart = "0px";
-  popoverEl.style.insetInlineStart = "0px";
-  const rect = trigger.getBoundingClientRect();
-  const pad = 12;
-  const maxW = Math.min(400, window.innerWidth - pad * 2);
-  popoverEl.style.maxInlineSize = `${maxW}px`;
-  const box = popoverEl.getBoundingClientRect();
-  const h = box.height || 180;
-  const w = box.width || maxW;
-  let top = rect.bottom + 8;
-  if (top + h > window.innerHeight - pad) top = Math.max(pad, rect.top - h - 8);
-  const left = Math.max(pad, Math.min(rect.left, window.innerWidth - w - pad));
-  popoverEl.style.insetBlockStart = `${Math.round(top)}px`;
-  popoverEl.style.insetInlineStart = `${Math.round(left)}px`;
-}
-
-export function createBoundariesPopoverController(popoverEl, crossRefs) {
-  let activeTrigger = null;
-  let closedTrigger = null;
-  let closedAt = 0;
-
-  function isOpen() {
-    if (!popoverEl || popoverEl.hidden) return false;
-    if (typeof popoverEl.matches === "function" && typeof popoverEl.showPopover === "function") {
-      try {
-        return popoverEl.matches(":popover-open");
-      } catch {
-        return !popoverEl.hidden;
-      }
-    }
-    return true;
-  }
-
-  function clearTriggerState(restoreFocus = false) {
-    const prev = activeTrigger;
-    if (prev) {
-      prev.setAttribute("aria-expanded", "false");
-      closedTrigger = prev;
-      closedAt = Date.now();
-      activeTrigger = null;
-      if (restoreFocus) prev.focus({ preventScroll: true });
-    }
-  }
-
-  function hide(restoreFocus = false) {
-    if (!popoverEl) return;
-    popoverEl.hidden = true;
-    if (typeof popoverEl.hidePopover === "function") {
-      try {
-        if (popoverEl.matches(":popover-open")) popoverEl.hidePopover();
-      } catch {
-        // Ignore if popover API unsupported
-      }
-    }
-    clearTriggerState(restoreFocus);
-  }
-
-  function openFor(trigger, lbl) {
-    if (!popoverEl || !lbl) return;
-    // Toggle closed cleanly when re-clicking the same ? button (handles auto light-dismiss on pointerdown)
-    if (activeTrigger === trigger || (closedTrigger === trigger && Date.now() - closedAt < 250)) {
-      closedTrigger = null;
-      hide(true);
-      return;
-    }
-    clearTriggerState(false);
-    const closeBtn = populateBoundariesContent(popoverEl, lbl, crossRefs, hide);
-    activeTrigger = trigger;
-    trigger.setAttribute("aria-expanded", "true");
-    popoverEl.hidden = false;
-    popoverEl.scrollTop = 0;
-    if (typeof popoverEl.showPopover === "function") {
-      try {
-        if (!popoverEl.matches(":popover-open")) popoverEl.showPopover();
-      } catch {
-        // Fallback to fixed positioning
-      }
-    }
-    positionPopoverNear(popoverEl, trigger);
-    closeBtn.focus({ preventScroll: true });
-  }
-
-  popoverEl?.addEventListener("toggle", (e) => {
-    if (e.newState === "closed") {
-      popoverEl.hidden = true;
-      clearTriggerState(false);
-    }
-  });
-  window.addEventListener(
-    "scroll",
-    (e) => {
-      if (isOpen() && e.target !== popoverEl && !popoverEl.contains(e.target)) hide(false);
-    },
-    { capture: true, passive: true }
-  );
-  document.addEventListener("pointerdown", (e) => {
-    if (typeof popoverEl?.showPopover === "function" || !isOpen()) return;
-    if (!popoverEl.contains(e.target) && e.target !== activeTrigger) hide(false);
-  });
-
-  return { openFor, hide, isOpen };
 }

@@ -100,7 +100,6 @@ function restoreSubtoggleFocus(state, code) {
 
 function makeTabSelectHooks(ctx, syncOnDrawerClose = true) {
   return {
-    hideBoundaries: () => ctx.boundariesPop?.hide(false),
     onDrawerClosed: syncOnDrawerClose ? () => refreshTaxonomyViews(ctx) : null,
   };
 }
@@ -114,7 +113,7 @@ function preserveFocus(fn) {
 }
 
 function mountTaxonomyPanels(ctx) {
-  const { state, els, zoomCtrl, boundariesPop, crossRefs } = ctx;
+  const { state, els, zoomCtrl, crossRefs } = ctx;
   const callbacks = {
     onFeatureToggle: (code, checked, cbId) => handleFeatureToggle(ctx, code, checked, cbId),
     onCertaintyChange: (code, certainty) => {
@@ -129,8 +128,7 @@ function mountTaxonomyPanels(ctx) {
       state.expandedCardCode = state.expandedCardCode === code ? null : code;
       refreshTaxonomyViews(ctx);
     },
-    onOpenBoundaries: (triggerBtn, lbl) => boundariesPop.openFor(triggerBtn, lbl),
-    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
+    onZoomImage: (url, caption, licenseInfo) => zoomCtrl.open(url, caption, licenseInfo),
   };
   buildTaxonomyPanels(state, els, callbacks, crossRefs);
 }
@@ -178,7 +176,7 @@ function refreshTaxonomyViews(ctx) {
       refreshTaxonomyViews(ctx);
       restoreSubtoggleFocus(state, closedCode);
     },
-    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
+    onZoomImage: (url, caption, licenseInfo) => zoomCtrl.open(url, caption, licenseInfo),
   });
   refreshSummary();
 }
@@ -358,13 +356,12 @@ async function confirmLeaveOrFlush(ctx) {
 }
 
 export function createWorkspaceController(state, els, deps) {
-  const { zoomCtrl, photoStage, boundariesPop, toast, crossRefs, hooks = {} } = deps;
+  const { zoomCtrl, photoStage, toast, crossRefs, hooks = {} } = deps;
   const ctx = {
     state,
     els,
     zoomCtrl,
     photoStage,
-    boundariesPop,
     toast,
     crossRefs,
     hooks,
@@ -388,8 +385,6 @@ export function createWorkspaceController(state, els, deps) {
     flushAutoSave: () => ctx.autoSave.flush(),
     flushBeacon: () => ctx.autoSave.flushBeacon(),
     hideBanner: () => toast.hide(),
-    hideBoundaries: (restoreFocus = false) => boundariesPop.hide(restoreFocus),
-    isBoundariesOpen: () => boundariesPop.isOpen(),
     jumpToClassCode: (code, expand) => jumpToClassCode(ctx, code, expand, refreshTaxonomyViews),
     markDirty: (delayMs) => ctx.markDirty(delayMs),
     markClearedNotSaved() {

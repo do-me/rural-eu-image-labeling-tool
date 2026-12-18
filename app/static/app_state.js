@@ -3,6 +3,10 @@
 import { storageGet } from "/static/theme.js";
 
 export function createAppState() {
+  const rawCount = Number.parseInt(storageGet(localStorage, "rl_examples_count") || "3", 10);
+  const examplesCount = Number.isFinite(rawCount) ? Math.max(0, Math.min(3, rawCount)) : 3;
+  const storedShow = storageGet(localStorage, "rl_show_examples");
+  const showExamples = examplesCount > 0 && storedShow !== "false";
   return {
     campaigns: [],
     pendingLookup: null,
@@ -36,7 +40,9 @@ export function createAppState() {
     visitedTabs: new Set(["stage0"]),
     omissionNudgeDismissedFor: null,
     activeTab: "stage0",
-    showExamples: storageGet(localStorage, "rl_show_examples") !== "false",
+    showExamples,
+    examplesCount,
+    lastNonZeroExamplesCount: examplesCount > 0 ? examplesCount : 3,
     imageOpenedAt: Date.now(),
     saving: false,
     dirty: false,
@@ -50,7 +56,7 @@ export function createAppState() {
 }
 
 const DOM_IDS = [
-  "toastRegion", "toastLiveRegion", "classHovercard", "boundariesPopover",
+  "toastRegion", "toastLiveRegion", "classHovercard",
   "entryView", "workspaceView", "entryForm", "entryError",
   "entryTutorialTopBtn", "entryTutorialBtn", "labelerNameInput",
   "campaignPickerGroup", "entryCampaignSelect", "quotaFieldGroup",
@@ -67,14 +73,14 @@ const DOM_IDS = [
   "addMoreSubmitBtn", "addAllRemainingBtn", "releaseHint",
   "releaseUnfinishedBtn", "blindIdBadge", "savedBadge", "prevBtn",
   "nextBtn", "photoZoomOutBtn", "photoZoomResetBtn", "photoZoomInBtn",
-  "activePhotoViewport", "activePhoto", "annotationForm",
-  "axesSummaryText", "autosavePill", "examplesSwitch",
+  "activePhotoViewport", "activePhoto", "activePhotoLicense", "annotationForm",
+  "axesSummaryText", "autosavePill", "examplesCountInput", "examplesSwitch",
   "taxonomySearchBar", "taxonomySearch", "searchMatchBadge",
   "axisTablist", "tabPanelsHost", "layer1ScrollArea", "subtypeDrawer",
   "closeupLockNotice", "prevAxisBtn", "nextAxisBtn", "resetBtn",
   "saveStayBtn", "saveNextBtn", "rulesDialog", "rulesList",
-  "lightboxDialog", "lightboxTitle", "lightboxImg", "zoomViewport",
-  "zoomOutBtn", "zoomInBtn", "zoomResetBtn", "zoomReadout",
+  "lightboxDialog", "lightboxTitle", "lightboxImg", "lightboxLicense",
+  "zoomViewport", "zoomOutBtn", "zoomInBtn", "zoomResetBtn", "zoomReadout",
 ];
 
 export function collectDomElements() {

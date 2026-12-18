@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS campaign_images (
     batch INTEGER NOT NULL DEFAULT 1,
     requires_double_annotation INTEGER NOT NULL DEFAULT 0,
     priority REAL NOT NULL DEFAULT 0.0,
+    license_info TEXT NOT NULL DEFAULT '',
     sha256 TEXT NOT NULL,
     width INTEGER NOT NULL DEFAULT 0,
     height INTEGER NOT NULL DEFAULT 0,
@@ -158,6 +159,10 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     if "priority" not in img_cols:
         conn.execute(
             "ALTER TABLE campaign_images ADD COLUMN priority REAL NOT NULL DEFAULT 0.0"
+        )
+    if "license_info" not in img_cols:
+        conn.execute(
+            "ALTER TABLE campaign_images ADD COLUMN license_info TEXT NOT NULL DEFAULT ''"
         )
     # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(

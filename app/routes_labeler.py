@@ -391,7 +391,7 @@ def _register_annotation_and_media_routes(
         target = (base_dir / filename).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Exemplar not found.")
-        return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
+        return FileResponse(target, headers={"Cache-Control": "public, no-cache"})
 
     @router.get("/api/tutorial")
     def get_tutorial() -> dict[str, Any]:
@@ -414,7 +414,7 @@ def _register_annotation_and_media_routes(
         target = (base_dir / filename).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Tutorial image not found.")
-        return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
+        return FileResponse(target, headers={"Cache-Control": "public, no-cache"})
 
 
 def build_labeler_router(cfg: Settings, db: Database) -> APIRouter:

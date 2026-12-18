@@ -1428,7 +1428,7 @@
 
   .tablist-wrap {
     margin-inline: -0.85rem;
-    padding-inline: 0.85rem;
+    padding-inline: 0.4rem;
     border-block-start: 1px solid var(--border);
   }
 
@@ -1436,7 +1436,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    gap: 0.04rem 0.06rem;
+    gap: 0.04rem 0.04rem;
   }
 
   .axis-tab {
@@ -1445,13 +1445,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.22rem;
-    padding: 0.44rem 0.34rem;
+    gap: 0.18rem;
+    padding: 0.42rem 0.24rem;
     border: 0;
     background: transparent;
     color: var(--muted);
     font: inherit;
-    font-size: 0.735rem;
+    font-size: 0.715rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -1482,10 +1482,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 1.12rem;
-    block-size: 1.12rem;
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 750;
     background: var(--surface-alt);
     border: 1px solid var(--border);

@@ -15,10 +15,22 @@ export function getEnabledTabOrder(state) {
   return getTabOrder(state).filter((k) => !document.getElementById(`tab-${k}`)?.disabled);
 }
 
-export function selectTab(state, els, tabKey, shouldScrollTab = true) {
+export function selectTab(state, els, tabKey, shouldScrollTab = true, hooks = null) {
   const key = String(tabKey);
   const targetTabBtn = document.getElementById(`tab-${key}`);
   if (!document.getElementById(`panel-${key}`) || targetTabBtn?.disabled) return;
+  const prevTab = state.activeTab;
+  hooks?.hideBoundaries?.();
+
+  let closedDrawer = false;
+  if (state.expandedCardCode) {
+    const expMeta = state.labelIndex.get(state.expandedCardCode);
+    if (key !== "all" && key !== String(expMeta?._axisIdx)) {
+      state.expandedCardCode = null;
+      closedDrawer = true;
+    }
+  }
+
   state.activeTab = key;
   if (state.visitedTabs) {
     if (key === "all") {
@@ -38,7 +50,19 @@ export function selectTab(state, els, tabKey, shouldScrollTab = true) {
     if (panel) panel.hidden = isActive ? false : "until-found";
     if (isActive && shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-  els.layer1ScrollArea.scrollTop = 0;
+  if (prevTab !== key) els.layer1ScrollArea.scrollTop = 0;
+  if (closedDrawer) {
+    if (hooks?.onDrawerClosed) {
+      hooks.onDrawerClosed();
+    } else if (els.subtypeDrawer) {
+      els.subtypeDrawer.hidden = true;
+      els.subtypeDrawer.dataset.code = "";
+      els.subtypeDrawer.textContent = "";
+    }
+  }
+  if (els.subtypeDrawer) {
+    els.subtypeDrawer.classList.toggle("is-tab-hidden", key === "stage0" || key === "summary");
+  }
   const order = getEnabledTabOrder(state);
   const pos = order.indexOf(key);
   els.prevAxisBtn.disabled = key !== "all" && pos <= 0;
@@ -72,16 +96,23 @@ export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyView
   const meta = state.labelIndex.get(code);
   if (!meta) return;
   if (els.rulesDialog.open) els.rulesDialog.close();
+  ctx.boundariesPop?.hide();
   if (state.exclusiveFallbackCodes?.has(code)) {
-    selectTab(state, els, "summary");
+    selectTab(state, els, "summary", true, {
+      hideBoundaries: () => ctx.boundariesPop?.hide(false),
+      onDrawerClosed: () => refreshTaxonomyViews(ctx),
+    });
     els.qa00FooterBtn?.focus();
     return;
   }
   if (document.getElementById(`tab-${meta._axisIdx}`)?.disabled) {
-    ctx.toast.show("Switch Scene & View to an outdoor scene to view Layer 1 feature cards.", "ok");
+    ctx.toast.show("Switch Scene & View to an outdoor scene to view Layer 1 feature cards.", "info");
     return;
   }
-  if (els.taxonomySearch.value.trim()) els.taxonomySearch.value = "";
+  if (els.taxonomySearch.value.trim()) {
+    els.taxonomySearch.value = "";
+    state.tabBeforeSearch = null;
+  }
   if (expandIfSubtypes && state.selected.has(code) && meta.subtypes?.length) {
     state.expandedCardCode = code;
   }
@@ -132,18 +163,22 @@ function renderViewerHeaderAndImage(ctx, item, saved) {
 
   els.activePhoto.onerror = () => {
     if (state.filtered[state.currentIndex]?.image_id === item.image_id) {
+      ctx.photoStage?.setEnabled(false);
       toast.show(`Image ${item.blind_id} failed to load. Check server connection and retry.`, "err");
     }
   };
-  els.activePhoto.src = item.url;
+  if (els.activePhoto.getAttribute("src") !== item.url) {
+    els.activePhoto.style.maxInlineSize = "";
+    els.activePhoto.style.maxBlockSize = "";
+    els.activePhoto.src = item.url;
+  }
   els.activePhoto.alt = `Rural European scene ${item.blind_id}`;
   document.title = isTutorial
     ? `Tutorial ${item.blind_id} - Rural EU Labeler`
     : `${item.blind_id} - ${state.campaign.name}`;
   els.prevBtn.disabled = state.currentIndex <= 0;
   els.nextBtn.disabled = state.currentIndex >= state.filtered.length - 1;
-  els.zoomBtn.disabled = false;
-  els.activePhotoBtn.disabled = false;
+  ctx.photoStage?.setEnabled(true);
   els.saveStayBtn.disabled = isTutorial;
   els.saveNextBtn.disabled = isTutorial;
 }
@@ -154,6 +189,9 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   updateProgressUI(state, els);
   if (state.filtered.length === 0) {
     setAutoSaveIndicator(els, "Auto-save on", "muted");
+    ctx.boundariesPop?.hide();
+    state.tabBeforeSearch = null;
+    ctx.photoStage?.setEnabled(false);
     resetEmptyWorkspace(state, els, () => hooks.refreshTaxonomyViews());
     syncUrlState(state);
     return;
@@ -161,8 +199,11 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
 
   const item = state.filtered[state.currentIndex];
   const isTutorial = Boolean(state.tutorialMode);
+  ctx.boundariesPop?.hide();
+  state.tabBeforeSearch = null;
   if (els.layer1ScrollArea) els.layer1ScrollArea.inert = false;
   if (els.axisTablist) els.axisTablist.inert = false;
+  if (els.taxonomySearchBar) els.taxonomySearchBar.inert = false;
   if (els.resetBtn) els.resetBtn.disabled = isTutorial;
   const saved = isTutorial ? item.annotation : state.savedByImageId[item.image_id];
   const draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);

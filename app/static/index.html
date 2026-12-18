@@ -15,6 +15,7 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Notifications" popover="manual"></div>
   <div id="toastLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
   <div id="classHovercard" class="class-hovercard" role="tooltip" popover="manual" hidden></div>
+  <div id="boundariesPopover" class="boundaries-popover" popover="auto" hidden></div>
 
   <section id="entryView" class="entry-shell" aria-labelledby="entryHeading">
     <div class="entry-topbar">
@@ -197,32 +198,38 @@
                 <path d="M7.5 4.5L13 10l-5.5 5.5"/>
               </svg>
             </button>
-            <button id="zoomBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom and pan photograph" title="Zoom and pan photograph">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="9" cy="9" r="5.5"/>
-                <path d="M13.2 13.2L17 17"/>
-                <path d="M9 6.5v5M6.5 9h5"/>
+            <span class="v-divider" aria-hidden="true"></span>
+            <button id="photoZoomOutBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom out photograph" title="Zoom out (-)">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 10h10"/>
+              </svg>
+            </button>
+            <button id="photoZoomResetBtn" type="button" class="btn btn-sm btn-secondary photo-zoom-readout" aria-label="Reset photograph zoom" title="Reset zoom (0)">100%</button>
+            <button id="photoZoomInBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom in photograph" title="Zoom in (+)">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M10 5v10M5 10h10"/>
               </svg>
             </button>
           </div>
         </div>
 
         <figure class="photo-stage">
-          <button
-            id="activePhotoBtn"
-            type="button"
-            class="photo-frame-btn"
-            aria-label="Inspect full photograph with zoom"
-            title="Click to inspect with zoom and pan"
+          <div
+            id="activePhotoViewport"
+            class="photo-viewport"
+            tabindex="0"
+            role="region"
+            aria-label="Interactive photograph viewer: scroll or double-click to zoom, drag or use arrow keys to pan"
           >
             <img
               id="activePhoto"
               alt="Rural European photograph awaiting annotation"
               fetchpriority="high"
+              draggable="false"
             >
-          </button>
+          </div>
           <figcaption class="photo-note">
-            Code only what is clearly visible in this photograph. Click the image to zoom and pan.
+            Code only what is clearly visible. Scroll or double-click photo to zoom in place; drag to pan.
           </figcaption>
         </figure>
       </section>
@@ -243,32 +250,17 @@
       <form id="annotationForm" class="right-pane" action="/api/annotations" method="POST" aria-labelledby="layer1-heading" novalidate>
         <div class="right-header">
           <div class="right-title-row">
-            <div>
-              <h2 id="layer1-heading">Annotation workspace</h2>
-              <p class="axis-overview-line">
-                <span id="axesSummaryText">Select Scene &amp; View, then review the 5 feature axes</span>
-                <span id="autosavePill" class="badge badge-muted" role="status" aria-live="polite">Auto-save on</span>
-              </p>
+            <div class="right-status-line">
+              <h2 id="layer1-heading" class="visually-hidden">Annotation workspace</h2>
+              <span id="axesSummaryText" class="meta-text">Select Scene &amp; View, then review the 5 feature axes</span>
+              <span id="autosavePill" class="badge badge-muted" role="status" aria-live="polite">Auto-save on</span>
             </div>
 
             <div class="right-tools">
               <label class="examples-switch-label" for="examplesSwitch">
-                <span>Show examples</span>
+                <span>Show example images</span>
                 <input id="examplesSwitch" type="checkbox" switch>
               </label>
-
-              <search class="inline-search">
-                <label for="taxonomySearch" class="visually-hidden">Filter classes</label>
-                <input
-                  id="taxonomySearch"
-                  name="taxonomy_search"
-                  type="search"
-                  placeholder="Search classes (solar, barn...)"
-                  autocorrect="off"
-                  autocapitalize="none"
-                  spellcheck="false"
-                >
-              </search>
             </div>
           </div>
 
@@ -281,20 +273,39 @@
           </div>
         </div>
 
+        <div id="taxonomySearchBar" class="taxonomy-search-bar">
+          <search class="centered-search">
+            <label for="taxonomySearch" class="visually-hidden">Search visible features</label>
+            <input
+              id="taxonomySearch"
+              name="taxonomy_search"
+              type="search"
+              placeholder="Search visible features across classes (e.g. solar, barn, orchard, hedge)..."
+              title="Focus search (/)"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            >
+            <span id="searchMatchBadge" class="badge badge-accent" hidden></span>
+          </search>
+        </div>
+
         <div id="layer1ScrollArea" class="axes-scroll">
           <div id="tabPanelsHost" class="panels-host"></div>
         </div>
 
+        <section id="subtypeDrawer" class="subtype-drawer" aria-label="Subtype selection" hidden></section>
+
         <div class="studio-footer">
           <div class="footer-nav-buttons">
-            <button id="prevAxisBtn" type="button" class="btn btn-sm btn-secondary">Prev tab</button>
-            <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary">Next tab</button>
+            <button id="prevAxisBtn" type="button" class="btn btn-sm btn-secondary" title="Previous tab (Shift+Enter)">Prev tab</button>
+            <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary" title="Next tab (Enter)">Next tab</button>
           </div>
 
           <div class="footer-buttons">
-            <button id="resetBtn" type="button" class="btn btn-sm btn-ghost">Reset</button>
-            <button id="saveStayBtn" type="button" class="btn btn-secondary">Confirm</button>
-            <button id="saveNextBtn" type="button" class="btn btn-primary">Confirm &amp; Next</button>
+            <button id="resetBtn" type="button" class="btn btn-sm btn-ghost" title="Clear current unsaved form">Reset</button>
+            <button id="saveStayBtn" type="button" class="btn btn-secondary" title="Confirm without advancing (Ctrl/Cmd+S)">Confirm</button>
+            <button id="saveNextBtn" type="button" class="btn btn-primary" title="Confirm and load next photo (Ctrl/Cmd+Enter)">Confirm &amp; Next</button>
           </div>
         </div>
       </form>
@@ -394,7 +405,7 @@
             <path d="M10 5v10M5 10h10"/>
           </svg>
         </button>
-        <button id="zoomResetBtn" type="button" class="btn btn-sm btn-secondary">Reset</button>
+        <button id="zoomResetBtn" type="button" class="btn btn-sm btn-secondary" title="Reset zoom (0)">Reset</button>
         <form method="dialog">
           <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
         </form>

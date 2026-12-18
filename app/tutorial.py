@@ -24,12 +24,16 @@ def load_tutorial_manifest() -> dict[str, Any]:
     return json.loads(TUTORIAL_MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def _manifest_has_subtypes(manifest_path: Path) -> bool:
+def _manifest_is_current(manifest_path: Path) -> bool:
     if not manifest_path.is_file():
         return False
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return isinstance(data, dict) and bool(data.get("_subtypes"))
+        return (
+            isinstance(data, dict)
+            and bool(data.get("_subtypes"))
+            and bool(data.get("_stage0"))
+        )
     except Exception:
         return False
 
@@ -37,7 +41,7 @@ def _manifest_has_subtypes(manifest_path: Path) -> bool:
 def resolve_exemplars_dir(configured_dir: Path) -> Path:
     cfg_manifest = configured_dir / "manifest.json"
     default_manifest = DEFAULT_EXEMPLARS_DIR / "manifest.json"
-    if _manifest_has_subtypes(cfg_manifest):
+    if _manifest_is_current(cfg_manifest):
         return configured_dir
     if default_manifest.is_file():
         return DEFAULT_EXEMPLARS_DIR

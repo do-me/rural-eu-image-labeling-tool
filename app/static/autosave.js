@@ -6,6 +6,7 @@ import {
   saveLocalDraft,
   validateAnnotationPayload,
 } from "/static/drafts.js";
+import { getAxisDisplayTitle } from "/static/taxonomy_ui.js";
 import { fetchJson, STAGE0_LABELS } from "/static/theme.js";
 
 const PILL_CLASS_MAP = {
@@ -136,8 +137,9 @@ async function postAnnotation(ctx, payload, meta, uiHooks) {
   return ok;
 }
 
-function checkUnvisitedAxisNudge(state, payload, sentImageId, uiHooks) {
+function checkUnvisitedAxisNudge(state, payload, sentImageId, alreadySubmitted, uiHooks) {
   if (
+    alreadySubmitted ||
     !state.requiresLayer1Gates.has(payload.stage0_usability) ||
     payload.labels.QA00 ||
     state.omissionNudgeDismissedFor === sentImageId ||
@@ -145,22 +147,22 @@ function checkUnvisitedAxisNudge(state, payload, sentImageId, uiHooks) {
   ) {
     return false;
   }
-  const missingAxes = [
-    { idx: "1", name: "Built" },
-    { idx: "3", name: "Condition" },
-  ].filter(
-    ({ idx }) =>
-      Number(idx) < (state.taxonomy?.axes?.length || 0) &&
-      !state.visitedTabs.has(idx) &&
-      !(state.taxonomy.axes[Number(idx)].labels || []).some((l) => state.selected.has(l.code))
-  );
+  const axes = state.taxonomy?.axes || [];
+  const missingAxes = ["1", "3"]
+    .filter(
+      (idx) =>
+        Number(idx) < axes.length &&
+        !state.visitedTabs.has(idx) &&
+        !(axes[Number(idx)].labels || []).some((l) => state.selected.has(l.code))
+    )
+    .map((idx) => ({ idx, name: getAxisDisplayTitle(axes[Number(idx)]) }));
   if (missingAxes.length === 0) return false;
   state.omissionNudgeDismissedFor = sentImageId;
   const first = missingAxes[0];
   const names = missingAxes.map((a) => a.name).join(" / ");
   uiHooks.showBanner(
     `Quick check: you haven't opened ${names} yet. Open ${first.name} or click Confirm again to submit anyway.`,
-    "err",
+    "info",
     { label: `Open ${first.name}`, onClick: () => uiHooks.selectTab(first.idx) }
   );
   return true;
@@ -220,16 +222,19 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const sentImageId = draftCheckPayload.image_id;
   const baseRevision = existing?.revision || 0;
 
+  const prevTab = state.activeTab;
   const tabSwitcher = isAuto ? () => {} : uiHooks.selectTab;
   const cardExpander = isAuto ? null : uiHooks.expandCard;
   const err = validateAnnotationPayload(draftCheckPayload, state, els, tabSwitcher, cardExpander);
   if (!isAuto && err) {
-    uiHooks.showBanner(err.msg, "err");
-    if (err.focusEl) err.focusEl.focus();
+    const wasRedirected = Boolean(err.targetTab && err.targetTab !== prevTab);
+    const toastMsg = wasRedirected ? err.redirectMsg || err.msg : err.msg;
+    uiHooks.showBanner(toastMsg, wasRedirected ? "info" : "err");
+    if (err.focusEl) err.focusEl.focus({ preventScroll: true });
     return false;
   }
 
-  if (!isAuto && checkUnvisitedAxisNudge(state, draftCheckPayload, sentImageId, uiHooks)) {
+  if (!isAuto && checkUnvisitedAxisNudge(state, draftCheckPayload, sentImageId, alreadySubmitted, uiHooks)) {
     return false;
   }
 

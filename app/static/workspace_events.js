@@ -1,19 +1,26 @@
-// Workspace DOM event bindings and keyboard shortcuts
+// Workspace DOM event bindings and IME-safe keyboard shortcuts
 
 import { clearLocalDraft } from "/static/drafts.js";
 import { setSelectedRadio } from "/static/taxonomy_ui.js";
 import { storageSet } from "/static/theme.js";
 import { getEnabledTabOrder } from "/static/workspace_nav.js";
 
-function bindViewerAndFilterControls(state, els, zoomCtrl, actions) {
-  const openZoom = () => {
-    const item = state.filtered[state.currentIndex];
-    if (item) zoomCtrl.open(item.url, item.blind_id);
-  };
-  els.zoomBtn.addEventListener("click", openZoom);
-  els.activePhotoBtn.addEventListener("click", openZoom);
-  els.openRulesBtn.addEventListener("click", () => els.rulesDialog.showModal());
+function stepEnabledTab(state, actions, delta) {
+  const order = getEnabledTabOrder(state);
+  if (order.length === 0) return;
+  if (state.activeTab === "all") {
+    actions.selectTab(delta > 0 ? "summary" : order[order.length - 2] || "stage0");
+    return;
+  }
+  const pos = order.indexOf(state.activeTab);
+  const nextPos = pos + delta;
+  if (pos >= 0 && nextPos >= 0 && nextPos < order.length) {
+    actions.selectTab(order[nextPos]);
+  }
+}
 
+function bindViewerAndFilterControls(state, els, actions) {
+  els.openRulesBtn.addEventListener("click", () => els.rulesDialog.showModal());
   els.prevBtn.addEventListener("click", () => actions.moveImage(-1));
   els.nextBtn.addEventListener("click", () => actions.moveImage(1));
 
@@ -33,35 +40,24 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     els.annotationForm.classList.toggle("hide-examples", !state.showExamples);
   });
 
-  els.prevAxisBtn.addEventListener("click", () => {
-    const order = getEnabledTabOrder(state);
-    if (state.activeTab === "all") {
-      actions.selectTab(order[order.length - 2] || "stage0");
-      return;
-    }
-    const pos = order.indexOf(state.activeTab);
-    if (pos > 0) actions.selectTab(order[pos - 1]);
-  });
-
-  els.nextAxisBtn.addEventListener("click", () => {
-    const order = getEnabledTabOrder(state);
-    if (state.activeTab === "all") {
-      actions.selectTab("summary");
-      return;
-    }
-    const pos = order.indexOf(state.activeTab);
-    if (pos >= 0 && pos < order.length - 1) actions.selectTab(order[pos + 1]);
-  });
+  els.prevAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, -1));
+  els.nextAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, 1));
 
   els.taxonomySearch.addEventListener("input", () => {
+    const q = els.taxonomySearch.value.trim();
     actions.refreshTaxonomyViews();
     const allDisabled = Boolean(document.getElementById("tab-all")?.disabled);
-    if (!allDisabled && els.taxonomySearch.value.trim().length > 0 && state.activeTab !== "all") {
+    if (!allDisabled && q.length > 0 && state.activeTab !== "all") {
+      state.tabBeforeSearch = state.activeTab;
       actions.selectTab("all", false);
+    } else if (q.length === 0) {
+      const prev = state.tabBeforeSearch;
+      state.tabBeforeSearch = null;
+      if (state.activeTab === "all" && prev) actions.selectTab(prev, false);
     }
   });
   els.taxonomySearch.addEventListener("keydown", (e) => {
-    if (!e.isComposing && e.key === "Enter") e.preventDefault();
+    if (!e.isComposing && e.keyCode !== 229 && e.key === "Enter") e.preventDefault();
   });
 
   els.resetBtn.addEventListener("click", () => {
@@ -83,7 +79,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     if (els.notesInput) els.notesInput.value = "";
     actions.markClearedNotSaved();
     actions.applyStage0Locking();
-    actions.showBanner("Cleared current form (not saved yet).", "ok");
+    actions.showBanner("Cleared current form (not saved yet).", "info");
   });
 
   els.saveStayBtn.addEventListener("click", () => actions.saveAnnotation(false));
@@ -97,10 +93,105 @@ function isTextEditingControl(el) {
   return el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "reset"].includes(el.type);
 }
 
-function bindGlobalShortcuts(state, els, actions) {
+function isNativeEnterControl(el) {
+  if (!el) return false;
+  if (isTextEditingControl(el)) return true;
+  return ["BUTTON", "A", "SUMMARY"].includes(el.tagName);
+}
+
+function handleAltShortcut(e, state, actions) {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return false;
+  if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    actions.moveImage(-1);
+    return true;
+  }
+  if (e.key === "ArrowRight") {
+    e.preventDefault();
+    actions.moveImage(1);
+    return true;
+  }
+  if (e.code === "Digit0" || e.key === "0") {
+    e.preventDefault();
+    actions.selectTab("stage0");
+    return true;
+  }
+  const digit = /^Digit([1-5])$/.exec(e.code)?.[1] ?? (["1", "2", "3", "4", "5"].includes(e.key) ? e.key : null);
+  if (digit) {
+    const idx = Number(digit) - 1;
+    if (state.taxonomy && idx < state.taxonomy.axes.length) {
+      e.preventDefault();
+      actions.selectTab(String(idx));
+    }
+    return true;
+  }
+  if (e.code === "KeyS" || e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    actions.selectTab("summary");
+    return true;
+  }
+  return false;
+}
+
+function handleGlobalKeydown(e, state, els, photoStage, actions) {
+  const active = document.activeElement;
+  const inTextInput = isTextEditingControl(active);
+
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !state.tutorialMode) {
+    e.preventDefault();
+    actions.saveAnnotation(true);
+  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !state.tutorialMode) {
+    e.preventDefault();
+    actions.saveAnnotation(false);
+  } else if (e.key === "Escape" && actions.isBoundariesOpen?.()) {
+    e.preventDefault();
+    actions.hideBoundaries(true);
+  } else if (e.key === "Escape" && state.expandedCardCode) {
+    e.preventDefault();
+    actions.closeSubtypeDrawer();
+  } else if (
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    e.key === "Enter" &&
+    !actions.isBoundariesOpen?.() &&
+    !isNativeEnterControl(active)
+  ) {
+    e.preventDefault();
+    stepEnabledTab(state, actions, e.shiftKey ? -1 : 1);
+  } else if (!inTextInput && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/") {
+    if (!els.taxonomySearchBar?.inert) {
+      e.preventDefault();
+      els.taxonomySearch.focus();
+    }
+  } else if (!inTextInput && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "+" || e.key === "=")) {
+    e.preventDefault();
+    photoStage?.step(0.5);
+  } else if (!inTextInput && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "-" || e.key === "_")) {
+    e.preventDefault();
+    photoStage?.step(-0.5);
+  } else if (!inTextInput && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "0") {
+    e.preventDefault();
+    photoStage?.reset();
+  } else if (!inTextInput) {
+    handleAltShortcut(e, state, actions);
+  }
+}
+
+function bindGlobalShortcuts(state, els, photoStage, actions) {
+  let lastCompositionEndAt = null;
+  document.addEventListener("compositionend", (e) => {
+    lastCompositionEndAt = e.timeStamp;
+  });
+
+  const isImeEvent = (e) =>
+    e.isComposing ||
+    e.keyCode === 229 ||
+    (lastCompositionEndAt !== null && Math.abs(e.timeStamp - lastCompositionEndAt) < 50);
+
   document.addEventListener("keydown", (e) => {
     if (
-      e.isComposing ||
+      isImeEvent(e) ||
       els.workspaceView.hidden ||
       els.lightboxDialog.open ||
       els.rulesDialog.open ||
@@ -108,30 +199,9 @@ function bindGlobalShortcuts(state, els, actions) {
     ) {
       return;
     }
-    const inTextInput = isTextEditingControl(document.activeElement);
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !state.tutorialMode) {
-      e.preventDefault();
-      actions.saveAnnotation(true);
-    } else if (!inTextInput && e.altKey && e.key === "ArrowLeft") {
-      e.preventDefault();
-      actions.moveImage(-1);
-    } else if (!inTextInput && e.altKey && e.key === "ArrowRight") {
-      e.preventDefault();
-      actions.moveImage(1);
-    } else if (!inTextInput && e.altKey && e.key === "0") {
-      e.preventDefault();
-      actions.selectTab("stage0");
-    } else if (!inTextInput && e.altKey && ["1", "2", "3", "4", "5"].includes(e.key)) {
-      const idx = Number(e.key) - 1;
-      if (state.taxonomy && idx < state.taxonomy.axes.length) {
-        e.preventDefault();
-        actions.selectTab(String(idx));
-      }
-    } else if (!inTextInput && e.altKey && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      actions.selectTab("summary");
-    }
+    handleGlobalKeydown(e, state, els, photoStage, actions);
   });
+
   window.addEventListener("pagehide", () => {
     if (!els.workspaceView.hidden && !state.tutorialMode) actions.flushBeacon();
   });
@@ -144,8 +214,8 @@ function bindGlobalShortcuts(state, els, actions) {
   });
 }
 
-export function bindWorkspaceEvents(state, els, zoomCtrl, actions) {
-  bindViewerAndFilterControls(state, els, zoomCtrl, actions);
+export function bindWorkspaceEvents(state, els, photoStage, actions) {
+  bindViewerAndFilterControls(state, els, actions);
   bindFormAndTaxonomyControls(state, els, actions);
-  bindGlobalShortcuts(state, els, actions);
+  bindGlobalShortcuts(state, els, photoStage, actions);
 }

@@ -1,4 +1,4 @@
-// Right-hand workflow tabs (Scene & View, Axes 1-5, All, Summary & Confirm), Stage-0 cards, and Rules
+// Right-hand workflow tabs (expanded axis titles, zero duplicate banners), Stage-0 cards with examples, and Rules
 
 import { STAGE0_LABELS } from "/static/theme.js";
 
@@ -11,11 +11,11 @@ const SHORT_VP_LABELS = {
   VP_UNCLEAR: "Viewpoint unclear",
 };
 
-const GRANULAR_AXIS_SHORT = {
-  land_cover_or_surface: "Land",
-  built_feature: "Built",
+const GRANULAR_AXIS_TITLES = {
+  land_cover_or_surface: "Land cover",
+  built_feature: "Built features",
   visible_activity: "Activity",
-  visible_condition_or_management: "Condition",
+  visible_condition_or_management: "Condition & care",
   organism: "Organisms",
 };
 
@@ -38,13 +38,20 @@ export function getTabOrder(state) {
   return order;
 }
 
-function buildTabButton(id, tabKey, shortName, countText, numText = null, extraClass = "") {
+export function getAxisDisplayTitle(axis) {
+  if (GRANULAR_AXIS_TITLES[axis.id]) return GRANULAR_AXIS_TITLES[axis.id];
+  return String(axis.label || "").replace(/^Axis\s*\d+\s*:\s*/i, "").trim() || axis.id;
+}
+
+function buildTabButton(opts) {
+  const { id, tabKey, labelText, countText, numText = null, extraClass = "", title = "" } = opts;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.role = "tab";
   btn.className = `axis-tab${extraClass ? ` ${extraClass}` : ""}`;
   btn.id = id;
   btn.dataset.axisIdx = String(tabKey);
+  if (title) btn.title = title;
   btn.setAttribute("aria-selected", tabKey === "stage0" ? "true" : "false");
   btn.setAttribute("aria-controls", `panel-${tabKey}`);
   if (numText !== null) {
@@ -55,11 +62,12 @@ function buildTabButton(id, tabKey, shortName, countText, numText = null, extraC
   }
   const name = document.createElement("span");
   name.className = "tab-name";
-  name.textContent = shortName;
+  name.textContent = labelText;
   const count = document.createElement("span");
   count.className = "tab-count";
   count.id = `tabCount-${tabKey}`;
   count.textContent = countText;
+  if (tabKey !== "summary") count.hidden = true;
   btn.append(name, count);
   return btn;
 }
@@ -85,22 +93,50 @@ export function buildDynamicTabs(state, els, selectTab) {
   els.axisTablist.textContent = "";
   els.tabPanelsHost.textContent = "";
 
-  els.axisTablist.appendChild(buildTabButton("tab-stage0", "stage0", "Scene & View", "0/2", "0", "axis-tab-stage0"));
-  els.tabPanelsHost.appendChild(buildTabPanel("stage0", true));
+  const specs = [
+    {
+      id: "tab-stage0",
+      tabKey: "stage0",
+      labelText: "Scene & View",
+      countText: "0/2",
+      numText: "0",
+      extraClass: "axis-tab-stage0",
+      title: "Scene usability & camera viewpoint (Alt+0)",
+    },
+    ...axes.map((axis, idx) => {
+      const displayTitle = getAxisDisplayTitle(axis);
+      return {
+        id: `tab-${idx}`,
+        tabKey: String(idx),
+        labelText: displayTitle,
+        countText: `0/${countVis(axis)}`,
+        numText: String(idx + 1),
+        title: `${displayTitle} (Alt+${idx + 1})`,
+      };
+    }),
+    {
+      id: "tab-all",
+      tabKey: "all",
+      labelText: "All",
+      countText: `0/${totalClasses}`,
+      extraClass: "axis-tab-all",
+      title: "Show all feature classes together",
+    },
+    {
+      id: "tab-summary",
+      tabKey: "summary",
+      labelText: "Summary",
+      countText: "0",
+      numText: "\u2713",
+      extraClass: "axis-tab-summary",
+      title: "Selected features, dominant focus, and flags (Alt+S)",
+    },
+  ];
 
-  axes.forEach((axis, idx) => {
-    const shortName = GRANULAR_AXIS_SHORT[axis.id] || axis.label.split(":")[0].slice(0, 16);
-    els.axisTablist.appendChild(
-      buildTabButton(`tab-${idx}`, String(idx), shortName, `0/${countVis(axis)}`, String(idx + 1))
-    );
-    els.tabPanelsHost.appendChild(buildTabPanel(String(idx), false));
-  });
-
-  els.axisTablist.appendChild(buildTabButton("tab-all", "all", `All ${axes.length}`, `0/${totalClasses}`, null, "axis-tab-all"));
-  els.tabPanelsHost.appendChild(buildTabPanel("all", false));
-
-  els.axisTablist.appendChild(buildTabButton("tab-summary", "summary", "Summary", "0", "\u2713", "axis-tab-summary"));
-  els.tabPanelsHost.appendChild(buildTabPanel("summary", false));
+  for (const spec of specs) {
+    els.axisTablist.appendChild(buildTabButton(spec));
+    els.tabPanelsHost.appendChild(buildTabPanel(spec.tabKey, spec.tabKey === "stage0"));
+  }
 
   const tabBtns = [...els.axisTablist.querySelectorAll(".axis-tab")];
   tabBtns.forEach((tab) => {
@@ -122,10 +158,34 @@ export function buildDynamicTabs(state, els, selectTab) {
   });
 }
 
-function buildStage0OptionCard(opt, name, shortLabel, readOnly, required, onChange) {
+function buildStage0OptionCard(opt, opts) {
+  const { name, shortLabel, readOnly, required, stage0Ex, onChange, onZoomImage } = opts;
   const row = document.createElement("div");
   row.className = "stage0-card";
 
+  if (stage0Ex) {
+    const url = `/exemplars/${encodeURIComponent(stage0Ex.filename)}`;
+    const cap = stage0Ex.caption || shortLabel;
+    const thumbBtn = document.createElement("button");
+    thumbBtn.type = "button";
+    thumbBtn.className = "stage0-thumb-btn";
+    thumbBtn.title = `${cap} (click to zoom)`;
+    thumbBtn.setAttribute("aria-label", `Zoom example image for ${cap}`);
+    thumbBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onZoomImage?.(url, cap);
+    });
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = cap;
+    img.loading = "lazy";
+    img.decoding = "async";
+    thumbBtn.appendChild(img);
+    row.appendChild(thumbBtn);
+  }
+
+  const body = document.createElement("div");
+  body.className = "stage0-card-body";
   const input = document.createElement("input");
   input.type = "radio";
   input.name = name;
@@ -146,15 +206,18 @@ function buildStage0OptionCard(opt, name, shortLabel, readOnly, required, onChan
   desc.textContent = opt.definition || opt.label || "";
   label.append(title, desc);
 
-  row.append(input, label);
+  body.append(input, label);
+  row.appendChild(body);
   return row;
 }
 
-export function renderStage0Tab(state, els, onGateChange, onViewpointChange) {
+export function renderStage0Tab(state, els, hooks) {
+  const { onGateChange, onViewpointChange, onZoomImage } = hooks;
   const host = document.getElementById("panelInner-stage0");
   if (!host) return;
   host.textContent = "";
   const readOnly = Boolean(state.tutorialMode);
+  const stage0Map = state.exemplars?._stage0 || {};
 
   const usabilityFs = document.createElement("fieldset");
   usabilityFs.id = "usabilityFieldset";
@@ -166,7 +229,17 @@ export function renderStage0Tab(state, els, onGateChange, onViewpointChange) {
   uGrid.className = "stage0-cards-grid";
   for (const opt of state.taxonomy.stage_0_photo_gate.scene_usability.options) {
     const lbl = STAGE0_LABELS[opt.code] || opt.label || opt.code;
-    uGrid.appendChild(buildStage0OptionCard(opt, "stage0_usability", lbl, readOnly, true, onGateChange));
+    uGrid.appendChild(
+      buildStage0OptionCard(opt, {
+        name: "stage0_usability",
+        shortLabel: lbl,
+        readOnly,
+        required: true,
+        stage0Ex: stage0Map[opt.code] || null,
+        onChange: onGateChange,
+        onZoomImage,
+      })
+    );
   }
   usabilityFs.append(uLeg, uGrid);
 
@@ -180,7 +253,17 @@ export function renderStage0Tab(state, els, onGateChange, onViewpointChange) {
   vpGrid.className = "stage0-cards-grid";
   for (const opt of state.taxonomy.stage_0_photo_gate.viewpoint.options) {
     const lbl = SHORT_VP_LABELS[opt.code] || opt.label || opt.code;
-    vpGrid.appendChild(buildStage0OptionCard(opt, "stage0_viewpoint", lbl, readOnly, false, onViewpointChange));
+    vpGrid.appendChild(
+      buildStage0OptionCard(opt, {
+        name: "stage0_viewpoint",
+        shortLabel: lbl,
+        readOnly,
+        required: false,
+        stage0Ex: stage0Map[opt.code] || null,
+        onChange: onViewpointChange,
+        onZoomImage,
+      })
+    );
   }
   vpFs.append(vpLeg, vpGrid);
 

@@ -5,7 +5,7 @@ export const STAGE0_LABELS = {
   PG_OUTDOOR_CLOSEUP: "Outdoor close-up",
   PG_INDOOR: "Indoor",
   PG_PORTRAIT_SELFIE: "Portrait / selfie",
-  PG_NON_PHOTO_GRAPHIC: "Non-photo / map",
+  PG_NON_PHOTO_GRAPHIC: "Non-photo, map, or collage",
   PG_UNUSABLE_TECHNICAL: "Unusable / unreadable",
 };
 

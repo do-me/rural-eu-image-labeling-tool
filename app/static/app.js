@@ -1,10 +1,13 @@
 // Application bootstrap, DOM bindings, URL restoration, tutorial mode, and workspace mounting
 
+import { collectDomElements, createAppState } from "/static/app_state.js";
 import { createCrossRefController } from "/static/crossrefs.js";
 import { createEntryController } from "/static/entry_controls.js";
 import { initAccessibleValidation } from "/static/form_validation.js";
+import { createInlinePhotoController } from "/static/photo_stage.js";
 import { createQueueSettingsController } from "/static/queue_settings.js";
 import { initVerticalSplitter } from "/static/splitter.js";
+import { createBoundariesPopoverController } from "/static/subtype_drawer.js";
 import { buildDynamicTabs, renderRulesModal, renderStage0Tab } from "/static/taxonomy_ui.js";
 import { fetchJson, initThemeControls, storageGet, storageRemove, storageSet } from "/static/theme.js";
 import { createToastManager } from "/static/toast.js";
@@ -12,144 +15,8 @@ import { clearUrlState, readUrlState, syncUrlState } from "/static/url_state.js"
 import { createWorkspaceController } from "/static/workspace.js";
 import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
 
-const state = {
-  campaigns: [],
-  pendingLookup: null,
-  tutorialMode: false,
-  previousSessionId: null,
-  session: null,
-  campaign: null,
-  coverage: null,
-  taxonomy: null,
-  nonOutdoorGates: new Set(),
-  restrictedGates: new Map(),
-  requiresLayer1Gates: new Set(),
-  viewpointOptionalGates: new Set(),
-  requiredSubtypeParents: new Set(),
-  exclusiveFallbackCodes: new Set(["QA00"]),
-  defaultUsabilityCode: "",
-  defaultViewpointCode: "",
-  exemplars: {},
-  labelIndex: new Map(),
-  images: [],
-  filtered: [],
-  currentIndex: 0,
-  savedByImageId: {},
-  selected: new Map(),
-  expandedCardCode: null,
-  openDetailsCodes: new Set(),
-  dominantCode: "",
-  dominantExplicit: false,
-  dominantAutoAssigned: false,
-  visitedTabs: new Set(["stage0"]),
-  omissionNudgeDismissedFor: null,
-  activeTab: "stage0",
-  showExamples: storageGet(localStorage, "rl_show_examples") !== "false",
-  imageOpenedAt: Date.now(),
-  saving: false,
-  dirty: false,
-  clearedNotSaved: false,
-  editSeq: 0,
-  autosaveQueued: false,
-  inFlightSavePromise: null,
-  statusFilter: "all",
-  pendingRequestId: null,
-};
-
-const byId = (id) => document.getElementById(id);
-const els = {
-  toastRegion: byId("toastRegion"),
-  toastLiveRegion: byId("toastLiveRegion"),
-  classHovercard: byId("classHovercard"),
-  entryView: byId("entryView"),
-  workspaceView: byId("workspaceView"),
-  entryForm: byId("entryForm"),
-  entryError: byId("entryError"),
-  entryTutorialTopBtn: byId("entryTutorialTopBtn"),
-  entryTutorialBtn: byId("entryTutorialBtn"),
-  labelerNameInput: byId("labelerNameInput"),
-  campaignPickerGroup: byId("campaignPickerGroup"),
-  entryCampaignSelect: byId("entryCampaignSelect"),
-  quotaFieldGroup: byId("quotaFieldGroup"),
-  initialQuotaInput: byId("initialQuotaInput"),
-  quotaAvailabilityHint: byId("quotaAvailabilityHint"),
-  entryQuotaPresets: byId("entryQuotaPresets"),
-  entrySubmitBtn: byId("entrySubmitBtn"),
-  returnPromptBox: byId("returnPromptBox"),
-  returnPromptSummary: byId("returnPromptSummary"),
-  freshQuotaInput: byId("freshQuotaInput"),
-  resumeBtn: byId("resumeBtn"),
-  startFreshBtn: byId("startFreshBtn"),
-  changeNameBtn: byId("changeNameBtn"),
-
-  campaignTitle: byId("campaignTitle"),
-  labelerPill: byId("labelerPill"),
-  positionLabel: byId("positionLabel"),
-  progressBar: byId("progressBar"),
-  savedStats: byId("savedStats"),
-  queueFilterChip: byId("queueFilterChip"),
-  statusFilter: byId("statusFilter"),
-  tutorialToggleBtn: byId("tutorialToggleBtn"),
-  openSettingsBtn: byId("openSettingsBtn"),
-  openRulesBtn: byId("openRulesBtn"),
-  switchUserBtn: byId("switchUserBtn"),
-
-  tutorialBanner: byId("tutorialBanner"),
-  tutorialItemTitle: byId("tutorialItemTitle"),
-  tutorialRationale: byId("tutorialRationale"),
-  exitTutorialBtn: byId("exitTutorialBtn"),
-
-  mainWorkspace: byId("main-workspace"),
-  panelSplitter: byId("panelSplitter"),
-  queueSettingsDialog: byId("queueSettingsDialog"),
-  settingsStatus: byId("settingsStatus"),
-  settingsAssignedVal: byId("settingsAssignedVal"),
-  settingsLabeledVal: byId("settingsLabeledVal"),
-  addMoreForm: byId("addMoreForm"),
-  addMoreCountInput: byId("addMoreCountInput"),
-  addMoreHint: byId("addMoreHint"),
-  addMorePresets: byId("addMorePresets"),
-  addMoreSubmitBtn: byId("addMoreSubmitBtn"),
-  addAllRemainingBtn: byId("addAllRemainingBtn"),
-  releaseHint: byId("releaseHint"),
-  releaseUnfinishedBtn: byId("releaseUnfinishedBtn"),
-
-  blindIdBadge: byId("blindIdBadge"),
-  savedBadge: byId("savedBadge"),
-  prevBtn: byId("prevBtn"),
-  nextBtn: byId("nextBtn"),
-  zoomBtn: byId("zoomBtn"),
-  activePhotoBtn: byId("activePhotoBtn"),
-  activePhoto: byId("activePhoto"),
-
-  annotationForm: byId("annotationForm"),
-  layer1Heading: byId("layer1-heading"),
-  axesSummaryText: byId("axesSummaryText"),
-  autosavePill: byId("autosavePill"),
-  examplesSwitch: byId("examplesSwitch"),
-  taxonomySearch: byId("taxonomySearch"),
-  axisTablist: byId("axisTablist"),
-  tabPanelsHost: byId("tabPanelsHost"),
-  layer1ScrollArea: byId("layer1ScrollArea"),
-  closeupLockNotice: byId("closeupLockNotice"),
-  prevAxisBtn: byId("prevAxisBtn"),
-  nextAxisBtn: byId("nextAxisBtn"),
-  resetBtn: byId("resetBtn"),
-  saveStayBtn: byId("saveStayBtn"),
-  saveNextBtn: byId("saveNextBtn"),
-
-  rulesDialog: byId("rulesDialog"),
-  rulesList: byId("rulesList"),
-
-  lightboxDialog: byId("lightboxDialog"),
-  lightboxTitle: byId("lightboxTitle"),
-  lightboxImg: byId("lightboxImg"),
-  zoomViewport: byId("zoomViewport"),
-  zoomOutBtn: byId("zoomOutBtn"),
-  zoomInBtn: byId("zoomInBtn"),
-  zoomResetBtn: byId("zoomResetBtn"),
-  zoomReadout: byId("zoomReadout"),
-};
+const state = createAppState();
+const els = collectDomElements();
 
 const toast = createToastManager(els.toastRegion, els.toastLiveRegion);
 const zoomCtrl = createZoomController({
@@ -163,14 +30,25 @@ const zoomCtrl = createZoomController({
   zoomReadout: els.zoomReadout,
 });
 
+const photoStage = createInlinePhotoController({
+  viewport: els.activePhotoViewport,
+  img: els.activePhoto,
+  zoomInBtn: els.photoZoomInBtn,
+  zoomOutBtn: els.photoZoomOutBtn,
+  zoomResetBtn: els.photoZoomResetBtn,
+});
+
 let workspace = null;
 const crossRefs = createCrossRefController(state, els.classHovercard, (code) => {
   workspace?.jumpToClassCode(code, false);
 });
+const boundariesPop = createBoundariesPopoverController(els.boundariesPopover, crossRefs);
 
 let queueSettings = null;
 workspace = createWorkspaceController(state, els, {
   zoomCtrl,
+  photoStage,
+  boundariesPop,
   toast,
   crossRefs,
   hooks: { openQueueSettings: () => queueSettings?.open() },
@@ -188,7 +66,11 @@ function showEntryView() {
   state.savedByImageId = {};
   state.selected.clear();
   state.expandedCardCode = null;
-  state.openDetailsCodes.clear();
+  state.tabBeforeSearch = null;
+  photoStage.setEnabled(false);
+  els.activePhoto.removeAttribute("src");
+  boundariesPop.hide();
+  document.title = "Rural EU Image Labeler";
   els.tutorialBanner.hidden = true;
   els.workspaceView.hidden = true;
   els.entryView.hidden = false;
@@ -232,18 +114,18 @@ function hydrateTaxonomyState(data) {
   });
 
   buildDynamicTabs(state, els, workspace.selectTab);
-  renderStage0Tab(
-    state,
-    els,
-    () => {
+  renderStage0Tab(state, els, {
+    onGateChange: () => {
       workspace.markDirty();
       workspace.applyStage0Locking();
     },
-    () => {
+    onViewpointChange: () => {
       workspace.markDirty();
       workspace.refreshTaxonomyViews();
-    }
-  );
+    },
+    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
+  });
+  workspace.mountTaxonomyPanels();
   workspace.mountSummaryPanel();
   renderRulesModal(state, els, crossRefs);
   els.examplesSwitch.checked = state.showExamples;
@@ -389,6 +271,7 @@ async function init() {
     defaultPct: 42,
     minPct: 24,
     maxPct: 68,
+    minRightPx: 428,
   });
 
   entry.bindControls();

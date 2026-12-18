@@ -2545,5 +2545,79 @@
       "page_url": "https://commons.wikimedia.org/wiki/File:10_Iceland_tourism_-_Icelandic_horses_ride_in_Iceland,_horseback_riding_tourists.jpg",
       "commons_title": "File:10 Iceland tourism - Icelandic horses ride in Iceland, horseback riding tourists.jpg"
     }
-  ]
+  ],
+  "_stage0": {
+    "PG_OUTDOOR_SCENE": {
+      "filename": "S0_PG_OUTDOOR_SCENE.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Outdoor scene"
+    },
+    "PG_OUTDOOR_CLOSEUP": {
+      "filename": "S0_PG_OUTDOOR_CLOSEUP.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Outdoor close-up"
+    },
+    "PG_INDOOR": {
+      "filename": "S0_PG_INDOOR.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Indoor"
+    },
+    "PG_PORTRAIT_SELFIE": {
+      "filename": "S0_PG_PORTRAIT_SELFIE.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Portrait / selfie"
+    },
+    "PG_NON_PHOTO_GRAPHIC": {
+      "filename": "S0_PG_NON_PHOTO_GRAPHIC.jpg",
+      "source": "Composite from open exemplars",
+      "license": "CC-BY / Open Archive",
+      "caption": "Non-photo, map, or collage"
+    },
+    "PG_UNUSABLE_TECHNICAL": {
+      "filename": "S0_PG_UNUSABLE_TECHNICAL.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Unusable / unreadable (severe motion blur)"
+    },
+    "VP_GROUND": {
+      "filename": "S0_VP_GROUND.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Ground eye-level"
+    },
+    "VP_ROAD_CORRIDOR": {
+      "filename": "S0_VP_ROAD_CORRIDOR.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Road / dashcam"
+    },
+    "VP_ELEVATED": {
+      "filename": "S0_VP_ELEVATED.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Elevated / ridge"
+    },
+    "VP_AERIAL": {
+      "filename": "S0_VP_AERIAL.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Aerial / drone"
+    },
+    "VP_WATERBORNE": {
+      "filename": "S0_VP_WATERBORNE.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Waterborne"
+    },
+    "VP_UNCLEAR": {
+      "filename": "S0_VP_UNCLEAR.jpg",
+      "source": "Rural EU Archive",
+      "license": "CC-BY / Open Archive",
+      "caption": "Viewpoint unclear"
+    }
+  }
 }

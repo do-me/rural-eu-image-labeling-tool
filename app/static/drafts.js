@@ -60,11 +60,53 @@ export function buildAnnotationPayload(state, els, status = "submitted") {
   };
 }
 
+function validateSelectedSubtypes(payload, state, els, selectTab, expandCard) {
+  const buildErr = (code, meta, axisTab, msg, redirectMsg) => {
+    if (meta) selectTab(axisTab);
+    if (expandCard) expandCard(code);
+    return {
+      targetTab: axisTab,
+      msg,
+      redirectMsg,
+      focusEl:
+        els.subtypeDrawer?.querySelector("input:not(:disabled)") ||
+        document.getElementById(`ax${meta?._axisIdx}_${code}`),
+    };
+  };
+  for (const [code, val] of Object.entries(payload.labels)) {
+    const subs = val.subtypes || [];
+    const meta = state.labelIndex.get(code);
+    const labelStr = meta ? `${meta.label} (${code})` : code;
+    const axisTab = meta ? String(meta._axisIdx) : state.activeTab;
+    if (state.requiredSubtypeParents.has(code) && subs.length === 0) {
+      return buildErr(
+        code,
+        meta,
+        axisTab,
+        `${labelStr} requires selecting at least one subtype.`,
+        `Pick a subtype for ${labelStr} in the panel below, then click Confirm & Next.`
+      );
+    }
+    if (subs.includes("type_unclear") && subs.length > 1) {
+      return buildErr(
+        code,
+        meta,
+        axisTab,
+        `${labelStr}: choose 'Unclear / cannot tell' alone or pick specific subtypes.`,
+        `Adjust the subtype selection for ${labelStr} below before confirming.`
+      );
+    }
+  }
+  return null;
+}
+
 export function validateAnnotationPayload(payload, state, els, selectTab, expandCard) {
   if (!payload.stage0_usability) {
     selectTab("stage0");
     return {
-      msg: "Select a Frame usability option in Tab 0 (Scene & View) first.",
+      targetTab: "stage0",
+      msg: "Select a Frame usability option in Scene & View first.",
+      redirectMsg: "Select a Frame usability option below, then click Confirm & Next.",
       focusEl: els.usabilityOptions?.querySelector("input"),
     };
   }
@@ -73,15 +115,20 @@ export function validateAnnotationPayload(payload, state, els, selectTab, expand
   if (!state.viewpointOptionalGates.has(payload.stage0_usability) && !payload.stage0_viewpoint) {
     selectTab("stage0");
     return {
-      msg: "Select a Camera viewpoint in Tab 0 (Scene & View).",
+      targetTab: "stage0",
+      msg: "Select a Camera viewpoint in Scene & View.",
+      redirectMsg: "Select a Camera viewpoint below, then click Confirm & Next.",
       focusEl: els.viewpointOptions?.querySelector("input"),
     };
   }
   const selectedCodes = Object.keys(payload.labels);
   if (state.requiresLayer1Gates.has(payload.stage0_usability) && selectedCodes.length === 0) {
-    if (state.activeTab === "stage0") selectTab("0");
+    const destTab = state.activeTab === "stage0" || state.activeTab === "summary" ? "0" : state.activeTab;
+    if (destTab !== state.activeTab) selectTab(destTab);
     return {
+      targetTab: destTab,
       msg: "For an Outdoor scene, select at least one visible feature across Tabs 1 to 5.",
+      redirectMsg: "Select at least one visible feature (or choose 'No matching feature' in Summary).",
       focusEl: els.taxonomySearch,
     };
   }
@@ -90,37 +137,22 @@ export function validateAnnotationPayload(payload, state, els, selectTab, expand
       if (payload.labels[fb]) {
         selectTab("summary");
         return {
+          targetTab: "summary",
           msg: `No matching feature (${fb}) must be selected alone.`,
+          redirectMsg: `No matching feature (${fb}) cannot be combined with other classes — adjust in Summary.`,
           focusEl: els.qa00FooterBtn,
         };
       }
     }
   }
-  for (const [code, val] of Object.entries(payload.labels)) {
-    const subs = val.subtypes || [];
-    const meta = state.labelIndex.get(code);
-    const labelStr = meta ? `${meta.label} (${code})` : code;
-    if (state.requiredSubtypeParents.has(code) && subs.length === 0) {
-      if (meta) selectTab(String(meta._axisIdx));
-      if (expandCard) expandCard(code);
-      return {
-        msg: `${labelStr} requires selecting at least one subtype.`,
-        focusEl: document.getElementById(`ax${meta?._axisIdx}_${code}`),
-      };
-    }
-    if (subs.includes("type_unclear") && subs.length > 1) {
-      if (meta) selectTab(String(meta._axisIdx));
-      if (expandCard) expandCard(code);
-      return {
-        msg: `${labelStr}: choose 'Unclear / cannot tell' alone or pick specific subtypes.`,
-        focusEl: document.getElementById(`ax${meta?._axisIdx}_${code}`),
-      };
-    }
-  }
+  const subErr = validateSelectedSubtypes(payload, state, els, selectTab, expandCard);
+  if (subErr) return subErr;
   if (selectedCodes.length >= 2 && !payload.dominant_code && !state.dominantExplicit) {
     selectTab("summary");
     return {
-      msg: "Choose one dominant feature or select 'No single dominant feature' in the Summary tab before confirming.",
+      targetTab: "summary",
+      msg: "Choose one dominant feature or select 'No single dominant feature' in Summary before confirming.",
+      redirectMsg: "Almost done — pick one dominant feature (or 'No single dominant feature') below, then click Confirm & Next.",
       focusEl: els.dominantNone,
     };
   }
@@ -134,13 +166,14 @@ export function resetEmptyWorkspace(state, els, refreshViews) {
   els.activePhoto.removeAttribute("src");
   els.prevBtn.disabled = true;
   els.nextBtn.disabled = true;
-  els.zoomBtn.disabled = true;
-  els.activePhotoBtn.disabled = true;
   els.saveStayBtn.disabled = true;
   els.saveNextBtn.disabled = true;
   if (els.resetBtn) els.resetBtn.disabled = true;
   if (els.layer1ScrollArea) els.layer1ScrollArea.inert = true;
   if (els.axisTablist) els.axisTablist.inert = true;
+  if (els.taxonomySearchBar) els.taxonomySearchBar.inert = true;
+  if (els.taxonomySearch) els.taxonomySearch.value = "";
+  state.tabBeforeSearch = null;
   setSelectedRadio("stage0_usability", "");
   setSelectedRadio("stage0_viewpoint", "");
   state.selected.clear();

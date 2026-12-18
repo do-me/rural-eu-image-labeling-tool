@@ -9,7 +9,11 @@ import {
   buildSummaryPanelSkeleton,
   renderSummarySelectedList,
 } from "/static/summary_panel.js";
-import { renderTaxonomyPanels } from "/static/taxonomy_cards.js";
+import { renderSubtypeDrawer } from "/static/subtype_drawer.js";
+import {
+  buildTaxonomyPanels,
+  syncTaxonomyPanels,
+} from "/static/taxonomy_cards.js";
 import { getSelectedRadio } from "/static/taxonomy_ui.js";
 import { bindWorkspaceEvents } from "/static/workspace_events.js";
 import {
@@ -81,8 +85,24 @@ function handleFeatureToggle(ctx, code, checked, checkboxId) {
     syncSingletonDominant(state);
   }
   refreshTaxonomyViews(ctx);
-  const refocus = document.getElementById(checkboxId);
-  if (refocus) refocus.focus({ preventScroll: true });
+  if (checkboxId) {
+    const refocus = document.getElementById(checkboxId);
+    if (refocus && document.activeElement !== refocus) refocus.focus({ preventScroll: true });
+  }
+}
+
+function restoreSubtoggleFocus(state, code) {
+  if (!code) return;
+  const meta = state.labelIndex.get(code);
+  const prefix = state.activeTab === "all" ? "all" : `ax${meta?._axisIdx}`;
+  document.getElementById(`${prefix}_subtoggle_${code}`)?.focus({ preventScroll: true });
+}
+
+function makeTabSelectHooks(ctx, syncOnDrawerClose = true) {
+  return {
+    hideBoundaries: () => ctx.boundariesPop?.hide(false),
+    onDrawerClosed: syncOnDrawerClose ? () => refreshTaxonomyViews(ctx) : null,
+  };
 }
 
 function preserveFocus(fn) {
@@ -93,8 +113,30 @@ function preserveFocus(fn) {
   }
 }
 
+function mountTaxonomyPanels(ctx) {
+  const { state, els, zoomCtrl, boundariesPop, crossRefs } = ctx;
+  const callbacks = {
+    onFeatureToggle: (code, checked, cbId) => handleFeatureToggle(ctx, code, checked, cbId),
+    onCertaintyChange: (code, certainty) => {
+      if (state.tutorialMode) return;
+      const entry = state.selected.get(code);
+      if (!entry) return;
+      entry.certainty = certainty;
+      ctx.markDirty();
+      refreshTaxonomyViews(ctx);
+    },
+    onToggleExpand: (code) => {
+      state.expandedCardCode = state.expandedCardCode === code ? null : code;
+      refreshTaxonomyViews(ctx);
+    },
+    onOpenBoundaries: (triggerBtn, lbl) => boundariesPop.openFor(triggerBtn, lbl),
+    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
+  };
+  buildTaxonomyPanels(state, els, callbacks, crossRefs);
+}
+
 function refreshTaxonomyViews(ctx) {
-  const { state, els, zoomCtrl, crossRefs } = ctx;
+  const { state, els, zoomCtrl } = ctx;
   const refreshSummary = () => {
     renderSummarySelectedList(state, els, {
       onDominantChange: (code) => {
@@ -117,28 +159,9 @@ function refreshTaxonomyViews(ctx) {
     syncQa00FooterButton(state, els);
   };
 
-  const callbacks = {
-    onFeatureToggle: (code, checked, cbId) => handleFeatureToggle(ctx, code, checked, cbId),
-    onCertaintyChange: (code, certainty) => {
-      if (state.tutorialMode) return;
-      const entry = state.selected.get(code);
-      if (!entry) return;
-      entry.certainty = certainty;
-      ctx.markDirty();
-      preserveFocus(() => refreshTaxonomyViews(ctx));
-    },
-    onToggleExpand: (code) => {
-      const opening = state.expandedCardCode !== code;
-      state.expandedCardCode = opening ? code : null;
-      preserveFocus(() => refreshTaxonomyViews(ctx));
-      if (opening) {
-        window.requestAnimationFrame(() => {
-          const card = document.querySelector(`#panel-${state.activeTab} [data-card-code="${CSS.escape(code)}"]`);
-          card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        });
-      }
-    },
-    onSubtypeToggle: (code, entry, slug, checked, isExclusive) => {
+  syncTaxonomyPanels(state, els, els.taxonomySearch.value);
+  renderSubtypeDrawer(state, els, {
+    onSubtypeToggle: (_code, entry, slug, checked, isExclusive) => {
       if (state.tutorialMode) return;
       ctx.markDirty();
       if (checked) {
@@ -150,10 +173,13 @@ function refreshTaxonomyViews(ctx) {
       }
       preserveFocus(() => refreshTaxonomyViews(ctx));
     },
+    onCloseDrawer: (closedCode) => {
+      state.expandedCardCode = null;
+      refreshTaxonomyViews(ctx);
+      restoreSubtoggleFocus(state, closedCode);
+    },
     onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
-  };
-
-  renderTaxonomyPanels(state, els, els.taxonomySearch.value, callbacks, crossRefs);
+  });
   refreshSummary();
 }
 
@@ -167,6 +193,11 @@ function applyStage0Locking(ctx) {
   if (els.viewpointFieldset) els.viewpointFieldset.inert = isNonOutdoor;
   if (els.viewpointReqStar) els.viewpointReqStar.hidden = isNonOutdoor || vpOptional;
   els.closeupLockNotice.hidden = allowedSubset === null;
+  if (els.taxonomySearchBar) els.taxonomySearchBar.inert = isNonOutdoor;
+  if (isNonOutdoor && els.taxonomySearch.value) {
+    els.taxonomySearch.value = "";
+    state.tabBeforeSearch = null;
+  }
 
   for (const tab of els.axisTablist.querySelectorAll(".axis-tab")) {
     const key = tab.dataset.axisIdx;
@@ -183,7 +214,7 @@ function applyStage0Locking(ctx) {
     state.dominantExplicit = false;
     state.dominantAutoAssigned = false;
     const nextTab = state.activeTab === "summary" ? "summary" : "stage0";
-    selectTab(state, els, nextTab, false);
+    selectTab(state, els, nextTab, false, makeTabSelectHooks(ctx, false));
   } else {
     if (allowedSubset !== null) {
       for (const code of state.selected.keys()) {
@@ -199,7 +230,7 @@ function applyStage0Locking(ctx) {
       }
       syncSingletonDominant(state);
     }
-    selectTab(state, els, state.activeTab || "stage0", false);
+    selectTab(state, els, state.activeTab || "stage0", false, makeTabSelectHooks(ctx, false));
   }
   refreshTaxonomyViews(ctx);
 }
@@ -219,9 +250,10 @@ function saveAnnotation(ctx, options = {}) {
     loadCurrentImage: () => loadImageWithHooks(ctx),
     showBanner: (msg, type, action) => toast.show(msg, type, action),
     hideBanner: () => toast.hide(),
-    selectTab: (k, s) => selectTab(state, els, k, s),
+    selectTab: (k, s) => selectTab(state, els, k, s, makeTabSelectHooks(ctx)),
     expandCard: (code) => {
       if (els.taxonomySearch.value.trim()) els.taxonomySearch.value = "";
+      state.tabBeforeSearch = null;
       state.expandedCardCode = code;
       refreshTaxonomyViews(ctx);
       window.requestAnimationFrame(() => {
@@ -298,12 +330,41 @@ function mountSummaryPanel(ctx) {
   Object.assign(els, refs);
 }
 
+async function confirmLeaveOrFlush(ctx) {
+  const { state } = ctx;
+  if (state.tutorialMode) return true;
+  if (state.clearedNotSaved) {
+    const cur = state.filtered[state.currentIndex];
+    const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
+    if (!hasSaved) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+      return true;
+    }
+    const leave = window.confirm(
+      "You cleared this form without saving. Leave and keep your previously saved annotation?"
+    );
+    if (leave) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+    }
+    return leave;
+  }
+  if (state.dirty || state.saving) await ctx.autoSave.flush();
+  if (!state.dirty) return true;
+  const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
+  if (leave) ctx.autoSave.cancel();
+  return leave;
+}
+
 export function createWorkspaceController(state, els, deps) {
-  const { zoomCtrl, toast, crossRefs, hooks = {} } = deps;
+  const { zoomCtrl, photoStage, boundariesPop, toast, crossRefs, hooks = {} } = deps;
   const ctx = {
     state,
     els,
     zoomCtrl,
+    photoStage,
+    boundariesPop,
     toast,
     crossRefs,
     hooks,
@@ -316,31 +377,7 @@ export function createWorkspaceController(state, els, deps) {
       state.pendingRequestId = null;
       if (ctx.autoSave) ctx.autoSave.schedule(delayMs);
     },
-    async confirmLeaveOrFlush() {
-      if (state.tutorialMode) return true;
-      if (state.clearedNotSaved) {
-        const cur = state.filtered[state.currentIndex];
-        const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
-        if (!hasSaved) {
-          state.dirty = false;
-          state.clearedNotSaved = false;
-          return true;
-        }
-        const leave = window.confirm(
-          "You cleared this form without saving. Leave and keep your previously saved annotation?"
-        );
-        if (leave) {
-          state.dirty = false;
-          state.clearedNotSaved = false;
-        }
-        return leave;
-      }
-      if (state.dirty || state.saving) await ctx.autoSave.flush();
-      if (!state.dirty) return true;
-      const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
-      if (leave) ctx.autoSave.cancel();
-      return leave;
-    },
+    confirmLeaveOrFlush: () => confirmLeaveOrFlush(ctx),
   };
   ctx.autoSave = createAutoSaveManager(state, els, (opts) => saveAnnotation(ctx, opts));
 
@@ -351,6 +388,8 @@ export function createWorkspaceController(state, els, deps) {
     flushAutoSave: () => ctx.autoSave.flush(),
     flushBeacon: () => ctx.autoSave.flushBeacon(),
     hideBanner: () => toast.hide(),
+    hideBoundaries: (restoreFocus = false) => boundariesPop.hide(restoreFocus),
+    isBoundariesOpen: () => boundariesPop.isOpen(),
     jumpToClassCode: (code, expand) => jumpToClassCode(ctx, code, expand, refreshTaxonomyViews),
     markDirty: (delayMs) => ctx.markDirty(delayMs),
     markClearedNotSaved() {
@@ -361,7 +400,16 @@ export function createWorkspaceController(state, els, deps) {
       state.pendingRequestId = null;
       setAutoSaveIndicator(els, "Cleared (not saved)", "muted");
     },
+    closeSubtypeDrawer() {
+      const closedCode = state.expandedCardCode;
+      if (!closedCode) return false;
+      state.expandedCardCode = null;
+      refreshTaxonomyViews(ctx);
+      restoreSubtoggleFocus(state, closedCode);
+      return true;
+    },
     mountSummaryPanel: () => mountSummaryPanel(ctx),
+    mountTaxonomyPanels: () => mountTaxonomyPanels(ctx),
     moveImage: async (delta) => {
       const nextIdx = state.currentIndex + delta;
       if (nextIdx < 0 || nextIdx >= state.filtered.length || !(await ctx.confirmLeaveOrFlush())) return;
@@ -371,13 +419,13 @@ export function createWorkspaceController(state, els, deps) {
     rebuildQueue: (targetId, initialTab) => rebuildQueue(ctx, targetId, initialTab),
     refreshTaxonomyViews: () => refreshTaxonomyViews(ctx),
     saveAnnotation: (advanceNext) => saveAnnotation(ctx, { advanceNext, isAuto: false }),
-    selectTab: (k, scroll) => selectTab(state, els, k, scroll),
+    selectTab: (k, scroll) => selectTab(state, els, k, scroll, makeTabSelectHooks(ctx)),
     showBanner: (msg, type, action) => toast.show(msg, type, action),
     toggleQa00: () => toggleQa00(ctx),
   };
 
   return {
     ...actions,
-    bindControls: () => bindWorkspaceEvents(state, els, zoomCtrl, actions),
+    bindControls: () => bindWorkspaceEvents(state, els, photoStage, actions),
   };
 }

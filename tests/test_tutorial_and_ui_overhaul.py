@@ -149,6 +149,11 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert 'id="panelSplitter"' in html
     assert 'id="toastRegion"' in html and 'popover="manual"' in html
     assert 'id="classHovercard"' in html
+    assert 'id="boundariesPopover"' in html and 'popover="auto"' in html
+    assert 'id="activePhotoViewport"' in html
+    assert 'id="subtypeDrawer"' in html
+    assert 'id="taxonomySearchBar"' in html
+    assert "Show example images" in html
     assert "ID: <strong id=\"blindIdBadge\">" in html
     assert 'id="tutorialBanner"' in html
 
@@ -156,19 +161,24 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     ex_resp = client.get("/api/tutorial")
     exemplars = ex_resp.json()["exemplars"]
     sub_map = exemplars.get("_subtypes") or {}
-    parent_keys = [k for k in exemplars if k != "_subtypes"]
+    stage0_map = exemplars.get("_stage0") or {}
+    parent_keys = [k for k in exemplars if not k.startswith("_")]
     assert len(parent_keys) == 62
     assert all(len(exemplars[k]) == 3 for k in parent_keys)
     assert len(sub_map) == 83
+    assert len(stage0_map) == 12
     sample_file = next(iter(sub_map.values()))["filename"]
+    sample_s0 = next(iter(stage0_map.values()))["filename"]
     assert client.get(f"/exemplars/{sample_file}").status_code == 200
+    assert client.get(f"/exemplars/{sample_s0}").status_code == 200
     assert client.get("/exemplars/../../secret.txt").status_code in (400, 404)
 
-    # Upgrade safety: stale data/exemplars manifest lacking _subtypes falls back to bundled defaults
+    # Upgrade safety: stale data/exemplars manifest lacking _stage0 falls back to bundled defaults
     stale_dir = tmp_path / "stale_data" / "exemplars"
     stale_dir.mkdir(parents=True)
-    (stale_dir / "manifest.json").write_text('{"LC01": []}', encoding="utf-8")
+    (stale_dir / "manifest.json").write_text('{"LC01": [], "_subtypes": {"LC01:mixed": {}}}', encoding="utf-8")
     stale_cfg = Settings.from_env(data_dir_override=tmp_path / "stale_data")
     stale_client = TestClient(create_app(stale_cfg))
     stale_ex = stale_client.get("/api/tutorial").json()["exemplars"]
     assert len(stale_ex.get("_subtypes") or {}) == 83
+    assert len(stale_ex.get("_stage0") or {}) == 12

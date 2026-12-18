@@ -20,7 +20,8 @@ function announce(liveEl, message) {
 
 function buildToastCard(message, type, action, onDismiss) {
   const card = document.createElement("div");
-  card.className = `toast-card ${type === "err" ? "is-err" : "is-ok"}`;
+  const variant = type === "err" ? "is-err" : type === "info" ? "is-info" : "is-ok";
+  card.className = `toast-card ${variant}`;
 
   const text = document.createElement("span");
   text.className = "toast-text";

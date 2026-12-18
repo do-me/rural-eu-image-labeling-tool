@@ -1,8 +1,8 @@
 // Admin dashboard client with live SVG graphs, exports, and campaign upload
 
-import { renderCampaignsTable, renderLabelersTable } from "/static/admin_tables.js";
-import { featureAxisColor, renderDailyBarChart, renderHorizontalBarChart } from "/static/charts.js";
-import { STAGE0_LABELS, fetchJson, initThemeControls } from "/static/theme.js";
+import { renderCampaignsTable, renderLabelersTable } from "./admin_tables.js";
+import { featureAxisColor, renderDailyBarChart, renderHorizontalBarChart } from "./charts.js";
+import { STAGE0_LABELS, fetchJson, initThemeControls, isDemoMode } from "./theme.js";
 
 const DEFAULT_UPLOAD_HINT =
   "Select multiple JPG/PNG/WEBP files or a .zip archive. Original filenames are preserved.";
@@ -77,9 +77,20 @@ function showDashboardView() {
 function syncExportLinks() {
   const cid = els.campaignFilter.value;
   const q = cid ? `?campaign_id=${encodeURIComponent(cid)}` : "";
-  els.exportJsonLink.href = `/api/admin/export/json${q}`;
-  els.exportParquetLink.href = `/api/admin/export/parquet${q}`;
-  els.exportEventsLink.href = `/api/admin/export/events.ndjson${q}`;
+  const targets = [
+    [els.exportJsonLink, `/api/admin/export/json${q}`],
+    [els.exportParquetLink, `/api/admin/export/parquet${q}`],
+    [els.exportEventsLink, `/api/admin/export/events.ndjson${q}`],
+  ];
+  for (const [el, url] of targets) {
+    if (!el) continue;
+    if (isDemoMode()) {
+      el.dataset.exportHref = url;
+      el.href = "#";
+    } else {
+      el.href = url;
+    }
+  }
 }
 
 function populateCampaignFilter(campaigns, selectedId) {
@@ -195,6 +206,12 @@ async function refreshDashboard() {
       onReleaseStale: releaseStaleLeases,
       onToggleActive: toggleCampaignStatus,
     });
+    if (isDemoMode()) {
+      for (const a of els.campaignsTableBody.querySelectorAll('a[href^="/api/admin/export/"]')) {
+        a.dataset.exportHref = a.getAttribute("href") || "";
+        a.href = "#";
+      }
+    }
     renderLabelersTable(els.labelersTableBody, data.labelers || [], releaseLabelerSession);
 
     renderHorizontalBarChart(
@@ -303,8 +320,56 @@ async function handleLogin(e) {
   }
 }
 
+async function handleDemoExportClick(e) {
+  const link = e.target.closest(
+    'a[data-export-href], a[href^="/api/admin/export/"], a[href^="/api/admin/backup/"]'
+  );
+  if (!link) return;
+  if (e.type === "auxclick" && e.button !== 1) return;
+  e.preventDefault();
+  const href = link.dataset.exportHref || link.getAttribute("href") || "";
+  if (href.startsWith("/api/admin/export/parquet") || href.startsWith("/api/admin/backup/")) {
+    showAdminBanner(
+      "Parquet export and SQLite hot backups run on the self-hosted Python server. Use Export JSON or Audit log (NDJSON) in this browser preview.",
+      "ok"
+    );
+    return;
+  }
+  try {
+    const mod = await import("./demo_admin.js");
+    const dl = await mod.buildDemoExportFile(href);
+    const blob = new Blob([dl.content], { type: dl.mime });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = dl.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    showAdminBanner(`Downloaded ${dl.filename} from browser preview store.`, "ok");
+  } catch (err) {
+    showAdminBanner(err.message || "Export failed.", "err");
+  }
+}
+
 async function init() {
   initThemeControls();
+  if (isDemoMode()) {
+    const pill = els.adminAppView?.querySelector(".brand-group .version-pill");
+    const loginLead = els.adminLoginView?.querySelector(".entry-lead");
+    const backupLink = document.getElementById("backupSqliteLink");
+    if (pill) pill.textContent = "Browser Preview";
+    if (loginLead) {
+      loginLead.textContent = "Browser preview mode — enter any value (for example, demo) to open the dashboard.";
+    }
+    if (backupLink) {
+      backupLink.dataset.exportHref = backupLink.getAttribute("href") || "/api/admin/backup/sqlite";
+      backupLink.href = "#";
+    }
+    els.adminAppView?.addEventListener("click", (e) => void handleDemoExportClick(e));
+    els.adminAppView?.addEventListener("auxclick", (e) => void handleDemoExportClick(e));
+  }
   els.adminLoginForm.addEventListener("submit", handleLogin);
   els.logoutBtn.addEventListener("click", async () => {
     try {

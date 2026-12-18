@@ -1,11 +1,11 @@
 // URL query-string and sessionStorage workspace view persistence
 
-import { storageGet, storageRemove, storageSet } from "/static/theme.js";
+import { storageGet, storageRemove, storageSet } from "./theme.js";
 
 const WORKSPACE_VIEW_KEY = "rl_workspace_view";
 
 export function readStoredWorkspaceView(expectedSessionId = null) {
-  const raw = storageGet(sessionStorage, WORKSPACE_VIEW_KEY);
+  const raw = storageGet("session", WORKSPACE_VIEW_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -23,7 +23,7 @@ export function readStoredWorkspaceView(expectedSessionId = null) {
 }
 
 export function clearStoredWorkspaceView() {
-  storageRemove(sessionStorage, WORKSPACE_VIEW_KEY);
+  storageRemove("session", WORKSPACE_VIEW_KEY);
 }
 
 export function readUrlState() {
@@ -58,7 +58,7 @@ export function syncUrlState(state) {
       params.set("filter", filter);
     }
     storageSet(
-      sessionStorage,
+      "session",
       WORKSPACE_VIEW_KEY,
       JSON.stringify({ sessionId: state.session.session_id, img, tab, filter })
     );

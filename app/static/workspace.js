@@ -4,24 +4,24 @@ import {
   createAutoSaveManager,
   executeAnnotationSave,
   setAutoSaveIndicator,
-} from "/static/autosave.js";
+} from "./autosave.js";
 import {
   buildSummaryPanelSkeleton,
   renderSummarySelectedList,
-} from "/static/summary_panel.js";
-import { renderSubtypeDrawer } from "/static/subtype_drawer.js";
+} from "./summary_panel.js";
+import { renderSubtypeDrawer } from "./subtype_drawer.js";
 import {
   buildTaxonomyPanels,
   syncTaxonomyPanels,
-} from "/static/taxonomy_cards.js";
-import { getSelectedRadio } from "/static/taxonomy_ui.js";
-import { bindWorkspaceEvents } from "/static/workspace_events.js";
+} from "./taxonomy_cards.js";
+import { getSelectedRadio } from "./taxonomy_ui.js";
+import { bindWorkspaceEvents } from "./workspace_events.js";
 import {
   jumpToClassCode,
   loadCurrentImage,
   selectTab,
   updateProgressUI,
-} from "/static/workspace_nav.js";
+} from "./workspace_nav.js";
 
 function syncSingletonDominant(state) {
   if (state.selected.size !== 1 || state.dominantCode) return;

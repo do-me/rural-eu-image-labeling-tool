@@ -1,7 +1,7 @@
 // Offline draft storage, payload assembly, and client-side annotation validation
 
-import { getSelectedRadio, setSelectedRadio } from "/static/taxonomy_ui.js";
-import { storageGet, storageRemove, storageSet } from "/static/theme.js";
+import { getSelectedRadio, setSelectedRadio } from "./taxonomy_ui.js";
+import { storageGet, storageRemove, storageSet } from "./theme.js";
 
 function generateRequestId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -16,11 +16,11 @@ function draftKey(sessionId, imageId) {
 
 export function saveLocalDraft(sessionId, imageId, payload, baseRevision = 0) {
   const stamped = { ...payload, base_revision: baseRevision, draft_saved_at: new Date().toISOString() };
-  storageSet(localStorage, draftKey(sessionId, imageId), JSON.stringify(stamped));
+  storageSet("local", draftKey(sessionId, imageId), JSON.stringify(stamped));
 }
 
 export function loadLocalDraft(sessionId, imageId) {
-  const raw = storageGet(localStorage, draftKey(sessionId, imageId));
+  const raw = storageGet("local", draftKey(sessionId, imageId));
   if (!raw) return null;
   try {
     return JSON.parse(raw);
@@ -30,7 +30,7 @@ export function loadLocalDraft(sessionId, imageId) {
 }
 
 export function clearLocalDraft(sessionId, imageId) {
-  storageRemove(localStorage, draftKey(sessionId, imageId));
+  storageRemove("local", draftKey(sessionId, imageId));
 }
 
 export function buildAnnotationPayload(state, els, status = "submitted") {

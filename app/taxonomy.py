@@ -69,6 +69,45 @@ def load_default_taxonomy() -> dict[str, Any]:
     return json.loads(DEFAULT_TAXONOMY_PATH.read_text(encoding="utf-8"))
 
 
+def blind_taxonomy_for_rater(taxonomy: dict[str, Any]) -> dict[str, Any]:
+    """Strip hidden research metadata, migration notes, and Compass links before serving to raters."""
+    cleaned = {
+        k: v for k, v in taxonomy.items() if k not in ("research_metadata", "migration")
+    }
+    blind_axes = []
+    for ax in taxonomy.get("axes") or []:
+        blind_labels = [
+            {
+                k: v
+                for k, v in lbl.items()
+                if k not in ("compass_components", "compass_functions")
+            }
+            for lbl in (ax.get("labels") or [])
+        ]
+        blind_axes.append({**ax, "labels": blind_labels})
+    cleaned["axes"] = blind_axes
+    return cleaned
+
+
+def serialize_taxonomy_rules(rules: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
+        "restricted_gates": {
+            k: sorted(v) for k, v in rules["restricted_gates"].items()
+        },
+        "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
+        "viewpoint_optional_gates": sorted(rules["viewpoint_optional_gates"]),
+        "required_subtype_parents": sorted(rules["required_subtypes"]),
+        "exclusive_subtypes_parents": sorted(
+            rules.get("exclusive_subtypes_parents") or set()
+        ),
+        "exclusive_groups": {
+            k: sorted(v) for k, v in (rules.get("exclusive_groups") or {}).items()
+        },
+        "exclusive_fallback_codes": sorted(rules["exclusive_fallback_codes"]),
+    }
+
+
 def _validate_stage0_options(options: Any, field_name: str) -> None:
     if not isinstance(options, list) or not options:
         raise ValueError(f"Taxonomy missing {field_name}.")

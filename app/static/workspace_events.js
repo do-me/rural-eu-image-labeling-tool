@@ -1,10 +1,10 @@
 // Workspace DOM event bindings and IME-safe keyboard shortcuts
 
-import { clearLocalDraft } from "/static/drafts.js";
-import { tokenizeSearchQuery } from "/static/taxonomy_search.js";
-import { setSelectedRadio } from "/static/taxonomy_ui.js";
-import { storageSet } from "/static/theme.js";
-import { getEnabledTabOrder } from "/static/workspace_nav.js";
+import { clearLocalDraft } from "./drafts.js";
+import { tokenizeSearchQuery } from "./taxonomy_search.js";
+import { setSelectedRadio } from "./taxonomy_ui.js";
+import { storageSet } from "./theme.js";
+import { getEnabledTabOrder } from "./workspace_nav.js";
 
 function stepEnabledTab(state, actions, delta) {
   const order = getEnabledTabOrder(state);
@@ -95,7 +95,7 @@ function bindDisplayDensityControls(state, els) {
     () => state.cardsPerRow,
     (val) => {
       state.cardsPerRow = val;
-      storageSet(localStorage, "rl_cards_per_row", String(val));
+      storageSet("local", "rl_cards_per_row", String(val));
       syncDisplayDensity(state, els);
     }
   );
@@ -106,7 +106,7 @@ function bindDisplayDensityControls(state, els) {
     () => state.examplesCount,
     (val) => {
       state.examplesCount = val;
-      storageSet(localStorage, "rl_examples_count", String(val));
+      storageSet("local", "rl_examples_count", String(val));
       syncDisplayDensity(state, els);
     }
   );

@@ -1,7 +1,7 @@
 // Queue settings modal: live campaign coverage, dynamic batch top-up, and unfinished lease release
 
-import { clearLocalDraft } from "/static/drafts.js";
-import { fetchJson } from "/static/theme.js";
+import { clearLocalDraft } from "./drafts.js";
+import { fetchJson } from "./theme.js";
 
 function formatAllocationSummary(allocation) {
   const n = allocation.allocated_count || 0;

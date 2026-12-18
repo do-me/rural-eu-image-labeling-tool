@@ -5,9 +5,9 @@ import {
   clearLocalDraft,
   saveLocalDraft,
   validateAnnotationPayload,
-} from "/static/drafts.js";
-import { getAxisDisplayTitle } from "/static/taxonomy_ui.js";
-import { fetchJson, STAGE0_LABELS } from "/static/theme.js";
+} from "./drafts.js";
+import { getAxisDisplayTitle } from "./taxonomy_ui.js";
+import { fetchJson, isDemoMode, STAGE0_LABELS } from "./theme.js";
 
 const PILL_CLASS_MAP = {
   ok: "badge badge-ok",
@@ -303,7 +303,7 @@ export function createAutoSaveManager(state, els, runSave) {
     const payload = buildAnnotationPayload(state, els, "draft");
     const baseRev = state.savedByImageId[payload.image_id]?.revision || 0;
     saveLocalDraft(state.session.session_id, payload.image_id, payload, baseRev);
-    if (typeof navigator.sendBeacon === "function") {
+    if (!isDemoMode() && typeof navigator.sendBeacon === "function") {
       const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
       navigator.sendBeacon("/api/annotations", blob);
     }

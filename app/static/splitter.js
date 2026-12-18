@@ -1,6 +1,6 @@
 // Draggable panel splitters with pointer capture, keyboard support, double-click reset, and persistence
 
-import { storageGet, storageSet } from "/static/theme.js";
+import { storageGet, storageSet } from "./theme.js";
 
 function bindSplitterInteractions(containerEl, handleEl, ctrl) {
   let dragging = false;
@@ -67,7 +67,7 @@ export function initVerticalSplitter(containerEl, handleEl, options = {}) {
   } = options;
 
   let currentPct = defaultPct;
-  const saved = Number.parseFloat(storageGet(localStorage, storageKey) || "");
+  const saved = Number.parseFloat(storageGet("local", storageKey) || "");
   if (Number.isFinite(saved) && saved >= minPct && saved <= maxPct) {
     currentPct = saved;
   }
@@ -86,7 +86,7 @@ export function initVerticalSplitter(containerEl, handleEl, options = {}) {
     handleEl.setAttribute("aria-valuenow", String(Math.round(currentPct)));
     handleEl.setAttribute("aria-valuemin", String(minPct));
     handleEl.setAttribute("aria-valuemax", String(Math.round(ceiling)));
-    if (persist) storageSet(localStorage, storageKey, currentPct.toFixed(2));
+    if (persist) storageSet("local", storageKey, currentPct.toFixed(2));
   }
 
   applyPct(currentPct, false);

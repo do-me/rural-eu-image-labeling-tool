@@ -1,13 +1,10 @@
 // Zero-CLS Layer-1 taxonomy cards: build DOM once, update in place, positive-only view & search,
 // foreground hover expansion for exclusions/anchors, full-width exemplars, and reserved subtype bar
 
-import { getSubtypeLabel } from "/static/subtype_drawer.js";
-import {
-  buildPositiveSearchHaystack,
-  matchesSearchTokens,
-  tokenizeSearchQuery,
-} from "/static/taxonomy_search.js";
-import { getAxisDisplayTitle, getSelectedRadio } from "/static/taxonomy_ui.js";
+import { getSubtypeLabel } from "./subtype_drawer.js";
+import { buildPositiveSearchHaystack, matchesSearchTokens, tokenizeSearchQuery } from "./taxonomy_search.js";
+import { getAxisDisplayTitle, getSelectedRadio } from "./taxonomy_ui.js";
+import { resolveAssetUrl } from "./theme.js";
 
 function createConfidenceSlot(lbl, idPrefix, onCertaintyChange) {
   const sel = document.createElement("select");
@@ -50,7 +47,7 @@ function buildExemplarStrip(lbl, exItems, onZoomImage) {
   const strip = document.createElement("div");
   strip.className = "card-exemplars";
   for (const ex of exItems.slice(0, 3)) {
-    const url = `/exemplars/${encodeURIComponent(ex.filename)}`;
+    const url = resolveAssetUrl(`/exemplars/${encodeURIComponent(ex.filename)}`);
     const caption = `${lbl.code} ${lbl.label}${ex.caption && ex.caption !== lbl.label ? ` — ${ex.caption}` : ""}`;
     const btn = document.createElement("button");
     btn.type = "button";
@@ -427,14 +424,10 @@ export function syncTaxonomyPanels(state, els, searchQuery) {
   }
 
   dom.allEmptyNote.hidden = totalMatches > 0;
-  if (totalMatches === 0) {
-    dom.allEmptyNote.textContent = `No taxonomy classes match "${searchQuery.trim()}".`;
-  }
+  if (totalMatches === 0) dom.allEmptyNote.textContent = `No taxonomy classes match "${searchQuery.trim()}".`;
   if (els.searchMatchBadge) {
     els.searchMatchBadge.hidden = qTokens.length === 0;
-    if (qTokens.length > 0) {
-      els.searchMatchBadge.textContent = `${totalMatches} match${totalMatches === 1 ? "" : "es"}`;
-    }
+    if (qTokens.length > 0) els.searchMatchBadge.textContent = `${totalMatches} match${totalMatches === 1 ? "" : "es"}`;
   }
   syncHeaderTabBadges(state, els, codedAxesCount, totalClasses);
 }

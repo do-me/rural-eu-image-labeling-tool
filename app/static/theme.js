@@ -11,10 +11,29 @@ export const STAGE0_LABELS = {
 
 const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const DEMO_MODE =
+  document.querySelector('meta[name="labeler-demo-mode"]')?.content === "true";
+let demoModulePromise = null;
+
+export function isDemoMode() {
+  return DEMO_MODE;
+}
+
+export function resolveAssetUrl(path) {
+  if (!DEMO_MODE || !path || !path.startsWith("/")) return path;
+  return new URL(`../${path.replace(/^\/+/, "")}`, import.meta.url).href;
+}
+
+function resolveStore(store) {
+  if (store === "local") return window.localStorage;
+  if (store === "session") return window.sessionStorage;
+  return store;
+}
 
 export function storageGet(store, key, fallback = null) {
   try {
-    const val = store.getItem(key);
+    const target = resolveStore(store);
+    const val = target ? target.getItem(key) : null;
     return val === null ? fallback : val;
   } catch (err) {
     console.warn("Storage read failed:", err);
@@ -24,22 +43,27 @@ export function storageGet(store, key, fallback = null) {
 
 export function storageSet(store, key, value) {
   try {
-    store.setItem(key, value);
+    const target = resolveStore(store);
+    if (!target) return false;
+    target.setItem(key, value);
+    return true;
   } catch (err) {
     console.warn("Storage write failed:", err);
+    return false;
   }
 }
 
 export function storageRemove(store, key) {
   try {
-    store.removeItem(key);
+    const target = resolveStore(store);
+    if (target) target.removeItem(key);
   } catch (err) {
     console.warn("Storage remove failed:", err);
   }
 }
 
 function getStoredColorScheme() {
-  const v = storageGet(localStorage, "color-scheme");
+  const v = storageGet("local", "color-scheme");
   return v === "light" || v === "dark" ? v : null;
 }
 
@@ -58,10 +82,10 @@ export function toggleColorScheme() {
   const target = rendered === "dark" ? "light" : "dark";
   const system = getSystemColorScheme();
   if (target === system) {
-    storageRemove(localStorage, "color-scheme");
+    storageRemove("local", "color-scheme");
     applyColorScheme(null);
   } else {
-    storageSet(localStorage, "color-scheme", target);
+    storageSet("local", "color-scheme", target);
     applyColorScheme(target);
   }
 }
@@ -76,6 +100,11 @@ export function initThemeControls() {
 }
 
 export async function fetchJson(url, options = {}) {
+  if (DEMO_MODE && typeof url === "string" && url.startsWith("/api/")) {
+    if (!demoModulePromise) demoModulePromise = import("./demo_backend.js");
+    const mod = await demoModulePromise;
+    return mod.handleDemoRequest(url, options);
+  }
   const resp = await fetch(url, options);
   const contentType = resp.headers.get("content-type") || "";
   let data = null;

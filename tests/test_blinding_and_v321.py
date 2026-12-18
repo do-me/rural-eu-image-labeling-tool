@@ -76,7 +76,7 @@ def test_blinding_strips_compass_metadata_and_irr_flags(tmp_path: Path) -> None:
         for img in ws["images"]:
             assert "requires_double_annotation" not in img
 
-        # Default v3.2.3 taxonomy honors explicit require_subtype strictly (8 required parents).
+        # Default v3.2.4 taxonomy honors explicit require_subtype strictly (8 required parents).
         req_parents = set(ws["taxonomy_rules"]["required_subtype_parents"])
         assert req_parents == {
             "LC04",

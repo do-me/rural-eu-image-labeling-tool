@@ -1,6 +1,6 @@
 // Entry form, dynamic quota preset selector, and returning-user resume prompt
 
-import { fetchJson, storageRemove, storageSet } from "/static/theme.js";
+import { fetchJson, storageRemove, storageSet } from "./theme.js";
 
 function showEntryError(els, msg) {
   els.entryError.textContent = msg;
@@ -78,8 +78,8 @@ async function beginSession(els, hooks, params) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    storageSet(sessionStorage, "rl_active_session_id", data.session.session_id);
-    storageSet(localStorage, "rl_last_labeler_name", data.session.labeler_name);
+    storageSet("session", "rl_active_session_id", data.session.session_id);
+    storageSet("local", "rl_last_labeler_name", data.session.labeler_name);
     await hooks.loadWorkspace(data.session.session_id, mode === "continue");
   } catch (err) {
     showEntryError(els, err.message);
@@ -190,8 +190,8 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
     state.pendingLookup = null;
     state.previousSessionId = null;
     state.previousWorkspaceView = null;
-    storageRemove(sessionStorage, "rl_active_session_id");
-    storageRemove(sessionStorage, "rl_workspace_view");
+    storageRemove("session", "rl_active_session_id");
+    storageRemove("session", "rl_workspace_view");
     document.title = "Rural EU Image Labeler";
     hooks.showEntryView();
     void fetchActiveCampaigns();

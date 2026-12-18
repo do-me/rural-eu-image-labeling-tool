@@ -1,5 +1,7 @@
 // Docked zero-CLS subtype picker drawer (in-place sync preserves scroll & thumbnails)
 
+import { resolveAssetUrl } from "./theme.js";
+
 export function getSubtypeLabel(lbl, slug) {
   if (lbl?.subtype_labels?.[slug]) return lbl.subtype_labels[slug];
   if (slug === "type_unclear") return "Unclear / cannot tell";
@@ -18,7 +20,7 @@ function buildSubtypeTile(lbl, subSlug, state, callbacks) {
   tile.dataset.subtypeSlug = subSlug;
 
   if (subEx) {
-    const url = `/exemplars/${encodeURIComponent(subEx.filename)}`;
+    const url = resolveAssetUrl(`/exemplars/${encodeURIComponent(subEx.filename)}`);
     const cap = `${lbl.code} ${lbl.label}: ${subLabel}`;
     const thumbBtn = document.createElement("button");
     thumbBtn.type = "button";

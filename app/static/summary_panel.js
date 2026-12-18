@@ -1,7 +1,7 @@
 // Summary & Confirm tab: Selected features, Dominant feature radios, scene flags, notes, and QA00
 
-import { initVerticalSplitter } from "/static/splitter.js";
-import { getSelectedRadio } from "/static/taxonomy_ui.js";
+import { initVerticalSplitter } from "./splitter.js";
+import { getSelectedRadio } from "./taxonomy_ui.js";
 
 const FLAG_SPECS = [
   {

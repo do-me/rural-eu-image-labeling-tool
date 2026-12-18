@@ -1,17 +1,17 @@
 // Initial client state factory and DOM element registry
 
-import { storageGet, storageRemove, storageSet } from "/static/theme.js";
+import { storageGet, storageRemove, storageSet } from "./theme.js";
 
 export function createAppState() {
-  const legacyShow = storageGet(localStorage, "rl_show_examples");
+  const legacyShow = storageGet("local", "rl_show_examples");
   if (legacyShow !== null) {
-    if (legacyShow === "false") storageSet(localStorage, "rl_examples_count", "0");
-    storageRemove(localStorage, "rl_show_examples");
-    storageRemove(localStorage, "rl_last_examples_count");
+    if (legacyShow === "false") storageSet("local", "rl_examples_count", "0");
+    storageRemove("local", "rl_show_examples");
+    storageRemove("local", "rl_last_examples_count");
   }
-  const parsedEx = Number.parseInt(storageGet(localStorage, "rl_examples_count") || "3", 10);
+  const parsedEx = Number.parseInt(storageGet("local", "rl_examples_count") || "3", 10);
   const examplesCount = Number.isFinite(parsedEx) ? Math.max(0, Math.min(3, parsedEx)) : 3;
-  const parsedCols = Number.parseInt(storageGet(localStorage, "rl_cards_per_row") || "2", 10);
+  const parsedCols = Number.parseInt(storageGet("local", "rl_cards_per_row") || "2", 10);
   const cardsPerRow = Number.isFinite(parsedCols) ? Math.max(1, Math.min(10, parsedCols)) : 2;
   return {
     campaigns: [],

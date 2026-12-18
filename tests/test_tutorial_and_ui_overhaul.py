@@ -35,9 +35,15 @@ def test_tutorial_endpoint_and_images_are_read_only_and_blinded(tmp_path: Path) 
     for item in items:
         assert item["blind_id"].startswith("TUT_")
         assert item["rationale"].strip()
-        assert (item.get("license_info") or "").strip(), f"missing license_info on {item['blind_id']}"
-        assert bare_code_re.search(item["title"]) is None, f"code in title: {item['title']}"
-        assert bare_code_re.search(item["rationale"]) is None, f"bare code in {item['blind_id']}: {item['rationale']}"
+        assert (item.get("license_info") or "").strip(), (
+            f"missing license_info on {item['blind_id']}"
+        )
+        assert bare_code_re.search(item["title"]) is None, (
+            f"code in title: {item['title']}"
+        )
+        assert bare_code_re.search(item["rationale"]) is None, (
+            f"bare code in {item['blind_id']}: {item['rationale']}"
+        )
         cleaned, err = validate_annotation_payload(item["annotation"], tax)
         assert err is None and cleaned is not None
         img_resp = client.get(item["url"])
@@ -45,7 +51,10 @@ def test_tutorial_endpoint_and_images_are_read_only_and_blinded(tmp_path: Path) 
         assert img_resp.headers["content-type"].startswith("image/")
         assert len(img_resp.content) > 2000
 
-    assert client.get("/api/tutorial/images/../tutorial_20.json").status_code in (400, 404)
+    assert client.get("/api/tutorial/images/../tutorial_20.json").status_code in (
+        400,
+        404,
+    )
     assert client.get("/api/tutorial/images/INVALID.jpg").status_code == 400
 
 
@@ -67,14 +76,18 @@ def test_taxonomy_readability_zero_unresolved_and_exclusive_validation() -> None
             val = lbl.get(field) or ""
             assert "unresolved" not in val.lower(), f"unresolved in {code}.{field}"
             if field != "label":
-                assert bare_re.search(val) is None, f"bare code in {code}.{field}: {val}"
+                assert bare_re.search(val) is None, (
+                    f"bare code in {code}.{field}: {val}"
+                )
 
     # LC01 has exclusive_subtypes=True: broadleaf + conifer simultaneously must be rejected on submit
     bad_lc01 = {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
         "stage0_viewpoint": "VP_GROUND",
-        "labels": {"LC01": {"certainty": "clear", "subtypes": ["broadleaf", "conifer"]}},
+        "labels": {
+            "LC01": {"certainty": "clear", "subtypes": ["broadleaf", "conifer"]}
+        },
         "dominant_code": "LC01",
     }
     _, err = validate_annotation_payload(bad_lc01, tax)
@@ -104,7 +117,9 @@ def test_taxonomy_readability_zero_unresolved_and_exclusive_validation() -> None
         "dominant_code": "LC03",
     }
     _, err_qa = validate_annotation_payload(bad_qa00, tax)
-    assert err_qa is not None and "QA00" in err_qa and "must be selected alone" in err_qa
+    assert (
+        err_qa is not None and "QA00" in err_qa and "must be selected alone" in err_qa
+    )
 
     # Default v3.2.4 permits OR03a + OR03b together when distinct farm and pet/non-farm animals co-occur
     both_animals = {
@@ -125,7 +140,11 @@ def test_taxonomy_readability_zero_unresolved_and_exclusive_validation() -> None
     custom_tax = {**custom_tax, "axes": [dict(ax) for ax in custom_tax["axes"]]}
     ax4 = custom_tax["axes"][-1]
     ax4["labels"] = [
-        ({**lbl, "exclusive_group": "animal_role"} if lbl["code"] in ("OR03a", "OR03b") else lbl)
+        (
+            {**lbl, "exclusive_group": "animal_role"}
+            if lbl["code"] in ("OR03a", "OR03b")
+            else lbl
+        )
         for lbl in ax4["labels"]
     ]
     bad_group = {
@@ -162,7 +181,7 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert "cards per row</label>" in html
     assert ">and</span>" in html
     assert "example images per card</label>" in html
-    assert "ID: <strong id=\"blindIdBadge\">" in html
+    assert 'ID: <strong id="blindIdBadge">' in html
     assert 'id="tutorialBanner"' in html
 
     client = _make_client(tmp_path)
@@ -229,7 +248,12 @@ def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:
     client = TestClient(app)
     start = client.post(
         "/api/sessions/start",
-        json={"campaign_id": "lic-test", "labeler_name": "Tester", "mode": "fresh", "requested_count": 1},
+        json={
+            "campaign_id": "lic-test",
+            "labeler_name": "Tester",
+            "mode": "fresh",
+            "requested_count": 1,
+        },
     )
     assert start.status_code == 200
     sid = start.json()["session"]["session_id"]
@@ -237,5 +261,40 @@ def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:
     assert ws.status_code == 200
     imgs = ws.json()["images"]
     assert len(imgs) == 1
-    assert imgs[0]["license_info"] == "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
+    assert (
+        imgs[0]["license_info"]
+        == "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
+    )
 
+
+def test_static_demo_site_build_and_relative_js_imports(tmp_path: Path) -> None:
+    from scripts.build_demo_site import build_demo_site
+
+    # Every ES module in app/static must use relative imports so both FastAPI and GitHub Pages subpaths work
+    for js_file in sorted(STATIC_DIR.glob("*.js")):
+        txt = js_file.read_text(encoding="utf-8")
+        assert 'from "/static/' not in txt, (
+            f"Absolute /static/ import found in {js_file.name}"
+        )
+
+    out_dir = tmp_path / "_site"
+    bundle = build_demo_site(out_dir)
+
+    assert len(bundle["demo_images"]) == 10
+    assert len(bundle["tutorial_items"]) == 20
+    assert "research_metadata" not in bundle["taxonomy"]
+    assert "migration" not in bundle["taxonomy"]
+    assert (out_dir / ".nojekyll").is_file()
+    assert (out_dir / "demo-bundle.json").is_file()
+    assert (out_dir / "static" / "demo_backend.js").is_file()
+    assert (out_dir / "static" / "demo_admin.js").is_file()
+
+    index_html = (out_dir / "index.html").read_text(encoding="utf-8")
+    admin_html = (out_dir / "admin.html").read_text(encoding="utf-8")
+    for doc in (index_html, admin_html):
+        assert '<meta name="labeler-demo-mode" content="true">' in doc
+        assert 'http-equiv="Content-Security-Policy"' in doc
+        assert 'href="/static/' not in doc
+        assert 'src="/static/' not in doc
+    assert 'href="./admin.html"' in index_html
+    assert 'href="./"' in admin_html

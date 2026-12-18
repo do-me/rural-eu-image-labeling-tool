@@ -1,25 +1,32 @@
 // Application bootstrap, DOM bindings, URL restoration, tutorial mode, and workspace mounting
 
-import { collectDomElements, createAppState } from "/static/app_state.js";
-import { createCrossRefController } from "/static/crossrefs.js";
-import { createEntryController } from "/static/entry_controls.js";
-import { initAccessibleValidation } from "/static/form_validation.js";
-import { createInlinePhotoController } from "/static/photo_stage.js";
-import { createQueueSettingsController } from "/static/queue_settings.js";
-import { initVerticalSplitter } from "/static/splitter.js";
-import { buildDynamicTabs, renderRulesModal, renderStage0Tab } from "/static/taxonomy_ui.js";
-import { fetchJson, initThemeControls, storageGet, storageRemove, storageSet } from "/static/theme.js";
-import { createToastManager } from "/static/toast.js";
+import { collectDomElements, createAppState } from "./app_state.js";
+import { createCrossRefController } from "./crossrefs.js";
+import { createEntryController } from "./entry_controls.js";
+import { initAccessibleValidation } from "./form_validation.js";
+import { createInlinePhotoController } from "./photo_stage.js";
+import { createQueueSettingsController } from "./queue_settings.js";
+import { initVerticalSplitter } from "./splitter.js";
+import { buildDynamicTabs, renderRulesModal, renderStage0Tab } from "./taxonomy_ui.js";
+import {
+  fetchJson,
+  initThemeControls,
+  isDemoMode,
+  storageGet,
+  storageRemove,
+  storageSet,
+} from "./theme.js";
+import { createToastManager } from "./toast.js";
 import {
   clearStoredWorkspaceView,
   clearUrlState,
   readStoredWorkspaceView,
   readUrlState,
   syncUrlState,
-} from "/static/url_state.js";
-import { createWorkspaceController } from "/static/workspace.js";
-import { syncDisplayDensity } from "/static/workspace_events.js";
-import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
+} from "./url_state.js";
+import { createWorkspaceController } from "./workspace.js";
+import { syncDisplayDensity } from "./workspace_events.js";
+import { bindDialogLightDismiss, createZoomController } from "./zoom.js";
 
 const state = createAppState();
 const els = collectDomElements();
@@ -190,7 +197,7 @@ async function loadTutorial(initialIdx = 1, initialTab = null) {
 }
 
 async function exitTutorial() {
-  const prevSid = state.previousSessionId || storageGet(sessionStorage, "rl_active_session_id");
+  const prevSid = state.previousSessionId || storageGet("session", "rl_active_session_id");
   const prevView = state.previousWorkspaceView || (prevSid ? readStoredWorkspaceView(prevSid) : null);
   state.previousWorkspaceView = null;
   state.tutorialMode = false;
@@ -230,7 +237,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
     data = await fetchJson(`/api/sessions/${encodeURIComponent(sessionId)}/workspace`);
   } catch (err) {
     if (err.status === 403 || err.status === 404) {
-      storageRemove(sessionStorage, "rl_active_session_id");
+      storageRemove("session", "rl_active_session_id");
       clearStoredWorkspaceView();
     }
     showEntryView();
@@ -241,7 +248,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
   state.tutorialMode = false;
   state.session = data.session;
   state.previousSessionId = data.session.session_id;
-  storageSet(sessionStorage, "rl_active_session_id", data.session.session_id);
+  storageSet("session", "rl_active_session_id", data.session.session_id);
   state.campaign = data.campaign;
   state.coverage = data.coverage || null;
   state.images = data.images || [];
@@ -289,6 +296,15 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
 
 async function init() {
   initThemeControls();
+  if (isDemoMode()) {
+    const brandPill = els.entryView?.querySelector(".entry-topbar .version-pill");
+    const entryLead = els.entryView?.querySelector(".entry-lead");
+    if (brandPill) brandPill.textContent = "Rural EU Labeler (Browser Preview)";
+    if (entryLead) {
+      entryLead.textContent =
+        "Interactive browser preview with 10 rural European sample images, all card reference examples, and 20-image Tutorial Mode. Labels save locally in your browser.";
+    }
+  }
   initAccessibleValidation(document);
   bindDialogLightDismiss();
   initVerticalSplitter(els.mainWorkspace, els.panelSplitter, {
@@ -313,7 +329,7 @@ async function init() {
   });
 
   await entry.fetchActiveCampaigns();
-  const rememberedName = storageGet(localStorage, "rl_last_labeler_name");
+  const rememberedName = storageGet("local", "rl_last_labeler_name");
   if (rememberedName) els.labelerNameInput.value = rememberedName;
 
   const urlState = readUrlState();
@@ -321,7 +337,7 @@ async function init() {
     await loadTutorial(urlState.idx, urlState.tab || null);
     return;
   }
-  const activeSessionId = urlState.sessionId || storageGet(sessionStorage, "rl_active_session_id");
+  const activeSessionId = urlState.sessionId || storageGet("session", "rl_active_session_id");
   if (activeSessionId) {
     const storedView = readStoredWorkspaceView(activeSessionId);
     const restore = {

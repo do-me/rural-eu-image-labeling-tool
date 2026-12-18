@@ -1,6 +1,6 @@
 // Right-hand workflow tabs (expanded axis titles, zero duplicate banners), Stage-0 cards with examples, and Rules
 
-import { STAGE0_LABELS } from "/static/theme.js";
+import { resolveAssetUrl, STAGE0_LABELS } from "./theme.js";
 
 const SHORT_VP_LABELS = {
   VP_GROUND: "Ground eye-level",
@@ -168,7 +168,7 @@ function buildStage0OptionCard(opt, opts) {
     const strip = document.createElement("div");
     strip.className = "card-exemplars";
     for (const ex of exList.slice(0, 3)) {
-      const url = `/exemplars/${encodeURIComponent(ex.filename)}`;
+      const url = resolveAssetUrl(`/exemplars/${encodeURIComponent(ex.filename)}`);
       const cap = ex.caption || shortLabel;
       const thumbBtn = document.createElement("button");
       thumbBtn.type = "button";
@@ -229,7 +229,11 @@ export function renderStage0Tab(state, els, hooks) {
   usabilityFs.id = "usabilityFieldset";
   usabilityFs.className = "stage0-section";
   const uLeg = document.createElement("legend");
-  uLeg.innerHTML = 'Stage 0A: Frame usability <span class="req-star" aria-hidden="true">*</span>';
+  const uStar = document.createElement("span");
+  uStar.className = "req-star";
+  uStar.setAttribute("aria-hidden", "true");
+  uStar.textContent = "*";
+  uLeg.append(document.createTextNode("Stage 0A: Frame usability "), uStar);
   const uGrid = document.createElement("div");
   uGrid.id = "usabilityOptions";
   uGrid.className = "stage0-cards-grid";
@@ -253,7 +257,12 @@ export function renderStage0Tab(state, els, hooks) {
   vpFs.id = "viewpointFieldset";
   vpFs.className = "stage0-section";
   const vpLeg = document.createElement("legend");
-  vpLeg.innerHTML = 'Stage 0B: Camera viewpoint <span id="viewpointReqStar" class="req-star" aria-hidden="true">*</span>';
+  const vpStar = document.createElement("span");
+  vpStar.id = "viewpointReqStar";
+  vpStar.className = "req-star";
+  vpStar.setAttribute("aria-hidden", "true");
+  vpStar.textContent = "*";
+  vpLeg.append(document.createTextNode("Stage 0B: Camera viewpoint "), vpStar);
   const vpGrid = document.createElement("div");
   vpGrid.id = "viewpointOptions";
   vpGrid.className = "stage0-cards-grid";

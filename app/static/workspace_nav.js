@@ -1,15 +1,15 @@
 // Workspace tab switching, progress readout, image loading, and class-jump navigation
 
-import { setAutoSaveIndicator } from "/static/autosave.js";
+import { setAutoSaveIndicator } from "./autosave.js";
 import {
   clearLocalDraft,
   loadLocalDraft,
   populateFormFromSource,
   resetEmptyWorkspace,
-} from "/static/drafts.js";
-import { getTabOrder } from "/static/taxonomy_ui.js";
-import { STAGE0_LABELS } from "/static/theme.js";
-import { syncUrlState } from "/static/url_state.js";
+} from "./drafts.js";
+import { getTabOrder } from "./taxonomy_ui.js";
+import { STAGE0_LABELS } from "./theme.js";
+import { syncUrlState } from "./url_state.js";
 
 export function getEnabledTabOrder(state) {
   return getTabOrder(state).filter((k) => !document.getElementById(`tab-${k}`)?.disabled);

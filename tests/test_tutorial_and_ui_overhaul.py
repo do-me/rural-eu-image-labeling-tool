@@ -156,9 +156,12 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert 'id="lightboxLicense"' in html
     assert 'id="subtypeDrawer"' in html
     assert 'id="taxonomySearchBar"' in html
+    assert 'id="cardsPerRowInput"' in html
     assert 'id="examplesCountInput"' in html
-    assert 'id="examplesSwitch"' in html
-    assert "example images" in html
+    assert 'id="examplesSwitch"' not in html
+    assert "cards per row</label>" in html
+    assert ">and</span>" in html
+    assert "example images per card</label>" in html
     assert "ID: <strong id=\"blindIdBadge\">" in html
     assert 'id="tutorialBanner"' in html
 
@@ -172,23 +175,29 @@ def test_ui_html_and_default_exemplars_invariants(tmp_path: Path) -> None:
     assert all(len(exemplars[k]) == 3 for k in parent_keys)
     assert len(sub_map) == 83
     assert len(stage0_map) == 12
-    assert "field" in (stage0_map["PG_OUTDOOR_SCENE"].get("caption") or "").lower()
-    assert stage0_map["PG_OUTDOOR_SCENE"].get("license") == "CC BY-SA 4.0"
+    assert all(isinstance(v, list) and len(v) == 3 for v in stage0_map.values())
+    assert "meadow" in (stage0_map["PG_OUTDOOR_SCENE"][0].get("caption") or "").lower()
+    assert stage0_map["PG_OUTDOOR_SCENE"][0].get("license") == "CC BY-SA 4.0"
+    assert "map" in (stage0_map["PG_NON_PHOTO_GRAPHIC"][0].get("caption") or "").lower()
     sample_file = next(iter(sub_map.values()))["filename"]
-    sample_s0 = next(iter(stage0_map.values()))["filename"]
+    sample_s0 = stage0_map["PG_NON_PHOTO_GRAPHIC"][0]["filename"]
     assert client.get(f"/exemplars/{sample_file}").status_code == 200
     assert client.get(f"/exemplars/{sample_s0}").status_code == 200
     assert client.get("/exemplars/../../secret.txt").status_code in (400, 404)
 
-    # Upgrade safety: stale data/exemplars manifest lacking _stage0 falls back to bundled defaults
+    # Upgrade safety: stale data/exemplars manifest lacking list-valued _stage0 falls back to bundled defaults
     stale_dir = tmp_path / "stale_data" / "exemplars"
     stale_dir.mkdir(parents=True)
-    (stale_dir / "manifest.json").write_text('{"LC01": [], "_subtypes": {"LC01:mixed": {}}}', encoding="utf-8")
+    (stale_dir / "manifest.json").write_text(
+        '{"LC01": [], "_subtypes": {"LC01:mixed": {}}, "_stage0": {"PG_OUTDOOR_SCENE": {"filename": "old.jpg"}}}',
+        encoding="utf-8",
+    )
     stale_cfg = Settings.from_env(data_dir_override=tmp_path / "stale_data")
     stale_client = TestClient(create_app(stale_cfg))
     stale_ex = stale_client.get("/api/tutorial").json()["exemplars"]
     assert len(stale_ex.get("_subtypes") or {}) == 83
     assert len(stale_ex.get("_stage0") or {}) == 12
+    assert isinstance(stale_ex["_stage0"]["PG_OUTDOOR_SCENE"], list)
 
 
 def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:

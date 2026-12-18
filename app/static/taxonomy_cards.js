@@ -181,19 +181,21 @@ function buildClassCardNode(lbl, idPrefix, state, callbacks, crossRefs) {
   actionsWrap.appendChild(certSelect);
 
   top.append(cb, labelEl, actionsWrap);
-  card.appendChild(top);
 
   if (exItems.length > 0) {
     card.appendChild(buildExemplarStrip(lbl, exItems, callbacks.onZoomImage));
   }
 
-  card.appendChild(buildPositiveBody(lbl, crossRefs));
+  const content = document.createElement("div");
+  content.className = "tax-card-content";
+  content.append(top, buildPositiveBody(lbl, crossRefs));
 
   let subtypeBar = null;
   if (hasSubtypes) {
     subtypeBar = buildReservedSubtypesBar(lbl, idPrefix, callbacks.onToggleExpand);
-    card.appendChild(subtypeBar.bar);
+    content.appendChild(subtypeBar.bar);
   }
+  card.appendChild(content);
 
   if (hasExtra) {
     card.appendChild(buildExtraHoverDrawer(lbl, crossRefs));

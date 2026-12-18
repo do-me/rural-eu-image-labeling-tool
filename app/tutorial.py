@@ -29,11 +29,17 @@ def _manifest_is_current(manifest_path: Path) -> bool:
         return False
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return (
-            isinstance(data, dict)
-            and bool(data.get("_subtypes"))
-            and bool(data.get("_stage0"))
-        )
+        stage0 = data.get("_stage0") if isinstance(data, dict) else None
+        if (
+            not isinstance(data, dict)
+            or not data.get("_subtypes")
+            or not isinstance(stage0, dict)
+            or len(stage0) < 12
+            or not all(isinstance(v, list) and len(v) >= 3 for v in stage0.values())
+        ):
+            return False
+        sample_name = (stage0.get("PG_NON_PHOTO_GRAPHIC") or [{}])[0].get("filename")
+        return bool(sample_name and (manifest_path.parent / sample_name).is_file())
     except Exception:
         return False
 

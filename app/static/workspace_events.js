@@ -34,73 +34,86 @@ function bindViewerAndFilterControls(state, els, actions) {
   });
 }
 
-export function syncExamplesDisplay(state, els) {
-  const effective = state.showExamples ? Math.max(0, Math.min(3, state.examplesCount)) : 0;
-  if (els.examplesSwitch) els.examplesSwitch.checked = effective > 0;
+export function syncDisplayDensity(state, els) {
+  const exCount = Math.max(0, Math.min(3, state.examplesCount));
+  const cols = Math.max(1, Math.min(10, state.cardsPerRow));
   if (els.examplesCountInput && document.activeElement !== els.examplesCountInput) {
-    els.examplesCountInput.value = String(state.examplesCount);
+    els.examplesCountInput.value = String(exCount);
   }
-  els.annotationForm.dataset.exampleCount = String(effective);
-  els.annotationForm.classList.toggle("hide-examples", effective === 0);
+  if (els.cardsPerRowInput && document.activeElement !== els.cardsPerRowInput) {
+    els.cardsPerRowInput.value = String(cols);
+  }
+  els.annotationForm.dataset.exampleCount = String(exCount);
+  els.annotationForm.classList.toggle("hide-examples", exCount === 0);
+  els.annotationForm.style.setProperty("--cards-per-row", String(cols));
+  els.annotationForm.style.setProperty("--stage0-subcols", String(Math.max(1, Math.floor(cols / 2))));
+  els.annotationForm.dataset.cardDensity = cols >= 6 ? "ultra" : cols >= 3 ? "compact" : "normal";
 }
 
-function bindExamplesControls(state, els) {
-  const persist = () => {
-    storageSet(localStorage, "rl_show_examples", String(state.showExamples));
-    storageSet(localStorage, "rl_examples_count", String(state.examplesCount));
-    storageSet(localStorage, "rl_last_examples_count", String(state.lastNonZeroExamplesCount));
-    syncExamplesDisplay(state, els);
-  };
-
-  els.examplesSwitch?.addEventListener("change", () => {
-    state.showExamples = els.examplesSwitch.checked;
-    if (state.showExamples && state.examplesCount === 0) {
-      state.examplesCount = state.lastNonZeroExamplesCount || 3;
-      if (els.examplesCountInput) els.examplesCountInput.value = String(state.examplesCount);
-    }
-    persist();
-  });
-
-  const applyCountInput = (clampEmpty) => {
-    const input = els.examplesCountInput;
-    const raw = (input?.value || "").trim();
+function bindClampedNumberInput(input, min, max, getVal, onCommit) {
+  if (!input) return;
+  const apply = (finalize) => {
+    const raw = (input.value || "").trim();
     if (!raw) {
-      if (clampEmpty && input) {
-        input.value = String(state.examplesCount);
+      if (finalize) {
+        input.value = String(getVal());
         input.setAttribute("aria-invalid", "false");
       }
       return;
     }
     const num = Number(raw);
     if (!Number.isFinite(num)) {
-      if (clampEmpty && input) {
-        input.value = String(state.examplesCount);
+      if (finalize) {
+        input.value = String(getVal());
         input.setAttribute("aria-invalid", "false");
       }
       return;
     }
-    const clamped = Math.max(0, Math.min(3, Math.trunc(num)));
-    state.examplesCount = clamped;
-    if (clamped > 0) {
-      state.lastNonZeroExamplesCount = clamped;
-      state.showExamples = true;
-    } else {
-      state.showExamples = false;
-    }
-    if (clampEmpty && input) {
+    const clamped = Math.max(min, Math.min(max, Math.trunc(num)));
+    if (finalize) {
       input.value = String(clamped);
       input.setAttribute("aria-invalid", "false");
     }
-    persist();
+    onCommit(clamped);
   };
+  input.addEventListener("input", () => apply(false));
+  input.addEventListener("change", () => apply(true), { capture: true });
+  input.addEventListener("blur", () => apply(true), { capture: true });
+  input.addEventListener("keydown", (e) => {
+    if (!e.isComposing && e.keyCode !== 229 && e.key === "Enter") {
+      e.preventDefault();
+      apply(true);
+    }
+  });
+}
 
-  els.examplesCountInput?.addEventListener("input", () => applyCountInput(false));
-  els.examplesCountInput?.addEventListener("change", () => applyCountInput(true), { capture: true });
-  els.examplesCountInput?.addEventListener("blur", () => applyCountInput(true), { capture: true });
+function bindDisplayDensityControls(state, els) {
+  bindClampedNumberInput(
+    els.cardsPerRowInput,
+    1,
+    10,
+    () => state.cardsPerRow,
+    (val) => {
+      state.cardsPerRow = val;
+      storageSet(localStorage, "rl_cards_per_row", String(val));
+      syncDisplayDensity(state, els);
+    }
+  );
+  bindClampedNumberInput(
+    els.examplesCountInput,
+    0,
+    3,
+    () => state.examplesCount,
+    (val) => {
+      state.examplesCount = val;
+      storageSet(localStorage, "rl_examples_count", String(val));
+      syncDisplayDensity(state, els);
+    }
+  );
 }
 
 const DISMISS_EXEMPT_SELECTOR =
-  "#subtypeDrawer, .tax-card.is-drawer-active, .left-pane, #panelSplitter, #lightboxDialog, #classHovercard, #toastRegion, .examples-control, #saveStayBtn, #saveNextBtn, .js-theme-toggle";
+  "#subtypeDrawer, .tax-card.is-drawer-active, .left-pane, #panelSplitter, #lightboxDialog, #classHovercard, #toastRegion, .display-density-control, #saveStayBtn, #saveNextBtn, .js-theme-toggle";
 
 function isSubtypeDismissExempt(target, clientX, els) {
   if (!(target instanceof Element)) return true;
@@ -141,7 +154,7 @@ function bindSubtypeBackdropDismiss(state, els, actions) {
 }
 
 function bindFormAndTaxonomyControls(state, els, actions) {
-  bindExamplesControls(state, els);
+  bindDisplayDensityControls(state, els);
 
   els.prevAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, -1));
   els.nextAxisBtn.addEventListener("click", () => stepEnabledTab(state, actions, 1));

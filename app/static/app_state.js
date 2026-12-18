@@ -1,19 +1,18 @@
 // Initial client state factory and DOM element registry
 
-import { storageGet } from "/static/theme.js";
+import { storageGet, storageRemove, storageSet } from "/static/theme.js";
 
 export function createAppState() {
-  const rawCount = Number.parseInt(storageGet(localStorage, "rl_examples_count") || "3", 10);
-  const examplesCount = Number.isFinite(rawCount) ? Math.max(0, Math.min(3, rawCount)) : 3;
-  const rawLastNonZero = Number.parseInt(storageGet(localStorage, "rl_last_examples_count") || "", 10);
-  const lastNonZeroExamplesCount =
-    examplesCount > 0
-      ? examplesCount
-      : Number.isFinite(rawLastNonZero) && rawLastNonZero >= 1 && rawLastNonZero <= 3
-        ? rawLastNonZero
-        : 3;
-  const storedShow = storageGet(localStorage, "rl_show_examples");
-  const showExamples = examplesCount > 0 && storedShow !== "false";
+  const legacyShow = storageGet(localStorage, "rl_show_examples");
+  if (legacyShow !== null) {
+    if (legacyShow === "false") storageSet(localStorage, "rl_examples_count", "0");
+    storageRemove(localStorage, "rl_show_examples");
+    storageRemove(localStorage, "rl_last_examples_count");
+  }
+  const parsedEx = Number.parseInt(storageGet(localStorage, "rl_examples_count") || "3", 10);
+  const examplesCount = Number.isFinite(parsedEx) ? Math.max(0, Math.min(3, parsedEx)) : 3;
+  const parsedCols = Number.parseInt(storageGet(localStorage, "rl_cards_per_row") || "2", 10);
+  const cardsPerRow = Number.isFinite(parsedCols) ? Math.max(1, Math.min(10, parsedCols)) : 2;
   return {
     campaigns: [],
     pendingLookup: null,
@@ -48,9 +47,8 @@ export function createAppState() {
     visitedTabs: new Set(["stage0"]),
     omissionNudgeDismissedFor: null,
     activeTab: "stage0",
-    showExamples,
+    cardsPerRow,
     examplesCount,
-    lastNonZeroExamplesCount,
     imageOpenedAt: Date.now(),
     saving: false,
     dirty: false,
@@ -82,7 +80,7 @@ const DOM_IDS = [
   "releaseUnfinishedBtn", "blindIdBadge", "savedBadge", "prevBtn",
   "nextBtn", "photoZoomOutBtn", "photoZoomResetBtn", "photoZoomInBtn",
   "activePhotoViewport", "activePhoto", "activePhotoLicense", "annotationForm",
-  "axesSummaryText", "autosavePill", "examplesCountInput", "examplesSwitch",
+  "axesSummaryText", "autosavePill", "cardsPerRowInput", "examplesCountInput",
   "taxonomySearchBar", "taxonomySearch", "searchMatchBadge",
   "axisTablist", "tabPanelsHost", "layer1ScrollArea", "subtypeDrawer",
   "closeupLockNotice", "prevAxisBtn", "nextAxisBtn", "resetBtn",

@@ -18,7 +18,7 @@ import {
   syncUrlState,
 } from "/static/url_state.js";
 import { createWorkspaceController } from "/static/workspace.js";
-import { syncExamplesDisplay } from "/static/workspace_events.js";
+import { syncDisplayDensity } from "/static/workspace_events.js";
 import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
 
 const state = createAppState();
@@ -138,7 +138,7 @@ function hydrateTaxonomyState(data) {
   workspace.mountTaxonomyPanels();
   workspace.mountSummaryPanel();
   renderRulesModal(state, els, crossRefs);
-  syncExamplesDisplay(state, els);
+  syncDisplayDensity(state, els);
 }
 
 function applyTutorialChrome(isTutorial) {

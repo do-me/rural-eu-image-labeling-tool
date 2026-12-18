@@ -160,28 +160,34 @@ export function buildDynamicTabs(state, els, selectTab) {
 
 function buildStage0OptionCard(opt, opts) {
   const { name, shortLabel, readOnly, required, stage0Ex, onChange, onZoomImage } = opts;
-  const row = document.createElement("div");
+  const row = document.createElement("article");
   row.className = "stage0-card";
 
-  if (stage0Ex) {
-    const url = `/exemplars/${encodeURIComponent(stage0Ex.filename)}`;
-    const cap = stage0Ex.caption || shortLabel;
-    const thumbBtn = document.createElement("button");
-    thumbBtn.type = "button";
-    thumbBtn.className = "stage0-thumb-btn";
-    thumbBtn.title = `${cap} (click to zoom)`;
-    thumbBtn.setAttribute("aria-label", `Zoom example image for ${cap}`);
-    thumbBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onZoomImage?.(url, cap, stage0Ex);
-    });
-    const img = document.createElement("img");
-    img.src = url;
-    img.alt = cap;
-    img.loading = "lazy";
-    img.decoding = "async";
-    thumbBtn.appendChild(img);
-    row.appendChild(thumbBtn);
+  const exList = Array.isArray(stage0Ex) ? stage0Ex : stage0Ex ? [stage0Ex] : [];
+  if (exList.length > 0) {
+    const strip = document.createElement("div");
+    strip.className = "card-exemplars";
+    for (const ex of exList.slice(0, 3)) {
+      const url = `/exemplars/${encodeURIComponent(ex.filename)}`;
+      const cap = ex.caption || shortLabel;
+      const thumbBtn = document.createElement("button");
+      thumbBtn.type = "button";
+      thumbBtn.className = "exemplar-thumb-btn";
+      thumbBtn.title = `${cap} (click to zoom)`;
+      thumbBtn.setAttribute("aria-label", `Zoom example image for ${cap}`);
+      thumbBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onZoomImage?.(url, cap, ex);
+      });
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = cap;
+      img.loading = "lazy";
+      img.decoding = "async";
+      thumbBtn.appendChild(img);
+      strip.appendChild(thumbBtn);
+    }
+    row.appendChild(strip);
   }
 
   const body = document.createElement("div");
@@ -267,7 +273,10 @@ export function renderStage0Tab(state, els, hooks) {
   }
   vpFs.append(vpLeg, vpGrid);
 
-  host.append(usabilityFs, vpFs);
+  const columns = document.createElement("div");
+  columns.className = "stage0-two-col";
+  columns.append(usabilityFs, vpFs);
+  host.appendChild(columns);
 
   els.usabilityOptions = uGrid;
   els.viewpointFieldset = vpFs;

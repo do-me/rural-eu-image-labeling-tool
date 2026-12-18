@@ -1069,17 +1069,31 @@
     opacity: 0.92;
   }
 
-  /* Tab 0: Scene & View cards */
+  /* Tab 0: Two-column side-by-side 0A | 0B unified cards */
+  .stage0-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.78rem;
+    align-items: start;
+  }
+
+  @container (max-width: 560px) {
+    .stage0-two-col {
+      grid-template-columns: 1fr;
+    }
+  }
+
   .stage0-section {
     margin: 0;
-    padding: 0.85rem;
+    padding: 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface);
+    min-inline-size: 0;
   }
 
   .stage0-section > legend {
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     font-weight: 700;
     color: var(--text);
     padding-inline: 0.35rem;
@@ -1091,9 +1105,9 @@
 
   .stage0-cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
-    gap: 0.65rem;
-    margin-block-start: 0.4rem;
+    grid-template-columns: repeat(var(--stage0-subcols, 1), minmax(0, 1fr));
+    gap: 0.68rem;
+    margin-block-start: 0.45rem;
   }
 
   .stage0-card {
@@ -1103,37 +1117,21 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface-alt);
-    transition: border-color 0.12s ease, background-color 0.12s ease;
-  }
-
-  .stage0-thumb-btn {
-    padding: 0;
-    border: 0;
-    border-block-end: 1px solid var(--border);
-    background: var(--photo-bg);
-    cursor: zoom-in;
-    display: block;
-    line-height: 0;
-  }
-
-  .stage0-thumb-btn img {
-    display: block;
-    inline-size: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
+    transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
   }
 
   .stage0-card-body {
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
-    padding: 0.58rem 0.7rem;
+    padding: 0.62rem 0.75rem 0.7rem;
+    overflow-wrap: anywhere;
   }
 
   .stage0-card:has(input:checked) {
     background: var(--accent-soft);
     border-color: var(--accent);
-    box-shadow: inset 3px 0 0 var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
 
   .stage0-card input[type="radio"] {
@@ -1371,15 +1369,15 @@
 
   .right-title-row {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.4rem 0.8rem;
+    gap: 0.35rem 0.75rem;
     margin-block-end: 0.35rem;
   }
 
   .right-status-line {
-    flex: 1;
+    flex: 1 1 200px;
     min-inline-size: 0;
     overflow: hidden;
     display: flex;
@@ -1395,50 +1393,38 @@
   }
 
   .right-tools {
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.5rem;
   }
 
-  .examples-control {
+  .display-density-control {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.38rem;
+    gap: 0.34rem;
   }
 
-  .examples-switch-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.79rem;
+  .density-label {
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--text);
-    cursor: pointer;
-    user-select: none;
     white-space: nowrap;
+    user-select: none;
   }
 
-  input[type="number"].examples-count-input {
+  input[type="number"].density-count-input {
     inline-size: 3.35rem;
     min-block-size: 28px;
-    padding: 0.12rem 0.25rem;
-    font-size: 0.79rem;
+    padding: 0.12rem 0.22rem;
+    font-size: 0.78rem;
     font-weight: 650;
     text-align: center;
     font-variant-numeric: tabular-nums;
-  }
-
-  input[type="checkbox"][switch] {
-    accent-color: var(--accent);
-    margin: 0;
-    cursor: pointer;
-  }
-
-  input[type="checkbox"][switch]:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 4px;
   }
 
   .taxonomy-search-bar {
@@ -1643,15 +1629,19 @@
 
   .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
-    gap: 0.75rem;
+    grid-template-columns: repeat(var(--cards-per-row, 2), minmax(0, 1fr));
+    gap: 0.72rem;
     align-items: stretch;
   }
 
-  @container (max-width: 480px) {
-    .cards-grid {
-      grid-template-columns: 1fr;
-    }
+  #annotationForm[data-card-density="compact"] .cards-grid,
+  #annotationForm[data-card-density="compact"] .stage0-cards-grid {
+    gap: 0.5rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .cards-grid,
+  #annotationForm[data-card-density="ultra"] .stage0-cards-grid {
+    gap: 0.38rem;
   }
 
   .tax-card {
@@ -1660,10 +1650,10 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-    padding: 0.7rem 0.8rem;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    min-inline-size: 0;
     transition:
       border-color 0.14s ease,
       background-color 0.14s ease,
@@ -1672,14 +1662,101 @@
       z-index 0ms step-end 150ms;
   }
 
+  .tax-card-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+    padding: 0.66rem 0.78rem 0.72rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+  }
+
+  @container (max-width: 260px) {
+    .tax-card-top {
+      flex-wrap: wrap;
+      gap: 0.32rem;
+    }
+
+    .tax-card-actions {
+      max-inline-size: 100%;
+    }
+
+    .confidence-select {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      font-size: 0.68rem;
+      min-block-size: 24px;
+      padding: 0.1rem 0.3rem;
+    }
+
+    .selected-subtypes-bar {
+      block-size: auto;
+      min-block-size: 30px;
+      flex-wrap: wrap;
+      padding: 0.18rem 0.35rem;
+      gap: 0.15rem 0.3rem;
+    }
+
+    .btn-link-sm {
+      font-size: 0.68rem;
+      padding: 0.08rem 0.2rem;
+    }
+  }
+
+  #annotationForm[data-card-density="compact"] .tax-card-content,
+  #annotationForm[data-card-density="compact"] .stage0-card-body {
+    padding: 0.5rem 0.56rem 0.54rem;
+    gap: 0.36rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .stage0-section {
+    padding: 0.45rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .tax-card-content,
+  #annotationForm[data-card-density="ultra"] .stage0-card-body {
+    padding: 0.38rem 0.42rem 0.42rem;
+    gap: 0.28rem;
+  }
+
+  #annotationForm[data-card-density="compact"] .tax-card-extra-pad {
+    padding: 0.42rem 0.56rem 0.54rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .tax-card-extra-pad {
+    padding: 0.36rem 0.42rem 0.46rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .card-bullets {
+    padding-inline-start: 0.78rem;
+  }
+
+  #annotationForm[data-card-density="compact"] .tax-card-head,
+  #annotationForm[data-card-density="compact"] .stage0-card-title {
+    font-size: 0.78rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .tax-card-head,
+  #annotationForm[data-card-density="ultra"] .stage0-card-title {
+    font-size: 0.72rem;
+  }
+
+  #annotationForm[data-card-density="ultra"] .tax-summary,
+  #annotationForm[data-card-density="ultra"] .card-bullets,
+  #annotationForm[data-card-density="ultra"] .stage0-card-desc {
+    font-size: 0.69rem;
+  }
+
   .tax-card.is-checked {
     background: var(--accent-soft);
     border-color: var(--accent);
-    box-shadow: inset 3px 0 0 var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
 
   .tax-card.is-drawer-active {
-    box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
   }
 
   .tax-card.is-jump-highlight {
@@ -1708,7 +1785,7 @@
     filter: none;
     cursor: default;
     z-index: 12;
-    box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px var(--accent), 0 12px 28px var(--card-hover-shadow);
+    box-shadow: 0 0 0 2px var(--accent), 0 12px 28px var(--card-hover-shadow);
   }
 
   /* Smooth zero-CLS foreground vertical expansion on hover / keyboard focus */
@@ -1736,7 +1813,7 @@
   .tax-card.is-checked > .tax-card-extra {
     background: var(--accent-soft);
     border-color: var(--accent);
-    box-shadow: inset 3px 0 0 var(--accent), 0 14px 28px var(--card-hover-shadow);
+    box-shadow: 0 0 0 1px var(--accent), 0 14px 28px var(--card-hover-shadow);
   }
 
   .tax-card-extra-inner {
@@ -1777,12 +1854,11 @@
   }
 
   .tax-card.is-checked.has-extra:not(.is-locked, .is-hover-suppressed):is(:hover, :has(:focus-visible)) {
-    box-shadow: inset 3px 0 0 var(--accent), 0 10px 24px var(--card-hover-shadow);
+    box-shadow: 0 0 0 1px var(--accent), 0 10px 24px var(--card-hover-shadow);
   }
 
   .tax-card.is-drawer-active.has-extra:not(.is-locked, .is-hover-suppressed):is(:hover, :has(:focus-visible)) {
     box-shadow:
-      inset 3px 0 0 var(--accent),
       0 -2px 0 0 var(--accent),
       -2px 0 0 0 var(--accent),
       2px 0 0 0 var(--accent),
@@ -1791,7 +1867,6 @@
 
   .tax-card.is-drawer-active.has-extra:not(.is-locked, .is-hover-suppressed):is(:hover, :has(:focus-visible)) > .tax-card-extra {
     box-shadow:
-      inset 3px 0 0 var(--accent),
       0 2px 0 0 var(--accent),
       -2px 0 0 0 var(--accent),
       2px 0 0 0 var(--accent),
@@ -1829,7 +1904,7 @@
     }
 
     .tax-card-extra-pad {
-      padding: 0.4rem 0 0;
+      padding: 0.48rem 0.78rem 0.65rem;
       max-block-size: none;
       overflow-y: visible;
     }
@@ -1908,7 +1983,7 @@
 
   .stage0-card:has(input:disabled) input,
   .stage0-card:has(input:disabled) label,
-  .tax-card:has(> .tax-card-top input:disabled) .tax-card-label,
+  .tax-card:has(.tax-card-top input:disabled) .tax-card-label,
   .subtype-card-row:has(input:disabled) input,
   .subtype-card-row:has(input:disabled) label,
   .summary-flag-row:has(input:disabled) input,
@@ -2076,10 +2151,15 @@
     color: var(--accent-contrast);
   }
 
+  /* Unified full-bleed edge-to-edge card top exemplar strip (Tab 0 & Tabs 1-5) */
   .card-exemplars {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
+    gap: 2px;
+    background: var(--border);
+    border-block-end: 1px solid var(--border);
+    border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+    overflow: hidden;
   }
 
   #annotationForm[data-example-count="2"] .card-exemplars {
@@ -2091,7 +2171,8 @@
   }
 
   #annotationForm[data-example-count="1"] .card-exemplars {
-    grid-template-columns: minmax(0, 230px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 
   #annotationForm[data-example-count="1"] .card-exemplars > :nth-child(n + 2) {
@@ -2099,27 +2180,34 @@
   }
 
   #annotationForm.hide-examples .card-exemplars,
-  #annotationForm.hide-examples .stage0-thumb-btn,
   #annotationForm.hide-examples .subtype-thumb-btn,
   #annotationForm[data-example-count="0"] .card-exemplars,
-  #annotationForm[data-example-count="0"] .stage0-thumb-btn,
   #annotationForm[data-example-count="0"] .subtype-thumb-btn {
     display: none;
   }
 
   .exemplar-thumb-btn {
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    border: 0;
+    border-radius: 0;
     overflow: hidden;
     background: var(--photo-bg);
     cursor: zoom-in;
     display: block;
     line-height: 0;
+    inline-size: 100%;
   }
 
-  .exemplar-thumb-btn:hover {
-    border-color: var(--accent);
+  .exemplar-thumb-btn:hover img {
+    filter: brightness(1.06);
+  }
+
+  .exemplar-thumb-btn:focus-visible,
+  .subtype-thumb-btn:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+    position: relative;
+    z-index: 2;
   }
 
   .exemplar-thumb-btn img {
@@ -2127,6 +2215,11 @@
     inline-size: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
+    transition: filter 120ms ease;
+  }
+
+  #annotationForm[data-example-count="1"] .exemplar-thumb-btn img {
+    aspect-ratio: 16 / 9;
   }
 
   /* Reserved zero-CLS single-line selected subtypes bar on subtype-bearing parent cards */

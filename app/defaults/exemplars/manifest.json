@@ -2547,80 +2547,269 @@
     }
   ],
   "_stage0": {
-    "PG_OUTDOOR_SCENE": {
-      "filename": "S0_PG_OUTDOOR_SCENE_meadow.jpg",
-      "source": "Wikimedia Commons",
-      "license": "CC BY-SA 4.0",
-      "artist": "Lusi Lindwurm",
-      "caption": "Outdoor scene (wide rural field & meadow)",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Alp18-169_Almwiese.jpg",
-      "commons_title": "File:Alp18-169 Almwiese.jpg"
-    },
-    "PG_OUTDOOR_CLOSEUP": {
-      "filename": "S0_PG_OUTDOOR_CLOSEUP.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Outdoor close-up"
-    },
-    "PG_INDOOR": {
-      "filename": "S0_PG_INDOOR.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Indoor"
-    },
-    "PG_PORTRAIT_SELFIE": {
-      "filename": "S0_PG_PORTRAIT_SELFIE.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Portrait / selfie"
-    },
-    "PG_NON_PHOTO_GRAPHIC": {
-      "filename": "S0_PG_NON_PHOTO_GRAPHIC.jpg",
-      "source": "Composite from open exemplars",
-      "license": "CC-BY / Open Archive",
-      "caption": "Non-photo, map, or collage"
-    },
-    "PG_UNUSABLE_TECHNICAL": {
-      "filename": "S0_PG_UNUSABLE_TECHNICAL.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Unusable / unreadable (severe motion blur)"
-    },
-    "VP_GROUND": {
-      "filename": "S0_VP_GROUND.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Ground eye-level"
-    },
-    "VP_ROAD_CORRIDOR": {
-      "filename": "S0_VP_ROAD_CORRIDOR.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Road / dashcam"
-    },
-    "VP_ELEVATED": {
-      "filename": "S0_VP_ELEVATED.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Elevated / ridge"
-    },
-    "VP_AERIAL": {
-      "filename": "S0_VP_AERIAL.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Aerial / drone"
-    },
-    "VP_WATERBORNE": {
-      "filename": "S0_VP_WATERBORNE.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Waterborne"
-    },
-    "VP_UNCLEAR": {
-      "filename": "S0_VP_UNCLEAR.jpg",
-      "source": "Rural EU Archive",
-      "license": "CC-BY / Open Archive",
-      "caption": "Viewpoint unclear"
-    }
+    "PG_OUTDOOR_SCENE": [
+      {
+        "filename": "S0_PG_OUTDOOR_SCENE_meadow.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 4.0",
+        "artist": "Lusi Lindwurm",
+        "caption": "Outdoor scene: wide rural meadow & hills",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Alp18-169_Almwiese.jpg",
+        "commons_title": "File:Alp18-169 Almwiese.jpg"
+      },
+      {
+        "filename": "S0_PG_OUTDOOR_SCENE_02.jpg",
+        "source": "Rural EU Archive (wikimedia)",
+        "license": "CC-BY / Open Archive",
+        "artist": "wikimedia",
+        "caption": "Outdoor scene: open grassland & forest edge",
+        "page_url": "",
+        "commons_title": "SIM2_0078"
+      },
+      {
+        "filename": "S0_PG_OUTDOOR_SCENE_03.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC0",
+        "artist": "AnRo0002",
+        "caption": "Outdoor scene: rural field & distant village",
+        "page_url": "https://commons.wikimedia.org/wiki/File:20110926Heuernte_Rheinhausen.jpg",
+        "commons_title": "File:20110926Heuernte Rheinhausen.jpg"
+      }
+    ],
+    "PG_OUTDOOR_CLOSEUP": [
+      {
+        "filename": "S0_PG_OUTDOOR_CLOSEUP.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Outdoor close-up: macro wheat ear"
+      },
+      {
+        "filename": "S0_PG_OUTDOOR_CLOSEUP_02.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 3.0",
+        "artist": "Charles J. Sharp",
+        "caption": "Outdoor close-up: macro butterfly on blossom",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Peacock_butterfly_(Aglais_io)_2.jpg",
+        "commons_title": "File:Peacock butterfly (Aglais io) 2.jpg"
+      },
+      {
+        "filename": "S0_PG_OUTDOOR_CLOSEUP_03.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 3.0",
+        "artist": "Tocekas",
+        "caption": "Outdoor close-up: forest mushrooms",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Boletus_edulis1.jpg",
+        "commons_title": "File:Boletus edulis1.jpg"
+      }
+    ],
+    "PG_INDOOR": [
+      {
+        "filename": "S0_PG_INDOOR.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Indoor: interior hall / museum"
+      },
+      {
+        "filename": "S0_PG_INDOOR_02.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Indoor: building corridor"
+      },
+      {
+        "filename": "S0_PG_INDOOR_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Indoor: interior room & bench"
+      }
+    ],
+    "PG_PORTRAIT_SELFIE": [
+      {
+        "filename": "S0_PG_PORTRAIT_SELFIE.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Portrait / selfie: close-up selfie"
+      },
+      {
+        "filename": "S0_PG_PORTRAIT_SELFIE_02.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Portrait / selfie: people foreground portrait"
+      },
+      {
+        "filename": "S0_PG_PORTRAIT_SELFIE_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Portrait / selfie: social group close-up"
+      }
+    ],
+    "PG_NON_PHOTO_GRAPHIC": [
+      {
+        "filename": "S0_PG_NON_PHOTO_GRAPHIC_map.jpg",
+        "source": "GRANULAR Protocol Illustration",
+        "license": "CC0 1.0",
+        "caption": "Non-photo: topographic map"
+      },
+      {
+        "filename": "S0_PG_NON_PHOTO_GRAPHIC_chart.jpg",
+        "source": "GRANULAR Protocol Illustration",
+        "license": "CC0 1.0",
+        "caption": "Non-photo: chart or infographic"
+      },
+      {
+        "filename": "S0_PG_NON_PHOTO_GRAPHIC_poster.jpg",
+        "source": "GRANULAR Protocol Illustration",
+        "license": "CC0 1.0",
+        "caption": "Non-photo: brochure, poster, or collage"
+      }
+    ],
+    "PG_UNUSABLE_TECHNICAL": [
+      {
+        "filename": "S0_PG_UNUSABLE_TECHNICAL.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Unusable: severe motion blur"
+      },
+      {
+        "filename": "S0_PG_UNUSABLE_TECHNICAL_02.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Unusable: blank grey / obstructed lens"
+      },
+      {
+        "filename": "S0_PG_UNUSABLE_TECHNICAL_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-2.0",
+        "caption": "Unusable: pitch-dark / unreadable exposure"
+      }
+    ],
+    "VP_GROUND": [
+      {
+        "filename": "S0_VP_GROUND.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Ground eye-level: wetland bank view"
+      },
+      {
+        "filename": "S0_VP_GROUND_02.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 2.0",
+        "artist": "JThomas",
+        "caption": "Ground eye-level: pasture & field hedgerow",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_Field_-_geograph.org.uk_-_1284020.jpg",
+        "commons_title": "File:Hedgerow and Field - geograph.org.uk - 1284020.jpg"
+      },
+      {
+        "filename": "S0_VP_GROUND_03.jpg",
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 2.0 de",
+        "artist": "TILMAN KLUGE 21:38, 13. Mai 2008 (CEST)",
+        "caption": "Ground eye-level: rural lane & fences",
+        "page_url": "https://commons.wikimedia.org/wiki/File:20080509-Mittelstreifen-gruen-b.jpg",
+        "commons_title": "File:20080509-Mittelstreifen-gruen-b.jpg"
+      }
+    ],
+    "VP_ROAD_CORRIDOR": [
+      {
+        "filename": "S0_VP_ROAD_CORRIDOR.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Road / dashcam: street-level road view"
+      },
+      {
+        "filename": "S0_VP_ROAD_CORRIDOR_02.jpg",
+        "source": "Rural EU Archive (panoramax)",
+        "license": "CC-BY-SA-4.0",
+        "caption": "Road / dashcam: vehicle hood on rural road"
+      },
+      {
+        "filename": "S0_VP_ROAD_CORRIDOR_03.jpg",
+        "source": "Rural EU Archive (osv5m_mapillary)",
+        "license": "CC-BY-SA-4.0",
+        "caption": "Road / dashcam: winding rural highway"
+      }
+    ],
+    "VP_ELEVATED": [
+      {
+        "filename": "S0_VP_ELEVATED.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Elevated / ridge: hillside vista"
+      },
+      {
+        "filename": "S0_VP_ELEVATED_02.jpg",
+        "source": "Rural EU Archive (panoramio)",
+        "license": "CC-BY / Open Archive",
+        "caption": "Elevated / ridge: summit overlook above clouds"
+      },
+      {
+        "filename": "S0_VP_ELEVATED_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Elevated / ridge: coastal cliff overlook"
+      }
+    ],
+    "VP_AERIAL": [
+      {
+        "filename": "S0_VP_AERIAL.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Aerial / drone: elevated flight view"
+      },
+      {
+        "filename": "S0_VP_AERIAL_02.jpg",
+        "source": "Rural EU Archive (wikimedia)",
+        "license": "CC-BY-SA-4.0",
+        "caption": "Aerial / drone: hillside woods & farm"
+      },
+      {
+        "filename": "S0_VP_AERIAL_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-2.0",
+        "caption": "Aerial / drone: river valley & village"
+      }
+    ],
+    "VP_WATERBORNE": [
+      {
+        "filename": "S0_VP_WATERBORNE.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Waterborne: view from water toward shore"
+      },
+      {
+        "filename": "S0_VP_WATERBORNE_02.jpg",
+        "source": "Rural EU Archive (panoramax)",
+        "license": "CC-BY-SA-4.0",
+        "caption": "Waterborne: boat deck on river"
+      },
+      {
+        "filename": "S0_VP_WATERBORNE_03.jpg",
+        "source": "Rural EU Archive (wikimedia)",
+        "license": "CC BY SA 3.0",
+        "caption": "Waterborne: open lake view toward island"
+      }
+    ],
+    "VP_UNCLEAR": [
+      {
+        "filename": "S0_VP_UNCLEAR.jpg",
+        "source": "Rural EU Archive",
+        "license": "CC-BY / Open Archive",
+        "caption": "Viewpoint unclear: tight ground/subject crop"
+      },
+      {
+        "filename": "S0_VP_UNCLEAR_02.jpg",
+        "source": "Wikimedia Commons",
+        "license": "Public domain",
+        "artist": "Bureau of Land Management",
+        "caption": "Viewpoint unclear: tight rock & lichen macro",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Diamond_Craters_8_(6993604944).jpg",
+        "commons_title": "File:Diamond Craters 8 (6993604944).jpg"
+      },
+      {
+        "filename": "S0_VP_UNCLEAR_03.jpg",
+        "source": "Rural EU Archive (flickr)",
+        "license": "CC-BY-SA-2.0",
+        "caption": "Viewpoint unclear: tight foliage macro"
+      }
+    ]
   }
 }

@@ -257,24 +257,35 @@
             </div>
 
             <div class="right-tools">
-              <div class="examples-control" role="group" aria-label="Example images display">
-                <label class="examples-switch-label" for="examplesCountInput">Show</label>
+              <div class="display-density-control" role="group" aria-label="Card grid and example image display">
+                <label class="density-label" for="cardsPerRowInput">Show</label>
+                <input
+                  id="cardsPerRowInput"
+                  type="number"
+                  class="density-count-input"
+                  min="1"
+                  max="10"
+                  step="1"
+                  value="2"
+                  inputmode="numeric"
+                  aria-label="Cards per row (1 to 10)"
+                  title="Number of cards per row (1 to 10)"
+                >
+                <label class="density-label" for="cardsPerRowInput">cards per row</label>
+                <span class="density-label">and</span>
                 <input
                   id="examplesCountInput"
                   type="number"
-                  class="examples-count-input"
+                  class="density-count-input"
                   min="0"
                   max="3"
                   step="1"
                   value="3"
                   inputmode="numeric"
-                  aria-label="Number of example images per class (0 to 3)"
-                  title="Number of example images per class (0 to 3)"
+                  aria-label="Example images per card (0 to 3)"
+                  title="Number of example images per card (0 to 3)"
                 >
-                <label class="examples-switch-label" for="examplesSwitch">
-                  <span>example images</span>
-                  <input id="examplesSwitch" type="checkbox" switch>
-                </label>
+                <label class="density-label" for="examplesCountInput">example images per card</label>
               </div>
             </div>
           </div>

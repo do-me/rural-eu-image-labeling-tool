@@ -1,0 +1,816 @@
+{
+  "version": "3.2.4-freeze-candidate",
+  "items": [
+    {
+      "image_id": "TUT_01",
+      "blind_id": "TUT_01",
+      "seq": 1,
+      "title": "Rural village lane & vernacular fabric",
+      "filename": "TUT_01.jpg",
+      "url": "/api/tutorial/images/TUT_01.jpg",
+      "rationale": "Multiple village houses form a Settlement or building cluster (BF01) with clear residential cues (BF03), traditional stone and tile craft (CM01) as a binary label, fenced yards (BF21), a front garden (LC16), a paved village lane (BF07), and hillside broadleaf woodland (LC01).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF01": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF07": {
+            "certainty": "clear",
+            "subtypes": [
+              "paved_road"
+            ]
+          },
+          "BF21": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM01": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          },
+          "LC16": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "BF01",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_02",
+      "blind_id": "TUT_02",
+      "seq": 2,
+      "title": "360-degree road corridor (ignore camera car)",
+      "filename": "TUT_02.jpg",
+      "url": "/api/tutorial/images/TUT_02.jpg",
+      "rationale": "View aligned down a paved rural road from a mounted 360 camera -> Road / dashcam viewpoint. ALWAYS ignore the camera car roof and wipers at the bottom (never code them as Vehicle in active traffic (AC06)). Grass without mowing or grazing proof stays Grassland (use unclear) (LC03).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_ROAD_CORRIDOR",
+        "labels": {
+          "BF07": {
+            "certainty": "clear",
+            "subtypes": [
+              "paved_road"
+            ]
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM05": {
+            "certainty": "clear",
+            "subtypes": [
+              "field_hedge_or_bocage"
+            ]
+          }
+        },
+        "dominant_code": "BF07",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_03",
+      "blind_id": "TUT_03",
+      "seq": 3,
+      "title": "Elevated vista: solitary tree, valley village & peaks",
+      "filename": "TUT_03.jpg",
+      "url": "/api/tutorial/images/TUT_03.jpg",
+      "rationale": "Looking down across a valley from a hillside -> Elevated / ridge viewpoint. Code the prominent foreground solitary tree (LC17), meadow (LC03), valley settlement (BF01), mixed hillside forest (LC01), bare mountain rock (LC13), and snow-covered peaks (LC14) without pixel-peeping tiny distant roofs.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_ELEVATED",
+        "labels": {
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "mixed"
+            ]
+          },
+          "LC13": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC14": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF01": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "LC17",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_04",
+      "blind_id": "TUT_04",
+      "seq": 4,
+      "title": "Active sheep grazing & dry-stone field wall",
+      "filename": "TUT_04.jpg",
+      "url": "/api/tutorial/images/TUT_04.jpg",
+      "rationale": "Sheep are visibly grazing with heads down on grass -> co-code Grassland with mowing or grazing (LC04) (subtype: Grazing visible), Livestock grazing in progress (AC02), and Livestock in farming context (OR03a) (subtype: Sheep or goats). The foreground stone enclosure bordering mountain pasture is Field boundary (CM05) (subtype: Dry-stone or field wall).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC04": {
+            "certainty": "clear",
+            "subtypes": [
+              "grazing_visible"
+            ]
+          },
+          "AC02": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "OR03a": {
+            "certainty": "clear",
+            "subtypes": [
+              "sheep_or_goats"
+            ]
+          },
+          "CM05": {
+            "certainty": "clear",
+            "subtypes": [
+              "dry_stone_or_field_wall"
+            ]
+          },
+          "LC13": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC14": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "OR03a",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_05",
+      "blind_id": "TUT_05",
+      "seq": 5,
+      "title": "Freshly mown hay swaths vs unmown grass",
+      "filename": "TUT_05.jpg",
+      "url": "/api/tutorial/images/TUT_05.jpg",
+      "rationale": "Distinct cut grass swaths on the right earn Grassland with mowing or grazing (LC04) (subtype: Cut swaths or hay rows), while the uncut meadow on the left stays Grassland (use unclear) (LC03). Both can co-occur when two distinct grass patches appear in the same frame.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC04": {
+            "certainty": "clear",
+            "subtypes": [
+              "cut_swaths_or_hay_rows"
+            ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          }
+        },
+        "dominant_code": "LC04",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_06",
+      "blind_id": "TUT_06",
+      "seq": 6,
+      "title": "Orchard permanent crop & parcel fence",
+      "filename": "TUT_06.jpg",
+      "url": "/api/tutorial/images/TUT_06.jpg",
+      "rationale": "Regular rows of fruit trees belong in Permanent crop (LC06) (subtype: Orchard or nut grove), never Woodland or forest (LC01). The grass understorey is Grassland (use unclear) (LC03) and the boundary fencing is Fence, gate, or built enclosure (BF21).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC06": {
+            "certainty": "clear",
+            "subtypes": [
+              "orchard_or_nut_grove"
+            ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF21": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "LC06",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_07",
+      "blind_id": "TUT_07",
+      "seq": 7,
+      "title": "Protected horticulture polytunnels on tilled beds",
+      "filename": "TUT_07.jpg",
+      "url": "/api/tutorial/images/TUT_07.jpg",
+      "rationale": "Arched plastic crop tunnels belong in Horticulture or protected cultivation (LC07) (subtype: Polytunnel) alongside ploughed beds in Arable field (LC05) (subtype: Tilled soil or furrows). Active agricultural plastic is NEVER coded as Discarded waste (CM09).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC07": {
+            "certainty": "clear",
+            "subtypes": [
+              "polytunnel"
+            ]
+          },
+          "LC05": {
+            "certainty": "clear",
+            "subtypes": [
+              "bare_tilled_or_furrows"
+            ]
+          },
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
+          }
+        },
+        "dominant_code": "LC07",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_08",
+      "blind_id": "TUT_08",
+      "seq": 8,
+      "title": "Wetland marsh patch & farm drainage ditch",
+      "filename": "TUT_08.jpg",
+      "url": "/api/tutorial/images/TUT_08.jpg",
+      "rationale": "Emergent reeds and marsh vegetation earn Marsh, bog, or wetland vegetation (LC08) — do NOT add Lake (LC10) for shallow wet spots embedded inside a marsh. The straight excavated channel along the field edge is Soil or water management works (CM06) (subtype: Drainage ditch or canal).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_ELEVATED",
+        "labels": {
+          "LC08": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM06": {
+            "certainty": "clear",
+            "subtypes": [
+              "drainage_ditch_or_canal"
+            ]
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          }
+        },
+        "dominant_code": "LC03",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_09",
+      "blind_id": "TUT_09",
+      "seq": 9,
+      "title": "Coastal pier, lighthouse & seawall",
+      "filename": "TUT_09.jpg",
+      "url": "/api/tutorial/images/TUT_09.jpg",
+      "rationale": "Stone breakwater pier and small lighthouse belong in Harbour, marina, or aquaculture/fishing site (BF14) (subtype: Quay, pier, or lighthouse) with Sea, coast, or estuary (LC11) and coastal seawall (CM06). Non-field stone walls like harbour piers are NEVER coded as Field boundary (CM05).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF14": {
+            "certainty": "clear",
+            "subtypes": [
+              "simple_quay_pier_or_lighthouse"
+            ]
+          },
+          "LC11": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC15": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM06": {
+            "certainty": "clear",
+            "subtypes": [
+              "dam_weir_or_flood_defence"
+            ]
+          },
+          "BF21": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "BF14",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_10",
+      "blind_id": "TUT_10",
+      "seq": 10,
+      "title": "Renewable energy: wind turbine",
+      "filename": "TUT_10.jpg",
+      "url": "/api/tutorial/images/TUT_10.jpg",
+      "rationale": "Modern electricity-generating turbine requires Renewable energy equipment (BF18) plus its required subtype (Wind turbine). The hillside grass lacks mowing or grazing proof -> Grassland (use unclear) (LC03).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF18": {
+            "certainty": "clear",
+            "subtypes": [
+              "wind_turbine"
+            ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
+          }
+        },
+        "dominant_code": "BF18",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_11",
+      "blind_id": "TUT_11",
+      "seq": 11,
+      "title": "Village bus stop, footpath & settlement street",
+      "filename": "TUT_11.jpg",
+      "url": "/api/tutorial/images/TUT_11.jpg",
+      "rationale": "Marked glass bus shelter requires Rail infrastructure or public transport stop (BF09) (subtype: Bus or tram stop). Separate the paved motor road (BF07) from the marked cycle or footpath (BF08). Notice Public space, street furniture, or off-site sign (BF19) is marked 'Likely' when bench and bin cues are partially occluded.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF01": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF07": {
+            "certainty": "clear",
+            "subtypes": [
+              "paved_road"
+            ]
+          },
+          "BF08": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF09": {
+            "certainty": "clear",
+            "subtypes": [
+              "bus_or_tram_stop"
+            ]
+          },
+          "BF19": {
+            "certainty": "probable",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "BF09",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_12",
+      "blind_id": "TUT_12",
+      "seq": 12,
+      "title": "Beach, coastal groynes & active recreation",
+      "filename": "TUT_12.jpg",
+      "url": "/api/tutorial/images/TUT_12.jpg",
+      "rationale": "Co-code Beach or dune (LC12) together with visible Sea, coast, or estuary (LC11). Wooden coastal groynes belong in Soil or water management works (CM06) (subtype: Dam, weir, or flood defence), and beachgoers in swimming or beach leisure trigger Outdoor sport or cued leisure (AC07).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC11": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC12": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM06": {
+            "certainty": "clear",
+            "subtypes": [
+              "dam_weir_or_flood_defence"
+            ]
+          },
+          "AC07": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "BF15": {
+            "certainty": "probable",
+            "subtypes": [
+              "park_picnic_or_sport"
+            ]
+          }
+        },
+        "dominant_code": "LC12",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_13",
+      "blind_id": "TUT_13",
+      "seq": 13,
+      "title": "Rural stone church, cemetery & vernacular craft",
+      "filename": "TUT_13.jpg",
+      "url": "/api/tutorial/images/TUT_13.jpg",
+      "rationale": "Church and surrounding graveyard belong in Religious or cultural site (BF16). Exposed traditional fieldstone masonry and timber spire earn Distinctive vernacular craft (CM01) as a single binary label. Presence of a church alone never implies active tourism (AC07).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF16": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM01": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC16": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
+          }
+        },
+        "dominant_code": "BF16",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_14",
+      "blind_id": "TUT_14",
+      "seq": 14,
+      "title": "Arable cereal crop with field hedgerow",
+      "filename": "TUT_14.jpg",
+      "url": "/api/tutorial/images/TUT_14.jpg",
+      "rationale": "Growing cereal stand requires Arable field (LC05) (subtype: Standing crop). The linear woody hedge visibly bordering the cultivated field qualifies for Field boundary (CM05) (subtype: Field hedgerow or bocage), distinct from the closed broadleaf woodland behind (LC01).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "LC05": {
+            "certainty": "clear",
+            "subtypes": [
+              "standing_crop"
+            ]
+          },
+          "CM05": {
+            "certainty": "clear",
+            "subtypes": [
+              "field_hedge_or_bocage"
+            ]
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          }
+        },
+        "dominant_code": "LC05",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_15",
+      "blind_id": "TUT_15",
+      "seq": 15,
+      "title": "Deteriorated overgrown barn (deterioration vs historic ruin)",
+      "filename": "TUT_15.jpg",
+      "url": "/api/tutorial/images/TUT_15.jpg",
+      "rationale": "Hole-ridden roof, weathering walls, and encroaching scrub earn Deterioration or disuse cues (CM03) with both crumbling fabric and overgrown structure subtypes. Code the structure itself as Building (use unclear) (BF20) — NOT archaeological ruin (BF17) — and never assume residential vacancy.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "BF20": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "CM03": {
+            "certainty": "clear",
+            "subtypes": [
+              "deteriorated_fabric",
+              "overgrown_structure"
+            ]
+          },
+          "LC02": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "CM03",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_16",
+      "blind_id": "TUT_16",
+      "seq": 16,
+      "title": "Dry exposed reservoir bed (physical state without guessing cause)",
+      "filename": "TUT_16.jpg",
+      "url": "/api/tutorial/images/TUT_16.jpg",
+      "rationale": "Multi-metre exposed dry lake or reservoir bed qualifies for Visible land or vegetation disturbance (CM08) (subtype: Dry riverbed or cracked soil) plus Exposed soil or sediment (LC15). Code the physical state strictly without inferring climatic drought.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "CM08": {
+            "certainty": "clear",
+            "subtypes": [
+              "dry_bed_or_cracked_soil"
+            ]
+          },
+          "LC15": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "conifer"
+            ]
+          }
+        },
+        "dominant_code": "CM08",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_17",
+      "blind_id": "TUT_17",
+      "seq": 17,
+      "title": "Stacked timber logs & 'No single dominant'",
+      "filename": "TUT_17.jpg",
+      "url": "/api/tutorial/images/TUT_17.jpg",
+      "rationale": "Stacked saw-cut logs belong in Harvested timber or cut woodland (CM11) — NOT Primary-sector work (AC01), because no active logging crew or machinery is operating. Because the forest track, woodland, and log stack share visual prominence equally, actively pick 'No single dominant feature' in Summary.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_SCENE",
+        "stage0_viewpoint": "VP_GROUND",
+        "labels": {
+          "CM11": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC01": {
+            "certainty": "clear",
+            "subtypes": [
+              "broadleaf"
+            ]
+          },
+          "BF07": {
+            "certainty": "clear",
+            "subtypes": [
+              "unpaved_vehicle_track"
+            ]
+          }
+        },
+        "dominant_code": null,
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_18",
+      "blind_id": "TUT_18",
+      "seq": 18,
+      "title": "Outdoor close-up (restricted foreground mode)",
+      "filename": "TUT_18.jpg",
+      "url": "/api/tutorial/images/TUT_18.jpg",
+      "rationale": "Tight ground close-up with no readable wider rural setting -> Outdoor close-up. Viewpoint is optional (or Unclear), landscape-only classes lock automatically, and you code only the foreground subject: Prominent plant, fungus, or lichen (OR01) plus Snow/ice (LC14).",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_OUTDOOR_CLOSEUP",
+        "stage0_viewpoint": "VP_UNCLEAR",
+        "labels": {
+          "OR01": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC14": {
+            "certainty": "clear",
+            "subtypes": []
+          }
+        },
+        "dominant_code": "OR01",
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_19",
+      "blind_id": "TUT_19",
+      "seq": 19,
+      "title": "Indoor scene (Stage-0 exit gate)",
+      "filename": "TUT_19.jpg",
+      "url": "/api/tutorial/images/TUT_19.jpg",
+      "rationale": "Interior room with no readable outdoor landscape -> select Indoor in Tab 0 (Scene & View). Camera viewpoint and all Layer 1 axes lock automatically — simply Confirm and move on.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_INDOOR",
+        "stage0_viewpoint": null,
+        "labels": {},
+        "dominant_code": null,
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    },
+    {
+      "image_id": "TUT_20",
+      "blind_id": "TUT_20",
+      "seq": 20,
+      "title": "Portrait / selfie (Stage-0 exit gate)",
+      "filename": "TUT_20.jpg",
+      "url": "/api/tutorial/images/TUT_20.jpg",
+      "rationale": "A posed selfie dominates the frame while the background shows only bare gravel and sky with no readable rural setting or spatial relationship -> select Portrait / selfie and Confirm directly without Layer 1 labels.",
+      "annotation": {
+        "status": "submitted",
+        "stage0_usability": "PG_PORTRAIT_SELFIE",
+        "stage0_viewpoint": null,
+        "labels": {},
+        "dominant_code": null,
+        "flagged_uncertain": false,
+        "unmapped_feature": false,
+        "historic_or_archival_photo": false,
+        "notes": "",
+        "elapsed_ms": 0
+      }
+    }
+  ]
+}

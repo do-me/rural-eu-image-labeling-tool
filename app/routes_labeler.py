@@ -16,10 +16,20 @@ from pydantic import BaseModel, Field
 from app import db_assignments, db_leases
 from app.config import Settings
 from app.db import CampaignInactiveError, Database, RequestIdConflictError
-from app.taxonomy import extract_taxonomy_rules, validate_annotation_payload
+from app.taxonomy import (
+    extract_taxonomy_rules,
+    load_default_taxonomy,
+    validate_annotation_payload,
+)
+from app.tutorial import (
+    TUTORIAL_FNAME_RE,
+    TUTORIAL_IMAGES_DIR,
+    load_tutorial_manifest,
+    resolve_exemplars_dir,
+)
 
 logger = logging.getLogger(__name__)
-EXEMPLAR_FNAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$")
+EXEMPLAR_FNAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,96}\.(jpg|jpeg|png|webp)$")
 CAMPAIGN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
 SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
@@ -60,7 +70,8 @@ class AnnotationSaveRequest(BaseModel):
 
 
 def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
-    manifest_path = exemplars_dir / "manifest.json"
+    resolved = resolve_exemplars_dir(exemplars_dir)
+    manifest_path = resolved / "manifest.json"
     if not manifest_path.is_file():
         return {}
     try:
@@ -72,9 +83,30 @@ def _load_exemplars_manifest(exemplars_dir: Path) -> dict[str, Any]:
         return {}
 
 
+def _serialize_taxonomy_rules(rules: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
+        "restricted_gates": {
+            k: sorted(v) for k, v in rules["restricted_gates"].items()
+        },
+        "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
+        "viewpoint_optional_gates": sorted(rules["viewpoint_optional_gates"]),
+        "required_subtype_parents": sorted(rules["required_subtypes"]),
+        "exclusive_subtypes_parents": sorted(
+            rules.get("exclusive_subtypes_parents") or set()
+        ),
+        "exclusive_groups": {
+            k: sorted(v) for k, v in (rules.get("exclusive_groups") or {}).items()
+        },
+        "exclusive_fallback_codes": sorted(rules["exclusive_fallback_codes"]),
+    }
+
+
 def _blind_taxonomy_for_rater(taxonomy: dict[str, Any]) -> dict[str, Any]:
-    """Strip hidden research metadata and Compass links before serving to raters."""
-    cleaned = {k: v for k, v in taxonomy.items() if k != "research_metadata"}
+    """Strip hidden research metadata, migration notes, and Compass links before serving to raters."""
+    cleaned = {
+        k: v for k, v in taxonomy.items() if k not in ("research_metadata", "migration")
+    }
     blind_axes = []
     for ax in taxonomy.get("axes") or []:
         blind_labels = [
@@ -154,16 +186,7 @@ def _build_workspace_response(
         },
         "coverage": coverage,
         "taxonomy": _blind_taxonomy_for_rater(campaign["taxonomy"]),
-        "taxonomy_rules": {
-            "non_outdoor_gates": sorted(rules["non_outdoor_gates"]),
-            "restricted_gates": {
-                k: sorted(v) for k, v in rules["restricted_gates"].items()
-            },
-            "requires_layer1_gates": sorted(rules["requires_layer1_gates"]),
-            "viewpoint_optional_gates": sorted(rules["viewpoint_optional_gates"]),
-            "required_subtype_parents": sorted(rules["required_subtypes"]),
-            "exclusive_fallback_codes": sorted(rules["exclusive_fallback_codes"]),
-        },
+        "taxonomy_rules": _serialize_taxonomy_rules(rules),
         "exemplars": _load_exemplars_manifest(cfg.exemplars_dir),
         "images": _format_queue_images(campaign["id"], images),
         "annotations": saved,
@@ -363,10 +386,33 @@ def _register_annotation_and_media_routes(
     def serve_exemplar(filename: str) -> FileResponse:
         if not EXEMPLAR_FNAME_RE.match(filename):
             raise HTTPException(status_code=400, detail="Invalid exemplar filename.")
-        base_dir = cfg.exemplars_dir.resolve()
+        base_dir = resolve_exemplars_dir(cfg.exemplars_dir).resolve()
         target = (base_dir / filename).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Exemplar not found.")
+        return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
+
+    @router.get("/api/tutorial")
+    def get_tutorial() -> dict[str, Any]:
+        taxonomy = load_default_taxonomy()
+        rules = extract_taxonomy_rules(taxonomy)
+        manifest = load_tutorial_manifest()
+        return {
+            "mode": "tutorial",
+            "taxonomy": _blind_taxonomy_for_rater(taxonomy),
+            "taxonomy_rules": _serialize_taxonomy_rules(rules),
+            "exemplars": _load_exemplars_manifest(cfg.exemplars_dir),
+            "items": manifest.get("items") or [],
+        }
+
+    @router.get("/api/tutorial/images/{filename}")
+    def serve_tutorial_image(filename: str) -> FileResponse:
+        if not TUTORIAL_FNAME_RE.match(filename):
+            raise HTTPException(status_code=400, detail="Invalid tutorial filename.")
+        base_dir = TUTORIAL_IMAGES_DIR.resolve()
+        target = (base_dir / filename).resolve()
+        if not target.is_relative_to(base_dir) or not target.is_file():
+            raise HTTPException(status_code=404, detail="Tutorial image not found.")
         return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
 
 

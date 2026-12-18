@@ -6,7 +6,7 @@ import {
   saveLocalDraft,
   validateAnnotationPayload,
 } from "/static/drafts.js";
-import { fetchJson } from "/static/theme.js";
+import { fetchJson, STAGE0_LABELS } from "/static/theme.js";
 
 const PILL_CLASS_MAP = {
   ok: "badge badge-ok",
@@ -25,15 +25,6 @@ export function formatTimeShort(date = new Date()) {
   return date.toTimeString().slice(0, 8);
 }
 
-export function shortIncompleteReason(msg) {
-  const lower = (msg || "").toLowerCase();
-  if (lower.includes("subtype")) return "select subtype";
-  if (lower.includes("viewpoint")) return "select viewpoint";
-  if (lower.includes("layer 1")) return "select feature";
-  if (lower.includes("usability")) return "select gate";
-  return "incomplete";
-}
-
 function countSubmitted(savedByImageId) {
   return Object.values(savedByImageId || {}).filter((a) => a?.status === "submitted").length;
 }
@@ -47,13 +38,15 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
   if (stillUnchanged) {
     clearLocalDraft(sentSessionId, sentImageId);
     state.dirty = false;
+    state.clearedNotSaved = false;
     state.pendingRequestId = null;
   }
   uiHooks.updateProgressUI();
 
   if (stillSameImage) {
     if (isSubmitted) {
-      els.savedBadge.textContent = `Confirmed (${data.saved.stage0_usability.replace("PG_", "")})`;
+      const gateLabel = STAGE0_LABELS[data.saved.stage0_usability] || data.saved.stage0_usability;
+      els.savedBadge.textContent = `Confirmed (${gateLabel})`;
       els.savedBadge.className = "badge badge-ok";
       setAutoSaveIndicator(els, `${isAuto ? "Auto-saved" : "Confirmed"} ${formatTimeShort()}`, "ok");
     } else {
@@ -129,7 +122,7 @@ async function postAnnotation(ctx, payload, meta, uiHooks) {
   } finally {
     state.saving = false;
     state.inFlightSavePromise = null;
-    const hasItems = state.filtered.length > 0;
+    const hasItems = state.filtered.length > 0 && !state.tutorialMode;
     els.saveNextBtn.disabled = !hasItems;
     els.saveStayBtn.disabled = !hasItems;
 
@@ -176,7 +169,7 @@ function checkUnvisitedAxisNudge(state, payload, sentImageId, uiHooks) {
 export async function executeAnnotationSave(ctx, options, uiHooks) {
   const { advanceNext = false, isAuto = false } = options || {};
   const { state, els } = ctx;
-  if (state.filtered.length === 0 || !state.session) return false;
+  if (state.tutorialMode || state.filtered.length === 0 || !state.session) return false;
 
   if (!isAuto) {
     ctx.autoSave.cancel();
@@ -221,7 +214,6 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
     return true;
   }
 
-  if (!isAuto) uiHooks.hideBanner();
   const draftCheckPayload = buildAnnotationPayload(state, els, "submitted");
   const sentEditSeq = state.editSeq;
   const sentSessionId = state.session.session_id;
@@ -229,7 +221,8 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const baseRevision = existing?.revision || 0;
 
   const tabSwitcher = isAuto ? () => {} : uiHooks.selectTab;
-  const err = validateAnnotationPayload(draftCheckPayload, state, els, tabSwitcher);
+  const cardExpander = isAuto ? null : uiHooks.expandCard;
+  const err = validateAnnotationPayload(draftCheckPayload, state, els, tabSwitcher, cardExpander);
   if (!isAuto && err) {
     uiHooks.showBanner(err.msg, "err");
     if (err.focusEl) err.focusEl.focus();
@@ -266,7 +259,7 @@ export function createAutoSaveManager(state, els, runSave) {
 
   async function triggerAutoSave() {
     timerId = null;
-    if (!state.session || state.filtered.length === 0 || !state.dirty) return false;
+    if (state.tutorialMode || !state.session || state.filtered.length === 0 || !state.dirty) return false;
     if (state.saving) {
       state.autosaveQueued = true;
       return false;
@@ -276,7 +269,7 @@ export function createAutoSaveManager(state, els, runSave) {
 
   function schedule(delayMs = 180) {
     if (timerId !== null) window.clearTimeout(timerId);
-    if (!state.session || state.filtered.length === 0) return;
+    if (state.tutorialMode || !state.session || state.filtered.length === 0) return;
     setAutoSaveIndicator(els, "Pending save...", "muted");
     timerId = window.setTimeout(() => {
       void triggerAutoSave();
@@ -285,6 +278,7 @@ export function createAutoSaveManager(state, els, runSave) {
 
   async function flush() {
     cancel();
+    if (state.tutorialMode || state.clearedNotSaved) return !state.dirty;
     if (state.inFlightSavePromise) await state.inFlightSavePromise;
     cancel();
     if (state.dirty && state.session && state.filtered.length > 0) {
@@ -296,7 +290,7 @@ export function createAutoSaveManager(state, els, runSave) {
   }
 
   function flushBeacon() {
-    if (!state.dirty || !state.session || state.filtered.length === 0) return;
+    if (state.tutorialMode || state.clearedNotSaved || !state.dirty || !state.session || state.filtered.length === 0) return;
     if (timerId !== null) {
       window.clearTimeout(timerId);
       timerId = null;

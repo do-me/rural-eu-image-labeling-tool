@@ -15,7 +15,7 @@ function countSubmitted(savedByImageId) {
 
 function showModalStatus(els, message, type = "ok") {
   els.settingsStatus.textContent = message;
-  els.settingsStatus.className = `status-banner ${type === "ok" ? "is-ok" : "is-err"}`;
+  els.settingsStatus.className = `inline-alert ${type === "ok" ? "is-ok" : "is-err"}`;
   els.settingsStatus.hidden = !message;
 }
 

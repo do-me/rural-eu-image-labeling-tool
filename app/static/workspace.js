@@ -1,4 +1,4 @@
-// Annotation workspace state transitions, image loading, queue filtering, and auto-save flow
+// Annotation workspace controller: state transitions, progressive subtype expansion, and auto-save
 
 import {
   createAutoSaveManager,
@@ -6,85 +6,18 @@ import {
   setAutoSaveIndicator,
 } from "/static/autosave.js";
 import {
-  clearLocalDraft,
-  loadLocalDraft,
-  populateFormFromSource,
-  resetEmptyWorkspace,
-} from "/static/drafts.js";
+  buildSummaryPanelSkeleton,
+  renderSummarySelectedList,
+} from "/static/summary_panel.js";
 import { renderTaxonomyPanels } from "/static/taxonomy_cards.js";
-import {
-  getSelectedRadio,
-  openExemplarModal,
-  renderSelectedSummary,
-} from "/static/taxonomy_ui.js";
+import { getSelectedRadio } from "/static/taxonomy_ui.js";
 import { bindWorkspaceEvents } from "/static/workspace_events.js";
-
-function showBanner(els, message, type = "ok", action = null) {
-  els.statusBanner.textContent = "";
-  const span = document.createElement("span");
-  span.textContent = message;
-  els.statusBanner.appendChild(span);
-  if (action) {
-    const isFn = typeof action === "function";
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "btn btn-sm btn-secondary";
-    btn.textContent = isFn ? "Retry save" : action.label;
-    btn.addEventListener("click", isFn ? action : action.onClick);
-    els.statusBanner.appendChild(btn);
-  }
-  els.statusBanner.className = `status-banner ${type === "ok" ? "is-ok" : "is-err"}`;
-  els.statusBanner.hidden = false;
-}
-
-function hideBanner(els) {
-  els.statusBanner.hidden = true;
-  els.statusBanner.textContent = "";
-}
-
-function selectTab(state, els, tabKey, shouldScrollTab = true) {
-  state.activeTab = String(tabKey);
-  if (state.visitedTabs) {
-    if (state.activeTab === "all") {
-      (state.taxonomy?.axes || []).forEach((_, idx) => state.visitedTabs.add(String(idx)));
-    } else {
-      state.visitedTabs.add(state.activeTab);
-    }
-  }
-  for (const tab of els.axisTablist.querySelectorAll(".axis-tab")) {
-    const isActive = tab.dataset.axisIdx === state.activeTab;
-    tab.setAttribute("aria-selected", String(isActive));
-    tab.tabIndex = isActive ? 0 : -1;
-    if (tab.dataset.axisIdx !== "all") {
-      tab.classList.toggle("is-visited", Boolean(state.visitedTabs?.has(tab.dataset.axisIdx)));
-    }
-    const panel = document.getElementById(`panel-${tab.dataset.axisIdx}`);
-    if (panel) panel.hidden = isActive ? false : "until-found";
-    if (isActive && shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-  els.layer1ScrollArea.scrollTop = 0;
-  const maxAxis = Math.max(0, (state.taxonomy?.axes?.length || 1) - 1);
-  if (state.activeTab === "all") {
-    els.prevAxisBtn.disabled = false;
-    els.nextAxisBtn.disabled = true;
-  } else {
-    const idx = Number(state.activeTab);
-    els.prevAxisBtn.disabled = idx <= 0;
-    els.nextAxisBtn.disabled = idx >= maxAxis;
-  }
-}
-
-function updateProgressUI(state, els) {
-  const total = state.images.length;
-  const doneCount = Object.values(state.savedByImageId).filter((a) => a?.status === "submitted").length;
-  const pct = ((100 * doneCount) / Math.max(total, 1)).toFixed(1);
-  els.progressBar.max = Math.max(total, 1);
-  els.progressBar.value = doneCount;
-  els.progressBar.textContent = `${pct}%`;
-  els.savedStats.textContent = `${doneCount.toLocaleString()} / ${total.toLocaleString()} (${pct}%)`;
-  els.positionLabel.textContent =
-    state.filtered.length === 0 ? "0 in filter" : `#${state.currentIndex + 1} / ${state.filtered.length.toLocaleString()}`;
-}
+import {
+  jumpToClassCode,
+  loadCurrentImage,
+  selectTab,
+  updateProgressUI,
+} from "/static/workspace_nav.js";
 
 function syncSingletonDominant(state) {
   if (state.selected.size !== 1 || state.dominantCode) return;
@@ -99,91 +32,129 @@ function syncSingletonDominant(state) {
 function syncQa00FooterButton(state, els) {
   if (!els.qa00FooterBtn) return;
   const gate = getSelectedRadio("stage0_usability");
-  const disabled = state.nonOutdoorGates.has(gate) || state.restrictedGates.has(gate);
+  const disabled = Boolean(state.tutorialMode) || state.nonOutdoorGates.has(gate) || state.restrictedGates.has(gate);
   const active = state.selected.has("QA00");
   els.qa00FooterBtn.disabled = disabled;
   els.qa00FooterBtn.classList.toggle("is-active", active);
   els.qa00FooterBtn.setAttribute("aria-pressed", String(active));
 }
 
+function handleFeatureToggle(ctx, code, checked, checkboxId) {
+  const { state } = ctx;
+  if (state.tutorialMode) return;
+  ctx.markDirty();
+  if (checked) {
+    if (state.selected.has("QA00") && code !== "QA00") state.selected.delete("QA00");
+    const meta = state.labelIndex.get(code);
+    if (meta?.exclusive_group) {
+      for (const otherCode of state.selected.keys()) {
+        const other = state.labelIndex.get(otherCode);
+        if (otherCode !== code && other?.exclusive_group === meta.exclusive_group) {
+          state.selected.delete(otherCode);
+          if (state.dominantCode === otherCode) {
+            state.dominantCode = "";
+            state.dominantExplicit = false;
+            state.dominantAutoAssigned = false;
+          }
+        }
+      }
+    }
+    state.selected.set(code, { certainty: "clear", subtypes: new Set() });
+    state.expandedCardCode = meta?.subtypes?.length ? code : null;
+    if (state.selected.size === 1 && !state.exclusiveFallbackCodes?.has(code)) {
+      state.dominantCode = code;
+      state.dominantExplicit = true;
+      state.dominantAutoAssigned = true;
+    } else if (state.selected.size >= 2 && state.dominantAutoAssigned) {
+      state.dominantCode = "";
+      state.dominantExplicit = false;
+      state.dominantAutoAssigned = false;
+    }
+  } else {
+    state.selected.delete(code);
+    if (state.expandedCardCode === code) state.expandedCardCode = null;
+    if (state.dominantCode === code) {
+      state.dominantCode = "";
+      state.dominantExplicit = false;
+      state.dominantAutoAssigned = false;
+    }
+    syncSingletonDominant(state);
+  }
+  refreshTaxonomyViews(ctx);
+  const refocus = document.getElementById(checkboxId);
+  if (refocus) refocus.focus({ preventScroll: true });
+}
+
+function preserveFocus(fn) {
+  const activeId = document.activeElement?.id || "";
+  fn();
+  if (activeId) {
+    document.getElementById(activeId)?.focus({ preventScroll: true });
+  }
+}
+
 function refreshTaxonomyViews(ctx) {
-  const { state, els } = ctx;
-  const refreshSelected = () => {
-    renderSelectedSummary(
-      state,
-      els,
-      (code) => {
+  const { state, els, zoomCtrl, crossRefs } = ctx;
+  const refreshSummary = () => {
+    renderSummarySelectedList(state, els, {
+      onDominantChange: (code) => {
+        if (state.tutorialMode) return;
         state.dominantCode = code;
         state.dominantExplicit = true;
         state.dominantAutoAssigned = false;
         ctx.markDirty();
-        refreshSelected();
+        preserveFocus(() => refreshSummary());
       },
-      (entry, certainty) => {
+      onCertaintyChange: (entry, certainty) => {
+        if (state.tutorialMode) return;
         entry.certainty = certainty;
         ctx.markDirty();
-        refreshTaxonomyViews(ctx);
-      }
-    );
+        preserveFocus(() => refreshTaxonomyViews(ctx));
+      },
+      onRemoveCode: (code) => handleFeatureToggle(ctx, code, false, ""),
+      onJumpToCode: (code, expand) => jumpToClassCode(ctx, code, expand, refreshTaxonomyViews),
+    });
     syncQa00FooterButton(state, els);
   };
 
   const callbacks = {
-    onFeatureToggle(code, checked, checkboxId) {
-      ctx.markDirty();
-      hideBanner(els);
-      if (checked) {
-        if (state.selected.has("QA00") && code !== "QA00") state.selected.delete("QA00");
-        state.selected.set(code, { certainty: "clear", subtypes: new Set() });
-        if (state.selected.size === 1 && !state.exclusiveFallbackCodes?.has(code)) {
-          state.dominantCode = code;
-          state.dominantExplicit = true;
-          state.dominantAutoAssigned = true;
-        } else if (state.selected.size >= 2 && state.dominantAutoAssigned) {
-          state.dominantCode = "";
-          state.dominantExplicit = false;
-          state.dominantAutoAssigned = false;
-        }
-      } else {
-        state.selected.delete(code);
-        if (state.dominantCode === code) {
-          state.dominantCode = "";
-          state.dominantExplicit = false;
-          state.dominantAutoAssigned = false;
-        }
-        syncSingletonDominant(state);
-      }
-      refreshTaxonomyViews(ctx);
-      const refocus = document.getElementById(checkboxId);
-      if (refocus) refocus.focus({ preventScroll: true });
-    },
-    onCertaintyToggle(code) {
+    onFeatureToggle: (code, checked, cbId) => handleFeatureToggle(ctx, code, checked, cbId),
+    onCertaintyChange: (code, certainty) => {
+      if (state.tutorialMode) return;
       const entry = state.selected.get(code);
       if (!entry) return;
-      entry.certainty = entry.certainty === "clear" ? "probable" : "clear";
+      entry.certainty = certainty;
       ctx.markDirty();
-      refreshTaxonomyViews(ctx);
+      preserveFocus(() => refreshTaxonomyViews(ctx));
     },
-    onSubtypeToggle(code, entry, slug, checked) {
+    onToggleExpand: (code) => {
+      const opening = state.expandedCardCode !== code;
+      state.expandedCardCode = opening ? code : null;
+      preserveFocus(() => refreshTaxonomyViews(ctx));
+      if (opening) {
+        window.requestAnimationFrame(() => {
+          const card = document.querySelector(`#panel-${state.activeTab} [data-card-code="${CSS.escape(code)}"]`);
+          card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      }
+    },
+    onSubtypeToggle: (code, entry, slug, checked, isExclusive) => {
+      if (state.tutorialMode) return;
       ctx.markDirty();
-      hideBanner(els);
       if (checked) {
-        if (slug === "type_unclear") entry.subtypes.clear();
+        if (isExclusive || slug === "type_unclear") entry.subtypes.clear();
         else entry.subtypes.delete("type_unclear");
         entry.subtypes.add(slug);
       } else {
         entry.subtypes.delete(slug);
       }
-      for (const box of els.tabPanelsHost.querySelectorAll('input[type="checkbox"][data-code][data-subtype]')) {
-        if (box.dataset.code === code) box.checked = entry.subtypes.has(box.dataset.subtype);
-      }
-      refreshSelected();
+      preserveFocus(() => refreshTaxonomyViews(ctx));
     },
-    onExpandExemplar: (code) => openExemplarModal(state, els, code),
+    onZoomImage: (url, caption) => zoomCtrl.open(url, caption),
   };
 
-  renderTaxonomyPanels(state, els, els.taxonomySearch.value, callbacks);
-  refreshSelected();
+  renderTaxonomyPanels(state, els, els.taxonomySearch.value, callbacks, crossRefs);
+  refreshSummary();
 }
 
 function applyStage0Locking(ctx) {
@@ -193,187 +164,178 @@ function applyStage0Locking(ctx) {
   const allowedSubset = state.restrictedGates.get(gate) || null;
   const vpOptional = state.viewpointOptionalGates?.has(gate) || false;
 
-  els.viewpointFieldset.inert = isNonOutdoor;
+  if (els.viewpointFieldset) els.viewpointFieldset.inert = isNonOutdoor;
   if (els.viewpointReqStar) els.viewpointReqStar.hidden = isNonOutdoor || vpOptional;
-  els.axisTablistWrap.inert = isNonOutdoor;
-  els.layer1ScrollArea.inert = isNonOutdoor;
   els.closeupLockNotice.hidden = allowedSubset === null;
+
+  for (const tab of els.axisTablist.querySelectorAll(".axis-tab")) {
+    const key = tab.dataset.axisIdx;
+    const lockTab = isNonOutdoor && key !== "stage0" && key !== "summary";
+    tab.disabled = lockTab;
+    const panel = document.getElementById(`panel-${key}`);
+    if (panel && key !== "stage0" && key !== "summary") panel.inert = isNonOutdoor;
+  }
 
   if (isNonOutdoor) {
     state.selected.clear();
+    state.expandedCardCode = null;
     state.dominantCode = "";
     state.dominantExplicit = false;
     state.dominantAutoAssigned = false;
-  } else if (allowedSubset !== null) {
-    for (const code of state.selected.keys()) {
-      if (!allowedSubset.has(code)) {
-        state.selected.delete(code);
-        if (state.dominantCode === code) {
-          state.dominantCode = "";
-          state.dominantExplicit = false;
-          state.dominantAutoAssigned = false;
+    const nextTab = state.activeTab === "summary" ? "summary" : "stage0";
+    selectTab(state, els, nextTab, false);
+  } else {
+    if (allowedSubset !== null) {
+      for (const code of state.selected.keys()) {
+        if (!allowedSubset.has(code)) {
+          state.selected.delete(code);
+          if (state.expandedCardCode === code) state.expandedCardCode = null;
+          if (state.dominantCode === code) {
+            state.dominantCode = "";
+            state.dominantExplicit = false;
+            state.dominantAutoAssigned = false;
+          }
         }
       }
+      syncSingletonDominant(state);
     }
-    syncSingletonDominant(state);
-    if (state.taxonomy.axes.length >= 5) selectTab(state, els, "4");
+    selectTab(state, els, state.activeTab || "stage0", false);
   }
   refreshTaxonomyViews(ctx);
 }
 
-function isDraftApplicable(draft, saved) {
-  if (!draft) return false;
-  if (!saved) return true;
-  if (typeof draft.base_revision === "number") return draft.base_revision >= saved.revision;
-  const draftMs = Date.parse(draft.draft_saved_at || "");
-  const savedMs = Date.parse(saved.updated_at || "");
-  return Number.isNaN(savedMs) || (!Number.isNaN(draftMs) && draftMs >= savedMs);
-}
-
-function loadCurrentImage(ctx) {
-  const { state, els } = ctx;
-  ctx.autoSave.cancel();
-  hideBanner(els);
-  updateProgressUI(state, els);
-  if (state.filtered.length === 0) {
-    setAutoSaveIndicator(els, "Auto-save on", "muted");
-    resetEmptyWorkspace(state, els, () => refreshTaxonomyViews(ctx));
-    return;
-  }
-
-  const item = state.filtered[state.currentIndex];
-  const saved = state.savedByImageId[item.image_id];
-  const draft = loadLocalDraft(state.session.session_id, item.image_id);
-  const useDraft = isDraftApplicable(draft, saved);
-  if (draft && !useDraft) clearLocalDraft(state.session.session_id, item.image_id);
-
-  els.blindIdBadge.textContent = item.blind_id;
-  if (saved?.status === "submitted") {
-    els.savedBadge.textContent = `Confirmed (${saved.stage0_usability.replace("PG_", "")})`;
-    els.savedBadge.className = "badge badge-ok";
-  } else if (saved) {
-    els.savedBadge.textContent = "Draft (unconfirmed)";
-    els.savedBadge.className = "badge badge-accent";
-  } else {
-    els.savedBadge.textContent = "Unlabeled";
-    els.savedBadge.className = "badge badge-muted";
-  }
-
-  els.activePhoto.onerror = () => {
-    if (state.filtered[state.currentIndex]?.image_id === item.image_id) {
-      showBanner(els, `Image ${item.blind_id} failed to load. Check server connection and retry.`, "err");
-    }
-  };
-  els.activePhoto.src = item.url;
-  els.activePhoto.alt = `Rural European scene ${item.blind_id}`;
-  document.title = `${item.blind_id} - ${state.campaign.name}`;
-
-  els.prevBtn.disabled = state.currentIndex <= 0;
-  els.nextBtn.disabled = state.currentIndex >= state.filtered.length - 1;
-  els.zoomBtn.disabled = false;
-  els.activePhotoBtn.disabled = false;
-  els.saveStayBtn.disabled = false;
-  els.saveNextBtn.disabled = false;
-
-  populateFormFromSource(state, els, useDraft ? draft : saved);
-  state.visitedTabs = new Set(["0"]);
-  state.omissionNudgeDismissedFor = null;
-  state.imageOpenedAt = Date.now();
-  state.dirty = useDraft;
-  state.pendingRequestId = useDraft ? draft.client_request_id || null : null;
-  selectTab(state, els, "0", false);
-  applyStage0Locking(ctx);
-
-  const nextItem = state.filtered[state.currentIndex + 1];
-  if (nextItem) {
-    const preload = new Image();
-    preload.src = nextItem.url;
-  }
-  if (useDraft) {
-    setAutoSaveIndicator(els, "Restored draft", "err");
-    showBanner(els, "Restored unsaved offline draft for this image. Click Confirm to finalize.", "err", () =>
-      saveAnnotation(ctx, { advanceNext: false, isAuto: false })
-    );
-  } else {
-    const pillLabel =
-      saved?.status === "submitted"
-        ? "Auto-save on (confirmed)"
-        : saved
-          ? "Draft saved (click Confirm)"
-          : "Auto-save on";
-    setAutoSaveIndicator(els, pillLabel, saved?.status === "submitted" ? "ok" : "muted");
-  }
+function loadImageWithHooks(ctx, initialTab = null) {
+  loadCurrentImage(ctx, initialTab, {
+    refreshTaxonomyViews: () => refreshTaxonomyViews(ctx),
+    applyStage0Locking: () => applyStage0Locking(ctx),
+    saveAnnotation: (opts) => saveAnnotation(ctx, opts),
+  });
 }
 
 function saveAnnotation(ctx, options = {}) {
-  const { state, els } = ctx;
+  const { state, els, toast } = ctx;
   return executeAnnotationSave(ctx, options, {
     updateProgressUI: () => updateProgressUI(state, els),
-    loadCurrentImage: () => loadCurrentImage(ctx),
-    showBanner: (msg, type, action) => showBanner(els, msg, type, action),
-    hideBanner: () => hideBanner(els),
+    loadCurrentImage: () => loadImageWithHooks(ctx),
+    showBanner: (msg, type, action) => toast.show(msg, type, action),
+    hideBanner: () => toast.hide(),
     selectTab: (k, s) => selectTab(state, els, k, s),
+    expandCard: (code) => {
+      if (els.taxonomySearch.value.trim()) els.taxonomySearch.value = "";
+      state.expandedCardCode = code;
+      refreshTaxonomyViews(ctx);
+      window.requestAnimationFrame(() => {
+        const card = document.querySelector(`#panel-${state.activeTab} [data-card-code="${CSS.escape(code)}"]`);
+        card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    },
     openQueueSettings: () => ctx.hooks?.openQueueSettings?.(),
   });
 }
 
-function rebuildQueue(ctx, targetImageId = null) {
+function rebuildQueue(ctx, targetImageId = null, initialTab = null) {
   const { state, els } = ctx;
-  const sVal = els.statusFilter.value;
+  const sVal = state.tutorialMode ? "all" : els.statusFilter.value;
   state.statusFilter = sVal;
   state.filtered = state.images.filter((item) => {
+    if (state.tutorialMode) return true;
     const isDone = state.savedByImageId[item.image_id]?.status === "submitted";
     if (sVal === "todo" && isDone) return false;
     if (sVal === "done" && !isDone) return false;
     return true;
   });
-  const idx = targetImageId ? state.filtered.findIndex((i) => i.image_id === targetImageId) : 0;
-  state.currentIndex = idx >= 0 ? idx : 0;
-  loadCurrentImage(ctx);
+  let idx = 0;
+  if (targetImageId) {
+    const found = state.filtered.findIndex(
+      (i) => i.image_id === targetImageId || i.blind_id === targetImageId
+    );
+    if (found >= 0) idx = found;
+  }
+  state.currentIndex = idx;
+  loadImageWithHooks(ctx, initialTab);
 }
 
-async function jumpToBlindId(ctx) {
+function toggleQa00(ctx) {
+  const { state } = ctx;
+  if (state.tutorialMode) return;
+  ctx.markDirty();
+  if (state.selected.has("QA00")) {
+    state.selected.delete("QA00");
+    state.dominantCode = "";
+    state.dominantExplicit = false;
+    state.dominantAutoAssigned = false;
+  } else {
+    state.selected.clear();
+    state.expandedCardCode = null;
+    state.selected.set("QA00", { certainty: "clear", subtypes: new Set() });
+    state.dominantCode = "";
+    state.dominantExplicit = true;
+    state.dominantAutoAssigned = false;
+  }
+  refreshTaxonomyViews(ctx);
+}
+
+function mountSummaryPanel(ctx) {
   const { state, els } = ctx;
-  const raw = els.jumpInput.value.trim();
-  if (!raw || !(await ctx.confirmLeaveOrFlush())) return;
-  const upper = raw.toUpperCase();
-  const padded = /^\d+$/.test(raw) ? `RS_${raw.padStart(4, "0")}` : upper;
-  const match = (i) =>
-    i.blind_id.toUpperCase() === upper || i.blind_id.toUpperCase() === padded || String(i.seq) === raw;
-
-  const idx = state.filtered.findIndex(match);
-  if (idx >= 0) {
-    state.currentIndex = idx;
-    els.jumpInput.value = "";
-    loadCurrentImage(ctx);
-    return;
-  }
-  const inAll = state.images.find(match);
-  if (inAll) {
-    els.statusFilter.value = "all";
-    rebuildQueue(ctx, inAll.image_id);
-    els.jumpInput.value = "";
-    return;
-  }
-  showBanner(els, `Image "${raw}" not found in your assigned queue.`, "err");
+  const host = document.getElementById("panelInner-summary");
+  if (!host) return;
+  const refs = buildSummaryPanelSkeleton(host, state, {
+    onDominantNone: () => {
+      if (state.tutorialMode) return;
+      state.dominantCode = "";
+      state.dominantExplicit = true;
+      state.dominantAutoAssigned = false;
+      ctx.markDirty();
+      preserveFocus(() => refreshTaxonomyViews(ctx));
+    },
+    onFlagChange: () => ctx.markDirty(),
+    onNotesInput: () => ctx.markDirty(550),
+    onNotesBlur: () => {
+      if (state.dirty && !state.tutorialMode) void ctx.autoSave.flush();
+    },
+    onToggleQa00: () => toggleQa00(ctx),
+  });
+  Object.assign(els, refs);
 }
 
-export function createWorkspaceController(state, els, zoomCtrl, hooks = {}) {
+export function createWorkspaceController(state, els, deps) {
+  const { zoomCtrl, toast, crossRefs, hooks = {} } = deps;
   const ctx = {
     state,
     els,
+    zoomCtrl,
+    toast,
+    crossRefs,
     hooks,
     autoSave: null,
     markDirty(delayMs = 180) {
+      if (state.tutorialMode) return;
       state.editSeq += 1;
       state.dirty = true;
+      state.clearedNotSaved = false;
       state.pendingRequestId = null;
       if (ctx.autoSave) ctx.autoSave.schedule(delayMs);
     },
     async confirmLeaveOrFlush() {
-      if (state.dirty || state.saving) {
-        await ctx.autoSave.flush();
+      if (state.tutorialMode) return true;
+      if (state.clearedNotSaved) {
+        const cur = state.filtered[state.currentIndex];
+        const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
+        if (!hasSaved) {
+          state.dirty = false;
+          state.clearedNotSaved = false;
+          return true;
+        }
+        const leave = window.confirm(
+          "You cleared this form without saving. Leave and keep your previously saved annotation?"
+        );
+        if (leave) {
+          state.dirty = false;
+          state.clearedNotSaved = false;
+        }
+        return leave;
       }
+      if (state.dirty || state.saving) await ctx.autoSave.flush();
       if (!state.dirty) return true;
       const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
       if (leave) ctx.autoSave.cancel();
@@ -388,44 +350,30 @@ export function createWorkspaceController(state, els, zoomCtrl, hooks = {}) {
     confirmLeaveOrFlush: () => ctx.confirmLeaveOrFlush(),
     flushAutoSave: () => ctx.autoSave.flush(),
     flushBeacon: () => ctx.autoSave.flushBeacon(),
-    hideBanner: () => hideBanner(els),
-    jumpToBlindId: () => jumpToBlindId(ctx),
+    hideBanner: () => toast.hide(),
+    jumpToClassCode: (code, expand) => jumpToClassCode(ctx, code, expand, refreshTaxonomyViews),
     markDirty: (delayMs) => ctx.markDirty(delayMs),
     markClearedNotSaved() {
       ctx.autoSave.cancel();
       state.editSeq += 1;
       state.dirty = true;
+      state.clearedNotSaved = true;
       state.pendingRequestId = null;
       setAutoSaveIndicator(els, "Cleared (not saved)", "muted");
     },
+    mountSummaryPanel: () => mountSummaryPanel(ctx),
     moveImage: async (delta) => {
       const nextIdx = state.currentIndex + delta;
       if (nextIdx < 0 || nextIdx >= state.filtered.length || !(await ctx.confirmLeaveOrFlush())) return;
       state.currentIndex = nextIdx;
-      loadCurrentImage(ctx);
+      loadImageWithHooks(ctx);
     },
-    rebuildQueue: (targetId) => rebuildQueue(ctx, targetId),
+    rebuildQueue: (targetId, initialTab) => rebuildQueue(ctx, targetId, initialTab),
     refreshTaxonomyViews: () => refreshTaxonomyViews(ctx),
     saveAnnotation: (advanceNext) => saveAnnotation(ctx, { advanceNext, isAuto: false }),
     selectTab: (k, scroll) => selectTab(state, els, k, scroll),
-    showBanner: (msg, type, action) => showBanner(els, msg, type, action),
-    toggleQa00() {
-      ctx.markDirty();
-      hideBanner(els);
-      if (state.selected.has("QA00")) {
-        state.selected.delete("QA00");
-        state.dominantCode = "";
-        state.dominantExplicit = false;
-        state.dominantAutoAssigned = false;
-      } else {
-        state.selected.clear();
-        state.selected.set("QA00", { certainty: "clear", subtypes: new Set() });
-        state.dominantCode = "";
-        state.dominantExplicit = true;
-        state.dominantAutoAssigned = false;
-      }
-      refreshTaxonomyViews(ctx);
-    },
+    showBanner: (msg, type, action) => toast.show(msg, type, action),
+    toggleQa00: () => toggleQa00(ctx),
   };
 
   return {

@@ -1,0 +1,44 @@
+"""Read-only tutorial dataset loader and media resolution."""
+
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from app.config import PACKAGE_DIR
+
+TUTORIAL_DIR = PACKAGE_DIR / "defaults" / "tutorial"
+TUTORIAL_MANIFEST_PATH = TUTORIAL_DIR / "tutorial_20.json"
+TUTORIAL_IMAGES_DIR = TUTORIAL_DIR / "images"
+DEFAULT_EXEMPLARS_DIR = PACKAGE_DIR / "defaults" / "exemplars"
+TUTORIAL_FNAME_RE = re.compile(r"^TUT_\d{2}\.jpg$")
+
+
+@lru_cache(maxsize=1)
+def load_tutorial_manifest() -> dict[str, Any]:
+    if not TUTORIAL_MANIFEST_PATH.is_file():
+        return {"version": "", "items": []}
+    return json.loads(TUTORIAL_MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def _manifest_has_subtypes(manifest_path: Path) -> bool:
+    if not manifest_path.is_file():
+        return False
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        return isinstance(data, dict) and bool(data.get("_subtypes"))
+    except Exception:
+        return False
+
+
+def resolve_exemplars_dir(configured_dir: Path) -> Path:
+    cfg_manifest = configured_dir / "manifest.json"
+    default_manifest = DEFAULT_EXEMPLARS_DIR / "manifest.json"
+    if _manifest_has_subtypes(cfg_manifest):
+        return configured_dir
+    if default_manifest.is_file():
+        return DEFAULT_EXEMPLARS_DIR
+    return configured_dir

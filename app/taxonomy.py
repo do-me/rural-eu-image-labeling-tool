@@ -178,7 +178,10 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
 
     valid_vps = {str(opt["code"]) for opt in vp_opts}
     valid_codes: dict[str, set[str]] = {}
+    code_labels: dict[str, str] = {}
     required_subtypes: set[str] = set()
+    exclusive_subtypes_parents: set[str] = set()
+    exclusive_groups: dict[str, set[str]] = {}
     has_explicit_req = any(
         "require_subtype" in lbl
         for axis in taxonomy.get("axes", [])
@@ -187,6 +190,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
     for axis in taxonomy.get("axes", []):
         for lbl in axis.get("labels", []):
             code = str(lbl["code"])
+            code_labels[code] = str(lbl.get("label") or code).strip()
             subs = {str(s) for s in (lbl.get("subtypes") or [])}
             valid_codes[code] = subs
             is_req = (
@@ -196,6 +200,11 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
             )
             if is_req and subs:
                 required_subtypes.add(code)
+            if lbl.get("exclusive_subtypes") is True and subs:
+                exclusive_subtypes_parents.add(code)
+            ex_grp = lbl.get("exclusive_group")
+            if isinstance(ex_grp, str) and ex_grp.strip():
+                exclusive_groups.setdefault(ex_grp.strip(), set()).add(code)
 
     excluded_codes = {
         str(c)
@@ -215,7 +224,10 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
         "viewpoint_optional_gates": viewpoint_optional_gates,
         "valid_vps": valid_vps,
         "valid_codes": valid_codes,
+        "code_labels": code_labels,
         "required_subtypes": required_subtypes,
+        "exclusive_subtypes_parents": exclusive_subtypes_parents,
+        "exclusive_groups": exclusive_groups,
         "exclusive_fallback_codes": excluded_codes or {"QA00"},
     }
 
@@ -279,9 +291,10 @@ def validate_annotation_payload(
                 dominant_code = None
             elif dominant_code not in cleaned_labels:
                 if not is_draft:
+                    dom_lbl = _fmt_code(dominant_code, rules)
                     return (
                         None,
-                        f"Dominant feature '{dominant_code}' must be one of the selected Layer 1 features.",
+                        f"Dominant feature {dom_lbl} must be one of the selected Layer 1 features.",
                     )
                 dominant_code = None
 
@@ -306,6 +319,11 @@ def validate_annotation_payload(
     }, None
 
 
+def _fmt_code(code: str, rules: dict[str, Any]) -> str:
+    label = (rules.get("code_labels") or {}).get(code)
+    return f"{label} ({code})" if label else code
+
+
 def _clean_layer1_labels(
     raw_labels: dict[str, Any],
     usability: str,
@@ -320,32 +338,52 @@ def _clean_layer1_labels(
         code = str(raw_code).strip()
         if code not in rules["valid_codes"]:
             return {}, f"Unknown taxonomy code: {code}"
+        name = _fmt_code(code, rules)
         if allowed_subset is not None and code not in allowed_subset:
-            return {}, f"Code {code} is locked when Stage 0 is {usability}."
+            return {}, f"{name} is locked for this Stage 0 scene gate."
         details = val if isinstance(val, dict) else {}
         cert = str(details.get("certainty", "clear")).strip()
         if cert not in ("clear", "probable"):
             cert = "clear"
         raw_subs = details.get("subtypes") or []
         if not isinstance(raw_subs, list):
-            return {}, f"Invalid subtypes list for {code}."
+            return {}, f"Invalid subtypes list for {name}."
         allowed_subs = rules["valid_codes"][code]
         subtypes = sorted(
             {str(s).strip() for s in raw_subs if str(s).strip() in allowed_subs}
         )
         if not is_draft and code in rules["required_subtypes"] and not subtypes:
-            return {}, f"Class {code} requires selecting at least one subtype."
+            return {}, f"{name} requires selecting at least one subtype."
         if not is_draft and "type_unclear" in subtypes and len(subtypes) > 1:
             return (
                 {},
-                f"Class {code}: select type_unclear alone or choose specific subtypes.",
+                f"{name}: select 'Unclear / cannot tell' alone or choose specific subtypes.",
+            )
+        if (
+            not is_draft
+            and code in (rules.get("exclusive_subtypes_parents") or set())
+            and len(subtypes) > 1
+        ):
+            return (
+                {},
+                f"{name}: select at most one subtype.",
             )
         cleaned[code] = {"certainty": cert, "subtypes": subtypes}
+    if not is_draft:
+        for grp_name, grp_codes in (rules.get("exclusive_groups") or {}).items():
+            chosen = sorted(c for c in grp_codes if c in cleaned)
+            if len(chosen) > 1:
+                names = ", ".join(_fmt_code(c, rules) for c in chosen)
+                return (
+                    {},
+                    f"Mutually exclusive group '{grp_name}': select only one of {names}.",
+                )
     if not is_draft and len(cleaned) > 1:
         for fb in exclusive_fallbacks:
             if fb in cleaned:
+                fb_name = _fmt_code(fb, rules)
                 return (
                     {},
-                    f"Code {fb} must be selected alone (use Unmapped feature for notable extra landmarks).",
+                    f"{fb_name} must be selected alone (use Unmapped notable rural feature for extra landmarks).",
                 )
     return cleaned, None

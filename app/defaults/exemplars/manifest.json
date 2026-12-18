@@ -1,0 +1,2549 @@
+{
+  "_subtypes": {
+    "LC01:conifer": {
+      "filename": "LC01_conifer.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "W.carter",
+      "caption": "Conifer",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Spruce_forest_at_Holma.jpg",
+      "commons_title": "File:Spruce forest at Holma.jpg"
+    },
+    "LC05:standing_crop": {
+      "filename": "LC05_standing_crop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Dreamy Pixel",
+      "caption": "Standing crop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Sunset-over-the-wheat-field-featured.jpg",
+      "commons_title": "File:Sunset-over-the-wheat-field-featured.jpg"
+    },
+    "LC05:bare_tilled_or_furrows": {
+      "filename": "LC05_bare_tilled_or_furrows.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Chrisi1964",
+      "caption": "Tilled soil or furrows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Acker_bei_der_Herrenschwaige.jpg",
+      "commons_title": "File:Acker bei der Herrenschwaige.jpg"
+    },
+    "LC05:agricultural_plastic_mulch": {
+      "filename": "LC05_agricultural_plastic_mulch.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hayan Alhasan",
+      "caption": "Agricultural plastic mulch",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Strawberry_field_with_black_plastic_mulching_in_Umm_Haratayn_al-Gharbiyah.jpg",
+      "commons_title": "File:Strawberry field with black plastic mulching in Umm Haratayn al-Gharbiyah.jpg"
+    },
+    "LC06:vineyard": {
+      "filename": "LC06_vineyard.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "MendozaGuide",
+      "caption": "Vineyard",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Cycling_between_vineyard_rows,_Maipu,_Mendoza.jpg",
+      "commons_title": "File:Cycling between vineyard rows, Maipu, Mendoza.jpg"
+    },
+    "LC06:orchard_or_nut_grove": {
+      "filename": "LC06_orchard_or_nut_grove.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Kopiersperre",
+      "caption": "Orchard or nut grove",
+      "page_url": "https://commons.wikimedia.org/wiki/File:AL_8971.jpg",
+      "commons_title": "File:AL 8971.jpg"
+    },
+    "LC06:other_permanent_crop": {
+      "filename": "LC06_other_permanent_crop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "gailhampshire from Cradley, Malvern, U.K",
+      "caption": "Other permanent crop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:...over_Hop_Fields_-_Flickr_-_gailhampshire.jpg",
+      "commons_title": "File:...over Hop Fields - Flickr - gailhampshire.jpg"
+    },
+    "LC07:cultivated_beds_or_nursery": {
+      "filename": "LC07_cultivated_beds_or_nursery.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "flamenc",
+      "caption": "Cultivated beds or nursery",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Baumschule_mit_Buchen_in_der_Wedeler_Au,_Gemeinde_Schenefeld_(Kreis_Pinneberg).jpg",
+      "commons_title": "File:Baumschule mit Buchen in der Wedeler Au, Gemeinde Schenefeld (Kreis Pinneberg).jpg"
+    },
+    "LC07:greenhouse": {
+      "filename": "LC07_greenhouse.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Basotxerri",
+      "caption": "Glasshouse / greenhouse",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Huertas_de_Olarizu_03.jpg",
+      "commons_title": "File:Huertas de Olarizu 03.jpg"
+    },
+    "LC07:polytunnel": {
+      "filename": "LC07_polytunnel.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Kattegattt",
+      "caption": "Polytunnel",
+      "page_url": "https://commons.wikimedia.org/wiki/File:FlockMaster_Polytunnel.jpg",
+      "commons_title": "File:FlockMaster Polytunnel.jpg"
+    },
+    "LC17:solitary_or_scattered_trees": {
+      "filename": "LC17_solitary_or_scattered_trees.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Daniel Lu (User:dllu)",
+      "caption": "Solitary or scattered trees",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Oak_tree_Sunol_Regional_Wilderness_California_2023_dllu.jpg",
+      "commons_title": "File:Oak tree Sunol Regional Wilderness California 2023 dllu.jpg"
+    },
+    "LC17:roadside_tree_row_or_avenue": {
+      "filename": "LC17_roadside_tree_row_or_avenue.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Kotivalo",
+      "caption": "Roadside tree row / avenue",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Tree-lined_road_in_Ikkala,_Lohja.jpg",
+      "commons_title": "File:Tree-lined road in Ikkala, Lohja.jpg"
+    },
+    "BF04:barn_or_machinery_shed": {
+      "filename": "BF04_barn_or_machinery_shed.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Molgreen",
+      "caption": "Barn or machinery shed",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20230901_xl_1509-Schuppen_im_Allg%C3%A4u.jpg",
+      "commons_title": "File:20230901 xl 1509-Schuppen im Allgäu.jpg"
+    },
+    "BF04:livestock_housing": {
+      "filename": "BF04_livestock_housing.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0 at",
+      "artist": "Christoph Waghubinger (Lewenstein)",
+      "caption": "Livestock housing",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ensemble_Schmiedleithen_-_Kuhstall_1.jpg",
+      "commons_title": "File:Ensemble Schmiedleithen - Kuhstall 1.jpg"
+    },
+    "BF05:school_or_childcare": {
+      "filename": "BF05_school_or_childcare.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Dietmar Rabich",
+      "caption": "School or childcare",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Buldern,_Ludgerus-Grundschule_--_2013_--_00390.jpg",
+      "commons_title": "File:Buldern, Ludgerus-Grundschule -- 2013 -- 00390.jpg"
+    },
+    "BF05:health_or_pharmacy": {
+      "filename": "BF05_health_or_pharmacy.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.5",
+      "artist": "Alberto Fernandez Fernandez",
+      "caption": "Health clinic or pharmacy",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Facade-Engel_Apotheke_Vienna.jpg",
+      "commons_title": "File:Facade-Engel Apotheke Vienna.jpg"
+    },
+    "BF05:civic_townhall_or_post": {
+      "filename": "BF05_civic_townhall_or_post.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "PantheraLeo1359531",
+      "caption": "Town hall, library, or post",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Rathaus_Trogen_20210825_HOF04771cens.jpg",
+      "commons_title": "File:Rathaus Trogen 20210825 HOF04771cens.jpg"
+    },
+    "BF06:groceries_or_bakery": {
+      "filename": "BF06_groceries_or_bakery.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Wilfredo Rodríguez (Wilfredor)",
+      "caption": "Groceries or bakery",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Le_Croquembouche_bakery_at_dusk,_Saint-Roch,_Quebec_City.jpg",
+      "commons_title": "File:Le Croquembouche bakery at dusk, Saint-Roch, Quebec City.jpg"
+    },
+    "BF06:cafe_pub_or_restaurant": {
+      "filename": "BF06_cafe_pub_or_restaurant.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Vintage Fan 5678",
+      "caption": "Cafe, pub, or restaurant",
+      "page_url": "https://commons.wikimedia.org/wiki/File:%27The_Swan_Inn%27_Exterior_2.jpg",
+      "commons_title": "File:'The Swan Inn' Exterior 2.jpg"
+    },
+    "BF06:farm_shop": {
+      "filename": "BF06_farm_shop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Elgaard",
+      "caption": "Farm shop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hofladen_Hardebek.jpg",
+      "commons_title": "File:Hofladen Hardebek.jpg"
+    },
+    "BF06:workshop_bank_or_other": {
+      "filename": "BF06_workshop_bank_or_other.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Giorno2",
+      "caption": "Workshop, bank, or other",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Auto_Mosert_Reparatur.jpg",
+      "commons_title": "File:Auto Mosert Reparatur.jpg"
+    },
+    "BF07:unpaved_vehicle_track": {
+      "filename": "BF07_unpaved_vehicle_track.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0 de",
+      "artist": "TILMAN KLUGE 21:38, 13. Mai 2008 (CEST)",
+      "caption": "Unpaved vehicle track",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20080509-Mittelstreifen-gruen-b.jpg",
+      "commons_title": "File:20080509-Mittelstreifen-gruen-b.jpg"
+    },
+    "BF07:parking": {
+      "filename": "BF07_parking.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Parking area",
+      "page_url": "",
+      "commons_title": "SIM2_0068"
+    },
+    "BF07:ev_charging": {
+      "filename": "BF07_ev_charging.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Julian Herzog (Website)",
+      "caption": "EV charging point",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Car2Go_Charging_Station_Stuttgart_2013_01.jpg",
+      "commons_title": "File:Car2Go Charging Station Stuttgart 2013 01.jpg"
+    },
+    "BF09:rail_track_only": {
+      "filename": "BF09_rail_track_only.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Wilfredo Rodríguez (Wilfredor)",
+      "caption": "Rail track only",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Railway_tracks_in_Quebec_City_countryside.jpg",
+      "commons_title": "File:Railway tracks in Quebec City countryside.jpg"
+    },
+    "BF09:rail_station_or_platform": {
+      "filename": "BF09_rail_station_or_platform.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "JIP",
+      "caption": "Train station or platform",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Platform_at_Helsinki_Central_railway_station_on_a_January_evening.jpg",
+      "commons_title": "File:Platform at Helsinki Central railway station on a January evening.jpg"
+    },
+    "BF09:passenger_ferry_terminal": {
+      "filename": "BF09_passenger_ferry_terminal.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Tor-Egil Farestveit",
+      "caption": "Ferry terminal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:MF_Stavangerfjord.jpg",
+      "commons_title": "File:MF Stavangerfjord.jpg"
+    },
+    "BF11b:power_grid_pylon_or_substation": {
+      "filename": "BF11b_power_grid_pylon_or_substation.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Aciarium",
+      "caption": "Power pylon or substation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:DSC04737_APG_Leoben_Substation,_Leoben-Donawitz,_2026-04.jpg",
+      "commons_title": "File:DSC04737 APG Leoben Substation, Leoben-Donawitz, 2026-04.jpg"
+    },
+    "BF11b:telecom_mast_or_cabinet": {
+      "filename": "BF11b_telecom_mast_or_cabinet.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Threecharlie",
+      "caption": "Telecom mast or cabinet",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Telecom_antenna_(Rovigo).jpg",
+      "commons_title": "File:Telecom antenna (Rovigo).jpg"
+    },
+    "BF14:working_port_or_fishing_harbour": {
+      "filename": "BF14_working_port_or_fishing_harbour.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.5 au",
+      "artist": "Gnangarra",
+      "caption": "Working port / fishing harbour",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Fremantle_Fishing_Boat_Harbour_gnangarra_5291.JPG",
+      "commons_title": "File:Fremantle Fishing Boat Harbour gnangarra 5291.JPG"
+    },
+    "BF14:recreational_marina": {
+      "filename": "BF14_recreational_marina.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Norbert Nagel",
+      "caption": "Recreational marina",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Big_Blue_rigid_inflatable_boat_at_Marina_de_Lagos_-_Portugal_-_2015-08-06.jpg",
+      "commons_title": "File:Big Blue rigid inflatable boat at Marina de Lagos - Portugal - 2015-08-06.jpg"
+    },
+    "BF14:simple_quay_pier_or_lighthouse": {
+      "filename": "BF14_simple_quay_pier_or_lighthouse.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Gordon Leggett",
+      "caption": "Quay, pier, or lighthouse",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2016-11-13_01_Kjeungskj%C3%A6r_Lighthouse,_S%C3%B8r-Tr%C3%B8ndelag,_Norway.jpg",
+      "commons_title": "File:2016-11-13 01 Kjeungskjær Lighthouse, Sør-Trøndelag, Norway.jpg"
+    },
+    "BF15:lodging_or_camping": {
+      "filename": "BF15_lodging_or_camping.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "W. Bulach",
+      "caption": "Lodging or camping",
+      "page_url": "https://commons.wikimedia.org/wiki/File:00_0097_Dorum_-_Leuchtturm_Obereversand.jpg",
+      "commons_title": "File:00 0097 Dorum - Leuchtturm Obereversand.jpg"
+    },
+    "BF15:park_picnic_or_sport": {
+      "filename": "BF15_park_picnic_or_sport.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Elisauer",
+      "caption": "Picnic site, playground, or sport",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aussichtsturm_Lassan_.jpg",
+      "commons_title": "File:Aussichtsturm Lassan .jpg"
+    },
+    "BF15:cableway_ski_or_refuge": {
+      "filename": "BF15_cableway_ski_or_refuge.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Irrelevantish",
+      "caption": "Cableway, ski lift, or refuge",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Kreischberg_panorama.jpg",
+      "commons_title": "File:Kreischberg panorama.jpg"
+    },
+    "BF18:wind_turbine": {
+      "filename": "BF18_wind_turbine.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Rolandg",
+      "caption": "Wind turbine",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Callicum_Hills_Wind_Farm.jpg",
+      "commons_title": "File:Callicum Hills Wind Farm.jpg"
+    },
+    "BF18:ground_mounted_solar": {
+      "filename": "BF18_ground_mounted_solar.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Wikideas1",
+      "caption": "Ground-mounted solar",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Solar_panels_on_the_edge_of_farm.jpg",
+      "commons_title": "File:Solar panels on the edge of farm.jpg"
+    },
+    "BF18:rooftop_solar": {
+      "filename": "BF18_rooftop_solar.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Jaggery ",
+      "caption": "Rooftop solar",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Roof_solar_panels,_Loughor_-_geograph.org.uk_-_4880229.jpg",
+      "commons_title": "File:Roof solar panels, Loughor - geograph.org.uk - 4880229.jpg"
+    },
+    "BF18:other_renewable": {
+      "filename": "BF18_other_renewable.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "TUBS",
+      "caption": "Other renewable",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2010-10-19_Gut_B%C3%B6ckel_Biogasanlage_R%C3%B6dinghausen_(14).jpg",
+      "commons_title": "File:2010-10-19 Gut Böckel Biogasanlage Rödinghausen (14).jpg"
+    },
+    "AC01:crop_work": {
+      "filename": "AC01_crop_work.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Petar Milošević",
+      "caption": "Crop farming work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Tractor_New_Holland_T6.165_plowing_(Zadobrova,_Ljubljana).jpg",
+      "commons_title": "File:Tractor New Holland T6.165 plowing (Zadobrova, Ljubljana).jpg"
+    },
+    "AC01:forestry_work": {
+      "filename": "AC01_forestry_work.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Bernd Schwabe in Hannover",
+      "caption": "Forestry work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2024-09-05_Holzvollernter_405H_der_HSM_Hohenloher_Spezial-Maschinenbau_GmbH_6.jpg",
+      "commons_title": "File:2024-09-05 Holzvollernter 405H der HSM Hohenloher Spezial-Maschinenbau GmbH 6.jpg"
+    },
+    "AC01:fishing_or_aquaculture": {
+      "filename": "AC01_fishing_or_aquaculture.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Dr. Karl-Heinz Hochhaus",
+      "caption": "Fishing or aquaculture work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2013_07_30_Amrum_Dagmar.jpg",
+      "commons_title": "File:2013 07 30 Amrum Dagmar.jpg"
+    },
+    "AC01:construction_or_extraction": {
+      "filename": "AC01_construction_or_extraction.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Ermell",
+      "caption": "Construction or extraction work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Baustelle-Ebensfeld-Bahnhof-Bagger-8297650.jpg",
+      "commons_title": "File:Baustelle-Ebensfeld-Bahnhof-Bagger-8297650.jpg"
+    },
+    "CM03:boarding_or_broken_openings": {
+      "filename": "CM03_boarding_or_broken_openings.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hannes Grobe",
+      "caption": "Boarded or broken windows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Barracks-hannover-05_hg.jpg",
+      "commons_title": "File:Barracks-hannover-05 hg.jpg"
+    },
+    "CM05:dry_stone_or_field_wall": {
+      "filename": "CM05_dry_stone_or_field_wall.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "JoachimKohler-HB",
+      "caption": "Dry-stone or field wall",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aran_Islands_-_stone_walls_on_Inishmore,_Co._Galway_(2014).jpg",
+      "commons_title": "File:Aran Islands - stone walls on Inishmore, Co. Galway (2014).jpg"
+    },
+    "CM05:field_tree_row_or_agroforestry": {
+      "filename": "CM05_field_tree_row_or_agroforestry.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Savannainstitute",
+      "caption": "Field tree row / agroforestry",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Young_three-row_windbreak_in_an_Illinois_field.jpg",
+      "commons_title": "File:Young three-row windbreak in an Illinois field.jpg"
+    },
+    "CM05:grass_margin_or_riparian_buffer": {
+      "filename": "CM05_grass_margin_or_riparian_buffer.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Hugh Venables",
+      "caption": "Field margin / stream buffer",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_field_-_geograph.org.uk_-_949141.jpg",
+      "commons_title": "File:Hedgerow and field - geograph.org.uk - 949141.jpg"
+    },
+    "CM06:irrigation": {
+      "filename": "CM06_irrigation.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Killarnee",
+      "caption": "Irrigation works",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Center-pivot_irrigation_system_-_2.jpg",
+      "commons_title": "File:Center-pivot irrigation system - 2.jpg"
+    },
+    "CM06:dam_weir_or_flood_defence": {
+      "filename": "CM06_dam_weir_or_flood_defence.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Gunnar.Kaestle",
+      "caption": "Dam, weir, or flood defence",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2023-08-20_Okertalsperre_-_Hebereinlauf.jpg",
+      "commons_title": "File:2023-08-20 Okertalsperre - Hebereinlauf.jpg"
+    },
+    "CM07:conservation_or_wildlife_sign": {
+      "filename": "CM07_conservation_or_wildlife_sign.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jacek Halicki",
+      "caption": "Conservation / reserve sign",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2016_Natura_2000.jpg",
+      "commons_title": "File:2016 Natura 2000.jpg"
+    },
+    "CM07:habitat_structure_or_wildlife_hide": {
+      "filename": "CM07_habitat_structure_or_wildlife_hide.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Editor5807",
+      "caption": "Nest box or wildlife hide",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Alan_Hersey_Nature_Reserve_viewing_area.JPG",
+      "commons_title": "File:Alan Hersey Nature Reserve viewing area.JPG"
+    },
+    "CM08:dry_bed_or_cracked_soil": {
+      "filename": "CM08_dry_bed_or_cracked_soil.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Werner Wilmes",
+      "caption": "Dry riverbed or cracked soil",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Am_Stausee_Fuensanta_-_52421254900.jpg",
+      "commons_title": "File:Am Stausee Fuensanta - 52421254900.jpg"
+    },
+    "CM08:inundation_or_flood_water": {
+      "filename": "CM08_inundation_or_flood_water.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Daniel Case",
+      "caption": "Flood inundation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Flooded_farmland_after_Tropical_Storm_Lee,_Campbell_Hall,_NY.jpg",
+      "commons_title": "File:Flooded farmland after Tropical Storm Lee, Campbell Hall, NY.jpg"
+    },
+    "CM08:fire_charred": {
+      "filename": "CM08_fire_charred.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Ray Swi-hymn from Sijhih-Taipei, Taiwan",
+      "caption": "Burned / charred landscape",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20200204_TomarHwy_5953_(49656915293).jpg",
+      "commons_title": "File:20200204 TomarHwy 5953 (49656915293).jpg"
+    },
+    "CM08:tree_damage_or_dieback": {
+      "filename": "CM08_tree_damage_or_dieback.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "pfatterüberalles",
+      "caption": "Windthrow or tree dieback",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Shooting_post_in_a_forest_destroyed_by_a_fallen_tree_after_storm,_Pfatter,_Bavaria_2013-06-26.jpg",
+      "commons_title": "File:Shooting post in a forest destroyed by a fallen tree after storm, Pfatter, Bavaria 2013-06-26.jpg"
+    },
+    "OR02:bird": {
+      "filename": "OR02_bird.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "JJ Harrison (https://www.jjharrison.com.au/)",
+      "caption": "Wild bird",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ardea_cinerea_-_Pak_Thale.jpg",
+      "commons_title": "File:Ardea cinerea - Pak Thale.jpg"
+    },
+    "OR02:invertebrate_herp_or_other": {
+      "filename": "OR02_invertebrate_herp_or_other.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Charles J. Sharp",
+      "caption": "Insect, reptile, or amphibian",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Peacock_butterfly_(Aglais_io)_2.jpg",
+      "commons_title": "File:Peacock butterfly (Aglais io) 2.jpg"
+    },
+    "OR03a:cattle": {
+      "filename": "OR03a_cattle.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Martin Abegglen",
+      "caption": "Cattle",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dairy_cows_on_pasture_in_Ireland.jpg",
+      "commons_title": "File:Dairy cows on pasture in Ireland.jpg"
+    },
+    "OR03a:sheep_or_goats": {
+      "filename": "OR03a_sheep_or_goats.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Ggpen",
+      "caption": "Sheep or goats",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Goats_At_Morning_Pasture_Le_Puy_En_Velay_(242445935).jpeg",
+      "commons_title": "File:Goats At Morning Pasture Le Puy En Velay (242445935).jpeg"
+    },
+    "OR03a:other_livestock": {
+      "filename": "OR03a_other_livestock.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Pieter K",
+      "caption": "Other livestock",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bottel_1990_circa_2.jpg",
+      "commons_title": "File:Bottel 1990 circa 2.jpg"
+    },
+    "OR03b:companion_or_riding_cued": {
+      "filename": "OR03b_companion_or_riding_cued.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Sardaka",
+      "caption": "Pet or riding animal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:(1)Walking_the_dog.jpg",
+      "commons_title": "File:(1)Walking the dog.jpg"
+    },
+    "OR03b:role_unclear": {
+      "filename": "OR03b_role_unclear.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "George Evans",
+      "caption": "Role unclear",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Horses_in_field_-_geograph.org.uk_-_389014.jpg",
+      "commons_title": "File:Horses in field - geograph.org.uk - 389014.jpg"
+    },
+    "LC01:broadleaf": {
+      "filename": "LC01_broadleaf.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0 de",
+      "artist": "Stefan Polte foto- und grafik-design",
+      "caption": "Broadleaf",
+      "page_url": "https://commons.wikimedia.org/wiki/File:131125_Buchenwald_Sommer_2010_b.jpg",
+      "commons_title": "File:131125 Buchenwald Sommer 2010 b.jpg"
+    },
+    "LC01:mixed": {
+      "filename": "LC01_mixed.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jacek Halicki",
+      "caption": "Mixed",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2017_Las_mieszany_na_stoku_Rudki,_Masyw_%C5%9Anie%C5%BCnika,_Sudety.jpg",
+      "commons_title": "File:2017 Las mieszany na stoku Rudki, Masyw Śnieżnika, Sudety.jpg"
+    },
+    "LC04:cut_swaths_or_hay_rows": {
+      "filename": "LC04_cut_swaths_or_hay_rows.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "AnRo0002",
+      "caption": "Cut swaths or hay rows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20110926Heuernte_Rheinhausen.jpg",
+      "commons_title": "File:20110926Heuernte Rheinhausen.jpg"
+    },
+    "LC04:hay_bales_on_grass": {
+      "filename": "LC04_hay_bales_on_grass.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Matthias Kümpel from Cologne, Germany",
+      "caption": "Hay or silage bales",
+      "page_url": "https://commons.wikimedia.org/wiki/File:(Eifel,_2015)_-_Flickr_-_pluggedmind.jpg",
+      "commons_title": "File:(Eifel, 2015) - Flickr - pluggedmind.jpg"
+    },
+    "LC04:grazing_visible": {
+      "filename": "LC04_grazing_visible.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Ggia",
+      "caption": "Grazing visible",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20101020_Sheep_shepherd_at_Vistonida_lake_Glikoneri_Rhodope_Prefecture_Thrace_Greece.jpg",
+      "commons_title": "File:20101020 Sheep shepherd at Vistonida lake Glikoneri Rhodope Prefecture Thrace Greece.jpg"
+    },
+    "LC05:stubble_or_residue": {
+      "filename": "LC05_stubble_or_residue.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "W.carter",
+      "caption": "Stubble or crop residue",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Stubble_field_in_Brastad.jpg",
+      "commons_title": "File:Stubble field in Brastad.jpg"
+    },
+    "LC06:olive_grove": {
+      "filename": "LC06_olive_grove.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Dietmar Rabich",
+      "caption": "Olive grove",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Korfu_(GR),_Agii_Douli,_Olivenhain_--_2018_--_1284-8.jpg",
+      "commons_title": "File:Korfu (GR), Agii Douli, Olivenhain -- 2018 -- 1284-8.jpg"
+    },
+    "BF04:silo_or_slurry_storage": {
+      "filename": "BF04_silo_or_slurry_storage.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Nick Smith",
+      "caption": "Silo or slurry tank",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Grain_silos_at_%27Grain_Harvesters%27_-_geograph.org.uk_-_308887.jpg",
+      "commons_title": "File:Grain silos at 'Grain Harvesters' - geograph.org.uk - 308887.jpg"
+    },
+    "BF05:emergency_station": {
+      "filename": "BF05_emergency_station.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Wikimedia Commons",
+      "caption": "Emergency station",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dallackenried,_Freiwillige_Feuerwehr.jpg",
+      "commons_title": "File:Dallackenried, Freiwillige Feuerwehr.jpg"
+    },
+    "BF07:paved_road": {
+      "filename": "BF07_paved_road.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Paved road",
+      "page_url": "",
+      "commons_title": "SIM2_0751"
+    },
+    "BF07:fuel_station": {
+      "filename": "BF07_fuel_station.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Emilius123",
+      "caption": "Fuel station",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Classic_Worms-Pfeddersheim.jpg",
+      "commons_title": "File:Classic Worms-Pfeddersheim.jpg"
+    },
+    "BF09:bus_or_tram_stop": {
+      "filename": "BF09_bus_or_tram_stop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Granpar",
+      "caption": "Bus or tram stop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bus_stop_Mettelheim.jpg",
+      "commons_title": "File:Bus stop Mettelheim.jpg"
+    },
+    "BF14:aquaculture_or_fishing_structure": {
+      "filename": "BF14_aquaculture_or_fishing_structure.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Julian Paren ",
+      "caption": "Aquaculture / fishing structure",
+      "page_url": "https://commons.wikimedia.org/wiki/File:A_salmon_farm_in_West_Voe,_Housay_-_geograph.org.uk_-_3929629.jpg",
+      "commons_title": "File:A salmon farm in West Voe, Housay - geograph.org.uk - 3929629.jpg"
+    },
+    "BF15:signage_or_waymark": {
+      "filename": "BF15_signage_or_waymark.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Ramsch",
+      "caption": "Trail waymark or visitor board",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20240819_162706_Am_Marienbr%C3%BCnneken.jpg",
+      "commons_title": "File:20240819 162706 Am Marienbrünneken.jpg"
+    },
+    "CM03:deteriorated_fabric": {
+      "filename": "CM03_deteriorated_fabric.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hans G. Oberlack",
+      "caption": "Crumbling wall or facade",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Sterbende_Scheune_Buckow_(K%C3%BCmmernitztal)_2017_NE.jpg",
+      "commons_title": "File:Sterbende Scheune Buckow (Kümmernitztal) 2017 NE.jpg"
+    },
+    "CM03:overgrown_structure": {
+      "filename": "CM03_overgrown_structure.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Overgrown structure",
+      "page_url": "",
+      "commons_title": "SIM2_0787"
+    },
+    "CM05:field_hedge_or_bocage": {
+      "filename": "CM05_field_hedge_or_bocage.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "JThomas",
+      "caption": "Field hedgerow / bocage",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_Field_-_geograph.org.uk_-_1284020.jpg",
+      "commons_title": "File:Hedgerow and Field - geograph.org.uk - 1284020.jpg"
+    },
+    "CM06:agricultural_terrace": {
+      "filename": "CM06_agricultural_terrace.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Lorenz Poffet",
+      "caption": "Agricultural terrace",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Lavaux_Switzerland.jpg",
+      "commons_title": "File:Lavaux Switzerland.jpg"
+    },
+    "CM08:soil_erosion_or_slump": {
+      "filename": "CM08_soil_erosion_or_slump.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "AnRo0002",
+      "caption": "Soil erosion or landslide",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20240520Saarhochwasser13.jpg",
+      "commons_title": "File:20240520Saarhochwasser13.jpg"
+    },
+    "OR02:mammal": {
+      "filename": "OR02_mammal.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Tjustorparn",
+      "caption": "Wild mammal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:R%C3%A5bock_i_n%C3%A4rbild.jpg",
+      "commons_title": "File:Råbock i närbild.jpg"
+    },
+    "CM06:drainage_ditch_or_canal": {
+      "filename": "CM06_drainage_ditch_or_canal.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Jorge",
+      "caption": "Drainage ditch or canal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:-thirst-sed-arag%C3%B3n-igerszgz_(7980419958).jpg",
+      "commons_title": "File:-thirst-sed-aragón-igerszgz (7980419958).jpg"
+    }
+  },
+  "LC01": [
+    {
+      "filename": "LC01_conifer.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "W.carter",
+      "caption": "Conifer",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Spruce_forest_at_Holma.jpg",
+      "commons_title": "File:Spruce forest at Holma.jpg"
+    },
+    {
+      "filename": "LC01_broadleaf.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0 de",
+      "artist": "Stefan Polte foto- und grafik-design",
+      "caption": "Broadleaf",
+      "page_url": "https://commons.wikimedia.org/wiki/File:131125_Buchenwald_Sommer_2010_b.jpg",
+      "commons_title": "File:131125 Buchenwald Sommer 2010 b.jpg"
+    },
+    {
+      "filename": "LC01_mixed.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jacek Halicki",
+      "caption": "Mixed",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2017_Las_mieszany_na_stoku_Rudki,_Masyw_%C5%9Anie%C5%BCnika,_Sudety.jpg",
+      "commons_title": "File:2017 Las mieszany na stoku Rudki, Masyw Śnieżnika, Sudety.jpg"
+    }
+  ],
+  "LC02": [
+    {
+      "filename": "LC02_01.jpg",
+      "source": "Rural EU Archive (osv5m_mapillary)",
+      "license": "CC-BY / Open Archive",
+      "artist": "osv5m_mapillary",
+      "caption": "Shrubland, heath, or scrub",
+      "page_url": "",
+      "commons_title": "SIM2_0774"
+    },
+    {
+      "filename": "LC02_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Sten Porse",
+      "caption": "Shrubland, heath, or scrub",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Maquis_and_garrigue_in_Corsica6.jpg",
+      "commons_title": "File:Maquis and garrigue in Corsica6.jpg"
+    },
+    {
+      "filename": "LC02_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Christian Ferrer",
+      "caption": "Shrubland, heath, or scrub",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Rock_and_Cytisus_scoparius_flowers,_Rosis_cf01.jpg",
+      "commons_title": "File:Rock and Cytisus scoparius flowers, Rosis cf01.jpg"
+    }
+  ],
+  "LC03": [
+    {
+      "filename": "LC03_01.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Grassland (use unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0078"
+    },
+    {
+      "filename": "LC03_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Lusi Lindwurm",
+      "caption": "Grassland (use unclear)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Alp18-169_Almwiese.jpg",
+      "commons_title": "File:Alp18-169 Almwiese.jpg"
+    },
+    {
+      "filename": "LC03_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Rhododendrites",
+      "caption": "Grassland (use unclear)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Meadow_in_the_Smoky_Mountains_(41665h).jpg",
+      "commons_title": "File:Meadow in the Smoky Mountains (41665h).jpg"
+    }
+  ],
+  "LC04": [
+    {
+      "filename": "LC04_cut_swaths_or_hay_rows.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "AnRo0002",
+      "caption": "Cut swaths or hay rows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20110926Heuernte_Rheinhausen.jpg",
+      "commons_title": "File:20110926Heuernte Rheinhausen.jpg"
+    },
+    {
+      "filename": "LC04_hay_bales_on_grass.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Matthias Kümpel from Cologne, Germany",
+      "caption": "Hay or silage bales",
+      "page_url": "https://commons.wikimedia.org/wiki/File:(Eifel,_2015)_-_Flickr_-_pluggedmind.jpg",
+      "commons_title": "File:(Eifel, 2015) - Flickr - pluggedmind.jpg"
+    },
+    {
+      "filename": "LC04_grazing_visible.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Ggia",
+      "caption": "Grazing visible",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20101020_Sheep_shepherd_at_Vistonida_lake_Glikoneri_Rhodope_Prefecture_Thrace_Greece.jpg",
+      "commons_title": "File:20101020 Sheep shepherd at Vistonida lake Glikoneri Rhodope Prefecture Thrace Greece.jpg"
+    }
+  ],
+  "LC05": [
+    {
+      "filename": "LC05_standing_crop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Dreamy Pixel",
+      "caption": "Standing crop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Sunset-over-the-wheat-field-featured.jpg",
+      "commons_title": "File:Sunset-over-the-wheat-field-featured.jpg"
+    },
+    {
+      "filename": "LC05_bare_tilled_or_furrows.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Chrisi1964",
+      "caption": "Tilled soil or furrows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Acker_bei_der_Herrenschwaige.jpg",
+      "commons_title": "File:Acker bei der Herrenschwaige.jpg"
+    },
+    {
+      "filename": "LC05_agricultural_plastic_mulch.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hayan Alhasan",
+      "caption": "Agricultural plastic mulch",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Strawberry_field_with_black_plastic_mulching_in_Umm_Haratayn_al-Gharbiyah.jpg",
+      "commons_title": "File:Strawberry field with black plastic mulching in Umm Haratayn al-Gharbiyah.jpg"
+    }
+  ],
+  "LC06": [
+    {
+      "filename": "LC06_vineyard.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "MendozaGuide",
+      "caption": "Vineyard",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Cycling_between_vineyard_rows,_Maipu,_Mendoza.jpg",
+      "commons_title": "File:Cycling between vineyard rows, Maipu, Mendoza.jpg"
+    },
+    {
+      "filename": "LC06_orchard_or_nut_grove.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Kopiersperre",
+      "caption": "Orchard or nut grove",
+      "page_url": "https://commons.wikimedia.org/wiki/File:AL_8971.jpg",
+      "commons_title": "File:AL 8971.jpg"
+    },
+    {
+      "filename": "LC06_other_permanent_crop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "gailhampshire from Cradley, Malvern, U.K",
+      "caption": "Other permanent crop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:...over_Hop_Fields_-_Flickr_-_gailhampshire.jpg",
+      "commons_title": "File:...over Hop Fields - Flickr - gailhampshire.jpg"
+    }
+  ],
+  "LC07": [
+    {
+      "filename": "LC07_cultivated_beds_or_nursery.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "flamenc",
+      "caption": "Cultivated beds or nursery",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Baumschule_mit_Buchen_in_der_Wedeler_Au,_Gemeinde_Schenefeld_(Kreis_Pinneberg).jpg",
+      "commons_title": "File:Baumschule mit Buchen in der Wedeler Au, Gemeinde Schenefeld (Kreis Pinneberg).jpg"
+    },
+    {
+      "filename": "LC07_greenhouse.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Basotxerri",
+      "caption": "Glasshouse / greenhouse",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Huertas_de_Olarizu_03.jpg",
+      "commons_title": "File:Huertas de Olarizu 03.jpg"
+    },
+    {
+      "filename": "LC07_polytunnel.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Kattegattt",
+      "caption": "Polytunnel",
+      "page_url": "https://commons.wikimedia.org/wiki/File:FlockMaster_Polytunnel.jpg",
+      "commons_title": "File:FlockMaster Polytunnel.jpg"
+    }
+  ],
+  "LC08": [
+    {
+      "filename": "LC08_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Captain Galaxy",
+      "caption": "Marsh, bog, or wetland vegetation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Reedbed_growing_on_the_coastal_marsh_of_Severn_Beach_-_February_2026.jpg",
+      "commons_title": "File:Reedbed growing on the coastal marsh of Severn Beach - February 2026.jpg"
+    },
+    {
+      "filename": "LC08_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Sillerkiil",
+      "caption": "Marsh, bog, or wetland vegetation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ujujad_Ohepalu_j%C3%A4rve_k%C3%B5rval_asuvas_laukas_2021._aasta_juulis.jpg",
+      "commons_title": "File:Ujujad Ohepalu järve kõrval asuvas laukas 2021. aasta juulis.jpg"
+    },
+    {
+      "filename": "LC08_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Elke Freese",
+      "caption": "Marsh, bog, or wetland vegetation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:BultSchlenke.jpg",
+      "commons_title": "File:BultSchlenke.jpg"
+    }
+  ],
+  "LC09": [
+    {
+      "filename": "LC09_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "joepyrek from Richmond, Va, USA",
+      "caption": "River, stream, or canal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Georgian_Countryside._Kura_river_near_Tbilis.jpg",
+      "commons_title": "File:Georgian Countryside. Kura river near Tbilis.jpg"
+    },
+    {
+      "filename": "LC09_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Shopstone",
+      "caption": "River, stream, or canal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Stream_flowing_into_diverting_culvert,_Shasta-Trinity_National_Forest_-_5.jpg",
+      "commons_title": "File:Stream flowing into diverting culvert, Shasta-Trinity National Forest - 5.jpg"
+    },
+    {
+      "filename": "LC09_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "michiel1972",
+      "caption": "River, stream, or canal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aquaduct_-_panoramio_-_michiel1972.jpg",
+      "commons_title": "File:Aquaduct - panoramio - michiel1972.jpg"
+    }
+  ],
+  "LC10": [
+    {
+      "filename": "LC10_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Michael Gäbler",
+      "caption": "Lake, pond, or reservoir",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Julian_Alps_with_Prisojnik_and_Razor.jpg",
+      "commons_title": "File:Julian Alps with Prisojnik and Razor.jpg"
+    },
+    {
+      "filename": "LC10_02.jpg",
+      "source": "Rural EU Archive (panoramio)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramio",
+      "caption": "Lake, pond, or reservoir",
+      "page_url": "",
+      "commons_title": "SIM2_0443"
+    },
+    {
+      "filename": "LC10_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Stabheuschrecke",
+      "caption": "Lake, pond, or reservoir",
+      "page_url": "https://commons.wikimedia.org/wiki/File:01050121_Bannsee.jpg",
+      "commons_title": "File:01050121 Bannsee.jpg"
+    }
+  ],
+  "LC11": [
+    {
+      "filename": "LC11_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Vyacheslav Argenberg",
+      "caption": "Sea, coast, or estuary",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Karadag_rocky_coastline,_Crimea.jpg",
+      "commons_title": "File:Karadag rocky coastline, Crimea.jpg"
+    },
+    {
+      "filename": "LC11_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Geyo John",
+      "caption": "Sea, coast, or estuary",
+      "page_url": "https://commons.wikimedia.org/wiki/File:A_journey_through_shannon_river_to_atlantic,kilkee_cliffs_-_panoramio_(2).jpg",
+      "commons_title": "File:A journey through shannon river to atlantic,kilkee cliffs - panoramio (2).jpg"
+    },
+    {
+      "filename": "LC11_03.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Sea, coast, or estuary",
+      "page_url": "",
+      "commons_title": "SIM2_0766"
+    }
+  ],
+  "LC12": [
+    {
+      "filename": "LC12_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Wikimedia Commons",
+      "caption": "Beach or dune",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2004_07_31-L51_ubt.jpeg",
+      "commons_title": "File:2004 07 31-L51 ubt.jpeg"
+    },
+    {
+      "filename": "LC12_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "bongo vongo",
+      "caption": "Beach or dune",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Pebble_Beach,_Sea_and_Sky_(164989113).jpg",
+      "commons_title": "File:Pebble Beach, Sea and Sky (164989113).jpg"
+    },
+    {
+      "filename": "LC12_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Bernt Rostad",
+      "caption": "Beach or dune",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Baltic_sea,_beach_and_dunes.jpg",
+      "commons_title": "File:Baltic sea, beach and dunes.jpg"
+    }
+  ],
+  "LC13": [
+    {
+      "filename": "LC13_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "This Photo was taken by Wolfgang Moroder.  \n\nFeel free to use my photos, but ple",
+      "caption": "Mountain relief or exposed rock",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Barn_on_Mastl%C3%A9_mountain_Gherd%C3%ABina.jpg",
+      "commons_title": "File:Barn on Mastlé mountain Gherdëina.jpg"
+    },
+    {
+      "filename": "LC13_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "per from Norway",
+      "caption": "Mountain relief or exposed rock",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Long_way_down.jpg",
+      "commons_title": "File:Long way down.jpg"
+    },
+    {
+      "filename": "LC13_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Vyacheslav Argenberg",
+      "caption": "Mountain relief or exposed rock",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ergaki,_Peak_Molodezhnyy,_Sayan_Mountains,_Russia.jpg",
+      "commons_title": "File:Ergaki, Peak Molodezhnyy, Sayan Mountains, Russia.jpg"
+    }
+  ],
+  "LC14": [
+    {
+      "filename": "LC14_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Radek Kucharski",
+      "caption": "Snow, ice, or glacier",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Winter_in_Tatry_Mountains_-_Poland.jpg",
+      "commons_title": "File:Winter in Tatry Mountains - Poland.jpg"
+    },
+    {
+      "filename": "LC14_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "This work taken by Bar Harel. If you want to reuse it outside Wikimedia Foundati",
+      "caption": "Snow, ice, or glacier",
+      "page_url": "https://commons.wikimedia.org/wiki/File:A_house_in_rush_of_day.jpg",
+      "commons_title": "File:A house in rush of day.jpg"
+    },
+    {
+      "filename": "LC14_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Ximonic, Simo Räsänen",
+      "caption": "Snow, ice, or glacier",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Glacier_du_Mont_Mallet_(Glacier_du_G%C3%A9ant)_%26_Mont_Blanc,_2010_July.jpg",
+      "commons_title": "File:Glacier du Mont Mallet (Glacier du Géant) & Mont Blanc, 2010 July.jpg"
+    }
+  ],
+  "LC15": [
+    {
+      "filename": "LC15_02.jpg",
+      "source": "Rural EU Archive (gbif_inat)",
+      "license": "CC-BY / Open Archive",
+      "artist": "gbif_inat",
+      "caption": "Exposed soil or sediment",
+      "page_url": "",
+      "commons_title": "SIM2_0700"
+    },
+    {
+      "filename": "LC15_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Mottenpriesterin",
+      "caption": "Exposed soil or sediment",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Eroded_hillside_landscape_with_exposed_clay_strata_near_Villa_de_Leyva,_2026.jpg",
+      "commons_title": "File:Eroded hillside landscape with exposed clay strata near Villa de Leyva, 2026.jpg"
+    },
+    {
+      "filename": "LC15_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "John Samuel",
+      "caption": "Exposed soil or sediment",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Mudflat_of_Mont_Saint-Michel_05.jpg",
+      "commons_title": "File:Mudflat of Mont Saint-Michel 05.jpg"
+    }
+  ],
+  "LC16": [
+    {
+      "filename": "LC16_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Acabashi",
+      "caption": "Garden, allotment, or landscaped grounds",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Cottage_garden_border_at_Boreham,_Essex,_England.jpg",
+      "commons_title": "File:Cottage garden border at Boreham, Essex, England.jpg"
+    },
+    {
+      "filename": "LC16_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Elkawe",
+      "caption": "Garden, allotment, or landscaped grounds",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Altes_Kleingartenhaus.JPG",
+      "commons_title": "File:Altes Kleingartenhaus.JPG"
+    },
+    {
+      "filename": "LC16_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Rcohen2519",
+      "caption": "Garden, allotment, or landscaped grounds",
+      "page_url": "https://commons.wikimedia.org/wiki/File:A_million_tulips-Pic_2.jpg",
+      "commons_title": "File:A million tulips-Pic 2.jpg"
+    }
+  ],
+  "LC17": [
+    {
+      "filename": "LC17_solitary_or_scattered_trees.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Daniel Lu (User:dllu)",
+      "caption": "Solitary or scattered trees",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Oak_tree_Sunol_Regional_Wilderness_California_2023_dllu.jpg",
+      "commons_title": "File:Oak tree Sunol Regional Wilderness California 2023 dllu.jpg"
+    },
+    {
+      "filename": "LC17_roadside_tree_row_or_avenue.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Kotivalo",
+      "caption": "Roadside tree row / avenue",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Tree-lined_road_in_Ikkala,_Lohja.jpg",
+      "commons_title": "File:Tree-lined road in Ikkala, Lohja.jpg"
+    },
+    {
+      "filename": "LC17_extra1.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Marc.vandersmissen",
+      "caption": "Isolated trees, clumps, or roadside tree rows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bomen_in_Spanje.JPG",
+      "commons_title": "File:Bomen in Spanje.JPG"
+    }
+  ],
+  "LC18": [
+    {
+      "filename": "LC18_01.jpg",
+      "source": "Rural EU Archive (panoramio)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramio",
+      "caption": "Water body (type unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0336"
+    },
+    {
+      "filename": "LC18_02.jpg",
+      "source": "Rural EU Archive (flickr)",
+      "license": "CC-BY / Open Archive",
+      "artist": "flickr",
+      "caption": "Water body (type unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0179"
+    },
+    {
+      "filename": "LC18_03.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Water body (type unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0139"
+    }
+  ],
+  "BF01": [
+    {
+      "filename": "BF01_01.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Settlement or building cluster",
+      "page_url": "",
+      "commons_title": "SIM2_0770"
+    },
+    {
+      "filename": "BF01_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Dinksu",
+      "caption": "Settlement or building cluster",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dorben_Kirschbaum2.jpg",
+      "commons_title": "File:Dorben Kirschbaum2.jpg"
+    },
+    {
+      "filename": "BF01_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Josep M. Gracia",
+      "caption": "Settlement or building cluster",
+      "page_url": "https://commons.wikimedia.org/wiki/File:VIC_-_Gozo_village_and_countryside_seen_from_the_Cittadella,_Malta,_2018.jpg",
+      "commons_title": "File:VIC - Gozo village and countryside seen from the Cittadella, Malta, 2018.jpg"
+    }
+  ],
+  "BF02": [
+    {
+      "filename": "BF02_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Dennis G. Jarvis",
+      "caption": "Isolated dwelling or farmstead",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Austria-00950_-_On_the_way_to_Graz_(21225213520).jpg",
+      "commons_title": "File:Austria-00950 - On the way to Graz (21225213520).jpg"
+    },
+    {
+      "filename": "BF02_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Flodur63",
+      "caption": "Isolated dwelling or farmstead",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Altenmarkt_a_d_Alz,_TS_-_Forst_Nr_1_v_S.jpg",
+      "commons_title": "File:Altenmarkt a d Alz, TS - Forst Nr 1 v S.jpg"
+    },
+    {
+      "filename": "BF02_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "René Boncompain",
+      "caption": "Isolated dwelling or farmstead",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Chaleins_01_Corps_de_ferme_en_pis%C3%A9.jpg",
+      "commons_title": "File:Chaleins 01 Corps de ferme en pisé.jpg"
+    }
+  ],
+  "BF03": [
+    {
+      "filename": "BF03_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Boereck",
+      "caption": "Dwelling or residential building",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Newly_developed_single-family_home_in_northern_Germany.jpg",
+      "commons_title": "File:Newly developed single-family home in northern Germany.jpg"
+    },
+    {
+      "filename": "BF03_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Ximonic (Simo Räsänen)",
+      "caption": "Dwelling or residential building",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Residential_at_the_eastern_part_of_%C3%98ksfjorden,_Finnmark,_Norway,_2014_August.jpg",
+      "commons_title": "File:Residential at the eastern part of Øksfjorden, Finnmark, Norway, 2014 August.jpg"
+    },
+    {
+      "filename": "BF03_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "BORNTHISWAYMEDIA",
+      "caption": "Dwelling or residential building",
+      "page_url": "https://commons.wikimedia.org/wiki/File:COTTAGE_%26_CAR_IN_WOODS.jpg",
+      "commons_title": "File:COTTAGE & CAR IN WOODS.jpg"
+    }
+  ],
+  "BF04": [
+    {
+      "filename": "BF04_barn_or_machinery_shed.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Molgreen",
+      "caption": "Barn or machinery shed",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20230901_xl_1509-Schuppen_im_Allg%C3%A4u.jpg",
+      "commons_title": "File:20230901 xl 1509-Schuppen im Allgäu.jpg"
+    },
+    {
+      "filename": "BF04_livestock_housing.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0 at",
+      "artist": "Christoph Waghubinger (Lewenstein)",
+      "caption": "Livestock housing",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ensemble_Schmiedleithen_-_Kuhstall_1.jpg",
+      "commons_title": "File:Ensemble Schmiedleithen - Kuhstall 1.jpg"
+    },
+    {
+      "filename": "BF04_silo_or_slurry_storage.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Nick Smith",
+      "caption": "Silo or slurry tank",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Grain_silos_at_%27Grain_Harvesters%27_-_geograph.org.uk_-_308887.jpg",
+      "commons_title": "File:Grain silos at 'Grain Harvesters' - geograph.org.uk - 308887.jpg"
+    }
+  ],
+  "BF05": [
+    {
+      "filename": "BF05_school_or_childcare.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Dietmar Rabich",
+      "caption": "School or childcare",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Buldern,_Ludgerus-Grundschule_--_2013_--_00390.jpg",
+      "commons_title": "File:Buldern, Ludgerus-Grundschule -- 2013 -- 00390.jpg"
+    },
+    {
+      "filename": "BF05_health_or_pharmacy.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.5",
+      "artist": "Alberto Fernandez Fernandez",
+      "caption": "Health clinic or pharmacy",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Facade-Engel_Apotheke_Vienna.jpg",
+      "commons_title": "File:Facade-Engel Apotheke Vienna.jpg"
+    },
+    {
+      "filename": "BF05_civic_townhall_or_post.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "PantheraLeo1359531",
+      "caption": "Town hall, library, or post",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Rathaus_Trogen_20210825_HOF04771cens.jpg",
+      "commons_title": "File:Rathaus Trogen 20210825 HOF04771cens.jpg"
+    }
+  ],
+  "BF06": [
+    {
+      "filename": "BF06_groceries_or_bakery.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Wilfredo Rodríguez (Wilfredor)",
+      "caption": "Groceries or bakery",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Le_Croquembouche_bakery_at_dusk,_Saint-Roch,_Quebec_City.jpg",
+      "commons_title": "File:Le Croquembouche bakery at dusk, Saint-Roch, Quebec City.jpg"
+    },
+    {
+      "filename": "BF06_cafe_pub_or_restaurant.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Vintage Fan 5678",
+      "caption": "Cafe, pub, or restaurant",
+      "page_url": "https://commons.wikimedia.org/wiki/File:%27The_Swan_Inn%27_Exterior_2.jpg",
+      "commons_title": "File:'The Swan Inn' Exterior 2.jpg"
+    },
+    {
+      "filename": "BF06_farm_shop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Elgaard",
+      "caption": "Farm shop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hofladen_Hardebek.jpg",
+      "commons_title": "File:Hofladen Hardebek.jpg"
+    }
+  ],
+  "BF07": [
+    {
+      "filename": "BF07_unpaved_vehicle_track.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0 de",
+      "artist": "TILMAN KLUGE 21:38, 13. Mai 2008 (CEST)",
+      "caption": "Unpaved vehicle track",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20080509-Mittelstreifen-gruen-b.jpg",
+      "commons_title": "File:20080509-Mittelstreifen-gruen-b.jpg"
+    },
+    {
+      "filename": "BF07_parking.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Parking area",
+      "page_url": "",
+      "commons_title": "SIM2_0068"
+    },
+    {
+      "filename": "BF07_ev_charging.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Julian Herzog (Website)",
+      "caption": "EV charging point",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Car2Go_Charging_Station_Stuttgart_2013_01.jpg",
+      "commons_title": "File:Car2Go Charging Station Stuttgart 2013 01.jpg"
+    }
+  ],
+  "BF08": [
+    {
+      "filename": "BF08_01.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Footway, cycleway, or trail",
+      "page_url": "",
+      "commons_title": "SIM2_0059"
+    },
+    {
+      "filename": "BF08_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Elliott R. Plack",
+      "caption": "Footway, cycleway, or trail",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Otterbein_York_and_Pubped.jpg",
+      "commons_title": "File:Otterbein York and Pubped.jpg"
+    },
+    {
+      "filename": "BF08_03.jpg",
+      "source": "Rural EU Archive (osv5m_mapillary)",
+      "license": "CC-BY / Open Archive",
+      "artist": "osv5m_mapillary",
+      "caption": "Footway, cycleway, or trail",
+      "page_url": "",
+      "commons_title": "SIM2_0108"
+    }
+  ],
+  "BF09": [
+    {
+      "filename": "BF09_rail_track_only.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Wilfredo Rodríguez (Wilfredor)",
+      "caption": "Rail track only",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Railway_tracks_in_Quebec_City_countryside.jpg",
+      "commons_title": "File:Railway tracks in Quebec City countryside.jpg"
+    },
+    {
+      "filename": "BF09_rail_station_or_platform.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "JIP",
+      "caption": "Train station or platform",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Platform_at_Helsinki_Central_railway_station_on_a_January_evening.jpg",
+      "commons_title": "File:Platform at Helsinki Central railway station on a January evening.jpg"
+    },
+    {
+      "filename": "BF09_passenger_ferry_terminal.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Tor-Egil Farestveit",
+      "caption": "Ferry terminal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:MF_Stavangerfjord.jpg",
+      "commons_title": "File:MF Stavangerfjord.jpg"
+    }
+  ],
+  "BF10": [
+    {
+      "filename": "BF10_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "mauldy",
+      "caption": "Bridge, viaduct, or tunnel",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bridge_over_River_Lowther,_Rosgill.jpg",
+      "commons_title": "File:Bridge over River Lowther, Rosgill.jpg"
+    },
+    {
+      "filename": "BF10_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Paul Harrop",
+      "caption": "Bridge, viaduct, or tunnel",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Whitely_Arches_Railway_Viaduct.jpg",
+      "commons_title": "File:Whitely Arches Railway Viaduct.jpg"
+    },
+    {
+      "filename": "BF10_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Photo prise par François Trazzi",
+      "caption": "Bridge, viaduct, or tunnel",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Tunnel_du_mont-blanc_cot%C3%A9_italien.jpg",
+      "commons_title": "File:Tunnel du mont-blanc coté italien.jpg"
+    }
+  ],
+  "BF11a": [
+    {
+      "filename": "BF11a_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Peter O'Connor aka anemoneprojectors",
+      "caption": "Water supply or wastewater works",
+      "page_url": "https://commons.wikimedia.org/wiki/File:GOC_Bengeo_to_Woodhall_Park_183_Tonwell_water_tower_(8109649608).jpg",
+      "commons_title": "File:GOC Bengeo to Woodhall Park 183 Tonwell water tower (8109649608).jpg"
+    },
+    {
+      "filename": "BF11a_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "PS59140",
+      "caption": "Water supply or wastewater works",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%E2%80%99eau_de_Petite-Synthe.jpg",
+      "commons_title": "File:Château d’eau de Petite-Synthe.jpg"
+    },
+    {
+      "filename": "BF11a_02.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Water supply or wastewater works",
+      "page_url": "",
+      "commons_title": "SIM2_0803"
+    }
+  ],
+  "BF11b": [
+    {
+      "filename": "BF11b_power_grid_pylon_or_substation.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Aciarium",
+      "caption": "Power pylon or substation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:DSC04737_APG_Leoben_Substation,_Leoben-Donawitz,_2026-04.jpg",
+      "commons_title": "File:DSC04737 APG Leoben Substation, Leoben-Donawitz, 2026-04.jpg"
+    },
+    {
+      "filename": "BF11b_telecom_mast_or_cabinet.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Threecharlie",
+      "caption": "Telecom mast or cabinet",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Telecom_antenna_(Rovigo).jpg",
+      "commons_title": "File:Telecom antenna (Rovigo).jpg"
+    },
+    {
+      "filename": "BF11b_extra1.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Matthew T Rader",
+      "caption": "Electricity or communications equipment",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Transmission_towers_at_sunset_in_East_Texas.jpg",
+      "commons_title": "File:Transmission towers at sunset in East Texas.jpg"
+    }
+  ],
+  "BF12": [
+    {
+      "filename": "BF12_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Landwirt",
+      "caption": "Industrial, processing, or logistics facility",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Fabrik_Kleutgen_Meier.jpg",
+      "commons_title": "File:Fabrik Kleutgen Meier.jpg"
+    },
+    {
+      "filename": "BF12_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Rwendland",
+      "caption": "Industrial, processing, or logistics facility",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Unipart_Logistics_warehouse,_Cowley,_frontage.jpg",
+      "commons_title": "File:Unipart Logistics warehouse, Cowley, frontage.jpg"
+    },
+    {
+      "filename": "BF12_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Christian A. Schröder (ChristianSchd)",
+      "caption": "Industrial, processing, or logistics facility",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Continental_AG_tire_factory_Mittellandkanal_Stoecken_Hannover_Germany_02.jpg",
+      "commons_title": "File:Continental AG tire factory Mittellandkanal Stoecken Hannover Germany 02.jpg"
+    }
+  ],
+  "BF13": [
+    {
+      "filename": "BF13_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Amos from Tel Aviv, Israel",
+      "caption": "Extraction site or peat workings",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Peat-bog-Ireland.jpg",
+      "commons_title": "File:Peat-bog-Ireland.jpg"
+    },
+    {
+      "filename": "BF13_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "J.Stiegler",
+      "caption": "Extraction site or peat workings",
+      "page_url": "https://commons.wikimedia.org/wiki/File:1.1_Steinbruch._Abbau.jpg",
+      "commons_title": "File:1.1 Steinbruch. Abbau.jpg"
+    },
+    {
+      "filename": "BF13_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "W.carter",
+      "caption": "Extraction site or peat workings",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Sunset_at_old_Rix%C3%B6_quarry_2.jpg",
+      "commons_title": "File:Sunset at old Rixö quarry 2.jpg"
+    }
+  ],
+  "BF14": [
+    {
+      "filename": "BF14_working_port_or_fishing_harbour.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.5 au",
+      "artist": "Gnangarra",
+      "caption": "Working port / fishing harbour",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Fremantle_Fishing_Boat_Harbour_gnangarra_5291.JPG",
+      "commons_title": "File:Fremantle Fishing Boat Harbour gnangarra 5291.JPG"
+    },
+    {
+      "filename": "BF14_recreational_marina.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Norbert Nagel",
+      "caption": "Recreational marina",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Big_Blue_rigid_inflatable_boat_at_Marina_de_Lagos_-_Portugal_-_2015-08-06.jpg",
+      "commons_title": "File:Big Blue rigid inflatable boat at Marina de Lagos - Portugal - 2015-08-06.jpg"
+    },
+    {
+      "filename": "BF14_simple_quay_pier_or_lighthouse.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Gordon Leggett",
+      "caption": "Quay, pier, or lighthouse",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2016-11-13_01_Kjeungskj%C3%A6r_Lighthouse,_S%C3%B8r-Tr%C3%B8ndelag,_Norway.jpg",
+      "commons_title": "File:2016-11-13 01 Kjeungskjær Lighthouse, Sør-Trøndelag, Norway.jpg"
+    }
+  ],
+  "BF15": [
+    {
+      "filename": "BF15_lodging_or_camping.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "W. Bulach",
+      "caption": "Lodging or camping",
+      "page_url": "https://commons.wikimedia.org/wiki/File:00_0097_Dorum_-_Leuchtturm_Obereversand.jpg",
+      "commons_title": "File:00 0097 Dorum - Leuchtturm Obereversand.jpg"
+    },
+    {
+      "filename": "BF15_park_picnic_or_sport.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Elisauer",
+      "caption": "Picnic site, playground, or sport",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aussichtsturm_Lassan_.jpg",
+      "commons_title": "File:Aussichtsturm Lassan .jpg"
+    },
+    {
+      "filename": "BF15_cableway_ski_or_refuge.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Irrelevantish",
+      "caption": "Cableway, ski lift, or refuge",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Kreischberg_panorama.jpg",
+      "commons_title": "File:Kreischberg panorama.jpg"
+    }
+  ],
+  "BF16": [
+    {
+      "filename": "BF16_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hikerbiker",
+      "caption": "Religious or cultural site",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Kerkje_in_de_natuur.jpg",
+      "commons_title": "File:Kerkje in de natuur.jpg"
+    },
+    {
+      "filename": "BF16_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jörg Fuhrmann (Intermerker)",
+      "caption": "Religious or cultural site",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Friedhof_Obersdorf_im_Ennstal_2.jpg",
+      "commons_title": "File:Friedhof Obersdorf im Ennstal 2.jpg"
+    },
+    {
+      "filename": "BF16_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "GabrielleMerk",
+      "caption": "Religious or cultural site",
+      "page_url": "https://commons.wikimedia.org/wiki/File:1010L_Zugersee_Verena_Kapelle.jpg",
+      "commons_title": "File:1010L Zugersee Verena Kapelle.jpg"
+    }
+  ],
+  "BF17": [
+    {
+      "filename": "BF17_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "upload by Adrian Michael",
+      "caption": "Fortification, monument, historic mill, or ruin",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bernegg_Lage.jpg",
+      "commons_title": "File:Bernegg Lage.jpg"
+    },
+    {
+      "filename": "BF17_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "CaptJayRuffins",
+      "caption": "Fortification, monument, historic mill, or ruin",
+      "page_url": "https://commons.wikimedia.org/wiki/File:WaterMill_wheel_20180913.jpg",
+      "commons_title": "File:WaterMill wheel 20180913.jpg"
+    },
+    {
+      "filename": "BF17_03.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Fortification, monument, historic mill, or ruin",
+      "page_url": "",
+      "commons_title": "SIM2_0184"
+    }
+  ],
+  "BF18": [
+    {
+      "filename": "BF18_wind_turbine.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Rolandg",
+      "caption": "Wind turbine",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Callicum_Hills_Wind_Farm.jpg",
+      "commons_title": "File:Callicum Hills Wind Farm.jpg"
+    },
+    {
+      "filename": "BF18_ground_mounted_solar.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Wikideas1",
+      "caption": "Ground-mounted solar",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Solar_panels_on_the_edge_of_farm.jpg",
+      "commons_title": "File:Solar panels on the edge of farm.jpg"
+    },
+    {
+      "filename": "BF18_rooftop_solar.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Jaggery ",
+      "caption": "Rooftop solar",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Roof_solar_panels,_Loughor_-_geograph.org.uk_-_4880229.jpg",
+      "commons_title": "File:Roof solar panels, Loughor - geograph.org.uk - 4880229.jpg"
+    }
+  ],
+  "BF19": [
+    {
+      "filename": "BF19_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Fabian Roudra Baroi",
+      "caption": "Public space, street furniture, or off-site sign",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Wooden_bench_in_G_Ross_Lord_Park_14.jpg",
+      "commons_title": "File:Wooden bench in G Ross Lord Park 14.jpg"
+    },
+    {
+      "filename": "BF19_02.jpg",
+      "source": "Rural EU Archive (gbif_inat)",
+      "license": "CC-BY / Open Archive",
+      "artist": "gbif_inat",
+      "caption": "Public space, street furniture, or off-site sign",
+      "page_url": "",
+      "commons_title": "SIM2_0549"
+    },
+    {
+      "filename": "BF19_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Wolfgang Sauber",
+      "caption": "Public space, street furniture, or off-site sign",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Haslach_-_Marktplatz.jpg",
+      "commons_title": "File:Haslach - Marktplatz.jpg"
+    }
+  ],
+  "BF20": [
+    {
+      "filename": "BF20_02.jpg",
+      "source": "Rural EU Archive (panoramio)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramio",
+      "caption": "Building or structure (use unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0199"
+    },
+    {
+      "filename": "BF20_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Knase",
+      "caption": "Building or structure (use unclear)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2025-Herrenhaus-Burgsittensen.jpg",
+      "commons_title": "File:2025-Herrenhaus-Burgsittensen.jpg"
+    },
+    {
+      "filename": "BF20_03.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Building or structure (use unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0722"
+    }
+  ],
+  "BF21": [
+    {
+      "filename": "BF21_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Dietmar Rabich",
+      "caption": "Fence, gate, or built enclosure",
+      "page_url": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Kirchspiel,_Wiese_in_der_Bauerschaft_B%C3%B6rnste_--_2016_--_1523-9.jpg",
+      "commons_title": "File:Dülmen, Kirchspiel, Wiese in der Bauerschaft Börnste -- 2016 -- 1523-9.jpg"
+    },
+    {
+      "filename": "BF21_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Bongo50",
+      "caption": "Fence, gate, or built enclosure",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Stile_with_a_footpath_arrow_near_Tyttenhanger,_Hertfordshire.jpg",
+      "commons_title": "File:Stile with a footpath arrow near Tyttenhanger, Hertfordshire.jpg"
+    },
+    {
+      "filename": "BF21_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Acabashi",
+      "caption": "Fence, gate, or built enclosure",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Copsale_gate_and_private_road_~_Copsale,_Nuthurst,_West_Sussex,_England.JPG",
+      "commons_title": "File:Copsale gate and private road ~ Copsale, Nuthurst, West Sussex, England.JPG"
+    }
+  ],
+  "AC01": [
+    {
+      "filename": "AC01_crop_work.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Petar Milošević",
+      "caption": "Crop farming work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Tractor_New_Holland_T6.165_plowing_(Zadobrova,_Ljubljana).jpg",
+      "commons_title": "File:Tractor New Holland T6.165 plowing (Zadobrova, Ljubljana).jpg"
+    },
+    {
+      "filename": "AC01_forestry_work.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Bernd Schwabe in Hannover",
+      "caption": "Forestry work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2024-09-05_Holzvollernter_405H_der_HSM_Hohenloher_Spezial-Maschinenbau_GmbH_6.jpg",
+      "commons_title": "File:2024-09-05 Holzvollernter 405H der HSM Hohenloher Spezial-Maschinenbau GmbH 6.jpg"
+    },
+    {
+      "filename": "AC01_fishing_or_aquaculture.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Dr. Karl-Heinz Hochhaus",
+      "caption": "Fishing or aquaculture work",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2013_07_30_Amrum_Dagmar.jpg",
+      "commons_title": "File:2013 07 30 Amrum Dagmar.jpg"
+    }
+  ],
+  "AC02": [
+    {
+      "filename": "AC02_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Wikimedia Commons",
+      "caption": "Livestock grazing or husbandry in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:071001_NRCS_Geary_339_-_Oklahoma_(717006)(NRCS_Photo_Gallery).jpg",
+      "commons_title": "File:071001 NRCS Geary 339 - Oklahoma (717006)(NRCS Photo Gallery).jpg"
+    },
+    {
+      "filename": "AC02_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Arths-at",
+      "caption": "Livestock grazing or husbandry in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aflenz_Almabtrieb.JPG",
+      "commons_title": "File:Aflenz Almabtrieb.JPG"
+    },
+    {
+      "filename": "AC02_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Wikimedia Commons",
+      "caption": "Livestock grazing or husbandry in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2008-05-25_14_48_09_Iceland-%C3%9Eingvellir.jpg",
+      "commons_title": "File:2008-05-25 14 48 09 Iceland-Þingvellir.jpg"
+    }
+  ],
+  "AC06": [
+    {
+      "filename": "AC06_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Wikimedia Commons",
+      "caption": "Vehicle in active traffic",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dominion_Atlantic_Railway_9059_Train_2,_Dayliner,_at_Winsor_Jct.,_Nova_Scotia_on_CN_tracks,_Nova_Scotia_on_September_5,_1970_(22264633259).jpg",
+      "commons_title": "File:Dominion Atlantic Railway 9059 Train 2, Dayliner, at Winsor Jct., Nova Scotia on CN tracks, Nova Scotia on September 5, 1970 (22264633259).jpg"
+    },
+    {
+      "filename": "AC06_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Emma Oruk",
+      "caption": "Vehicle in active traffic",
+      "page_url": "https://commons.wikimedia.org/wiki/File:A_Truck_Driving_along_Mbale_Tirinyi_highway.jpg",
+      "commons_title": "File:A Truck Driving along Mbale Tirinyi highway.jpg"
+    },
+    {
+      "filename": "AC06_03.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Vehicle in active traffic",
+      "page_url": "",
+      "commons_title": "SIM2_0815"
+    }
+  ],
+  "AC07": [
+    {
+      "filename": "AC07_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "holding graz",
+      "caption": "Outdoor sport, cued leisure, or guided visit",
+      "page_url": "https://commons.wikimedia.org/wiki/File:%22Sch%C3%B6ckl-Batman%22_Wolfgang_Hen%C3%B6kl_(12169248065).jpg",
+      "commons_title": "File:\"Schöckl-Batman\" Wolfgang Henökl (12169248065).jpg"
+    },
+    {
+      "filename": "AC07_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "0x010C",
+      "caption": "Outdoor sport, cued leisure, or guided visit",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2015-08_playboating_Durance_09.jpg",
+      "commons_title": "File:2015-08 playboating Durance 09.jpg"
+    },
+    {
+      "filename": "AC07_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "H005",
+      "caption": "Outdoor sport, cued leisure, or guided visit",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Radfahrer_Winterberg.jpg",
+      "commons_title": "File:Radfahrer Winterberg.jpg"
+    }
+  ],
+  "AC09": [
+    {
+      "filename": "AC09_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "DrThneed",
+      "caption": "Sale, service, repair, or craft in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Platform_stalls_Otago_Farmers_Market_13_Dec_2025.jpg",
+      "commons_title": "File:Platform stalls Otago Farmers Market 13 Dec 2025.jpg"
+    },
+    {
+      "filename": "AC09_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 4.0",
+      "artist": "Ralf Lotys (Sicherlich)",
+      "caption": "Sale, service, repair, or craft in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2018-09_Tierparkfest_01.jpg",
+      "commons_title": "File:2018-09 Tierparkfest 01.jpg"
+    },
+    {
+      "filename": "AC09_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Auctor quaerendae",
+      "caption": "Sale, service, repair, or craft in progress",
+      "page_url": "https://commons.wikimedia.org/wiki/File:02025_0230_Early_medieval_potter_at_work.jpg",
+      "commons_title": "File:02025 0230 Early medieval potter at work.jpg"
+    }
+  ],
+  "AC10": [
+    {
+      "filename": "AC10_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Phil Atkin (Flickr username: Ramones Karaoke)",
+      "caption": "Organised public event or gathering",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Elizabeth_Hurley_andNayar.jpg",
+      "commons_title": "File:Elizabeth Hurley andNayar.jpg"
+    },
+    {
+      "filename": "AC10_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Wilfredo Rodríguez (Wilfredor)",
+      "caption": "Organised public event or gathering",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Crowd_at_the_Christmas_market,_Quebec_City.jpg",
+      "commons_title": "File:Crowd at the Christmas market, Quebec City.jpg"
+    },
+    {
+      "filename": "AC10_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Bärbel Miemietz",
+      "caption": "Organised public event or gathering",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2021-02-12_Markt_Stephansplatz_02.JPG",
+      "commons_title": "File:2021-02-12 Markt Stephansplatz 02.JPG"
+    }
+  ],
+  "AC11": [
+    {
+      "filename": "AC11_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Kiddo27",
+      "caption": "Everyday outdoor activity (purpose unclear)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:People_walking_on_Tennessee_Valley_trail_to_the_beach.jpg",
+      "commons_title": "File:People walking on Tennessee Valley trail to the beach.jpg"
+    },
+    {
+      "filename": "AC11_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jules Verne Times Two",
+      "caption": "Everyday outdoor activity (purpose unclear)",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Elderly_man_sitting_on_a_bench,_Avenida_de_Paris,_Lisbon,_Portugal_julesvernex2.jpg",
+      "commons_title": "File:Elderly man sitting on a bench, Avenida de Paris, Lisbon, Portugal julesvernex2.jpg"
+    },
+    {
+      "filename": "AC11_03.jpg",
+      "source": "Rural EU Archive (flickr)",
+      "license": "CC-BY / Open Archive",
+      "artist": "flickr",
+      "caption": "Everyday outdoor activity (purpose unclear)",
+      "page_url": "",
+      "commons_title": "SIM2_0216"
+    }
+  ],
+  "CM01": [
+    {
+      "filename": "CM01_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "MPhernambucq",
+      "caption": "Distinctive vernacular craft or materials",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Street_with_trulli_Alberobello.jpg",
+      "commons_title": "File:Street with trulli Alberobello.jpg"
+    },
+    {
+      "filename": "CM01_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Nol Aders",
+      "caption": "Distinctive vernacular craft or materials",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Casa_Fausta_Capaul_1.jpg",
+      "commons_title": "File:Casa Fausta Capaul 1.jpg"
+    },
+    {
+      "filename": "CM01_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Bernd Schwabe in Hannover",
+      "caption": "Distinctive vernacular craft or materials",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Altenburgstra%C3%9Fe_in_Barsinghausen_Fachwerkh%C3%A4user.jpg",
+      "commons_title": "File:Altenburgstraße in Barsinghausen Fachwerkhäuser.jpg"
+    }
+  ],
+  "CM02": [
+    {
+      "filename": "CM02_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "ralmonline alm",
+      "caption": "Construction or renovation evidence",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Scaffolding_For_Renovation_(8054252206).jpg",
+      "commons_title": "File:Scaffolding For Renovation (8054252206).jpg"
+    },
+    {
+      "filename": "CM02_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "VSchagow",
+      "caption": "Construction or renovation evidence",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20110081801_Rohbau_Aerztliches_Versorgungszentrum_Schuetzenhoehe.jpg",
+      "commons_title": "File:20110081801 Rohbau Aerztliches Versorgungszentrum Schuetzenhoehe.jpg"
+    },
+    {
+      "filename": "CM02_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "VSchagow",
+      "caption": "Construction or renovation evidence",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2022080106_Baustelle_Toepfergasse_2_canon-ixus120is_2011.jpg",
+      "commons_title": "File:2022080106 Baustelle Toepfergasse 2 canon-ixus120is 2011.jpg"
+    }
+  ],
+  "CM03": [
+    {
+      "filename": "CM03_boarding_or_broken_openings.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hannes Grobe",
+      "caption": "Boarded or broken windows",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Barracks-hannover-05_hg.jpg",
+      "commons_title": "File:Barracks-hannover-05 hg.jpg"
+    },
+    {
+      "filename": "CM03_deteriorated_fabric.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Hans G. Oberlack",
+      "caption": "Crumbling wall or facade",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Sterbende_Scheune_Buckow_(K%C3%BCmmernitztal)_2017_NE.jpg",
+      "commons_title": "File:Sterbende Scheune Buckow (Kümmernitztal) 2017 NE.jpg"
+    },
+    {
+      "filename": "CM03_overgrown_structure.jpg",
+      "source": "Rural EU Archive (wikimedia)",
+      "license": "CC-BY / Open Archive",
+      "artist": "wikimedia",
+      "caption": "Overgrown structure",
+      "page_url": "",
+      "commons_title": "SIM2_0787"
+    }
+  ],
+  "CM04": [
+    {
+      "filename": "CM04_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Rémih",
+      "caption": "Major structural damage",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Burned_building_@_Valmeinier_1800.jpg",
+      "commons_title": "File:Burned building @ Valmeinier 1800.jpg"
+    },
+    {
+      "filename": "CM04_02.jpg",
+      "source": "Rural EU Archive (flickr)",
+      "license": "CC-BY / Open Archive",
+      "artist": "flickr",
+      "caption": "Major structural damage",
+      "page_url": "",
+      "commons_title": "SIM2_0776"
+    },
+    {
+      "filename": "CM04_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Miroslav Bekchiv",
+      "caption": "Major structural damage",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Fire-damaged_Asvadurov_House_12.jpg",
+      "commons_title": "File:Fire-damaged Asvadurov House 12.jpg"
+    }
+  ],
+  "CM05": [
+    {
+      "filename": "CM05_dry_stone_or_field_wall.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "JoachimKohler-HB",
+      "caption": "Dry-stone or field wall",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Aran_Islands_-_stone_walls_on_Inishmore,_Co._Galway_(2014).jpg",
+      "commons_title": "File:Aran Islands - stone walls on Inishmore, Co. Galway (2014).jpg"
+    },
+    {
+      "filename": "CM05_field_tree_row_or_agroforestry.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Savannainstitute",
+      "caption": "Field tree row / agroforestry",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Young_three-row_windbreak_in_an_Illinois_field.jpg",
+      "commons_title": "File:Young three-row windbreak in an Illinois field.jpg"
+    },
+    {
+      "filename": "CM05_grass_margin_or_riparian_buffer.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Hugh Venables",
+      "caption": "Field margin / stream buffer",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_field_-_geograph.org.uk_-_949141.jpg",
+      "commons_title": "File:Hedgerow and field - geograph.org.uk - 949141.jpg"
+    }
+  ],
+  "CM06": [
+    {
+      "filename": "CM06_irrigation.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Killarnee",
+      "caption": "Irrigation works",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Center-pivot_irrigation_system_-_2.jpg",
+      "commons_title": "File:Center-pivot irrigation system - 2.jpg"
+    },
+    {
+      "filename": "CM06_dam_weir_or_flood_defence.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "Gunnar.Kaestle",
+      "caption": "Dam, weir, or flood defence",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2023-08-20_Okertalsperre_-_Hebereinlauf.jpg",
+      "commons_title": "File:2023-08-20 Okertalsperre - Hebereinlauf.jpg"
+    },
+    {
+      "filename": "CM06_agricultural_terrace.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Lorenz Poffet",
+      "caption": "Agricultural terrace",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Lavaux_Switzerland.jpg",
+      "commons_title": "File:Lavaux Switzerland.jpg"
+    }
+  ],
+  "CM07": [
+    {
+      "filename": "CM07_conservation_or_wildlife_sign.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Jacek Halicki",
+      "caption": "Conservation / reserve sign",
+      "page_url": "https://commons.wikimedia.org/wiki/File:2016_Natura_2000.jpg",
+      "commons_title": "File:2016 Natura 2000.jpg"
+    },
+    {
+      "filename": "CM07_habitat_structure_or_wildlife_hide.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Editor5807",
+      "caption": "Nest box or wildlife hide",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Alan_Hersey_Nature_Reserve_viewing_area.JPG",
+      "commons_title": "File:Alan Hersey Nature Reserve viewing area.JPG"
+    },
+    {
+      "filename": "CM07_extra1.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Moreau.henri",
+      "caption": "Conservation sign or habitat structure",
+      "page_url": "https://commons.wikimedia.org/wiki/File:438_Plouharnel.jpg",
+      "commons_title": "File:438 Plouharnel.jpg"
+    }
+  ],
+  "CM08": [
+    {
+      "filename": "CM08_dry_bed_or_cracked_soil.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 2.0",
+      "artist": "Werner Wilmes",
+      "caption": "Dry riverbed or cracked soil",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Am_Stausee_Fuensanta_-_52421254900.jpg",
+      "commons_title": "File:Am Stausee Fuensanta - 52421254900.jpg"
+    },
+    {
+      "filename": "CM08_inundation_or_flood_water.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Daniel Case",
+      "caption": "Flood inundation",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Flooded_farmland_after_Tropical_Storm_Lee,_Campbell_Hall,_NY.jpg",
+      "commons_title": "File:Flooded farmland after Tropical Storm Lee, Campbell Hall, NY.jpg"
+    },
+    {
+      "filename": "CM08_fire_charred.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Ray Swi-hymn from Sijhih-Taipei, Taiwan",
+      "caption": "Burned / charred landscape",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20200204_TomarHwy_5953_(49656915293).jpg",
+      "commons_title": "File:20200204 TomarHwy 5953 (49656915293).jpg"
+    }
+  ],
+  "CM09": [
+    {
+      "filename": "CM09_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Acabashi",
+      "caption": "Discarded waste or visible discharge",
+      "page_url": "https://commons.wikimedia.org/wiki/File:River_Ching_footpath_23,_dumped_rubbish,_South_Chingford,_London,_England.jpg",
+      "commons_title": "File:River Ching footpath 23, dumped rubbish, South Chingford, London, England.jpg"
+    },
+    {
+      "filename": "CM09_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Hillebrand Steve, U.S. Fish and Wildlife Service",
+      "caption": "Discarded waste or visible discharge",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Law_enforcement_officer_inspects_tires_that_were_illegally_dumped.jpg",
+      "commons_title": "File:Law enforcement officer inspects tires that were illegally dumped.jpg"
+    },
+    {
+      "filename": "CM09_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Acabashi",
+      "caption": "Discarded waste or visible discharge",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Kelvedon_Hall_Lane_litter_dump_Kelvedon_Hatch_Essex_England.jpg",
+      "commons_title": "File:Kelvedon Hall Lane litter dump Kelvedon Hatch Essex England.jpg"
+    }
+  ],
+  "CM10": [
+    {
+      "filename": "CM10_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Steffen Mokosch",
+      "caption": "Organised waste collection or recycling",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Glass_recycling_containers_Schleifreisen.jpg",
+      "commons_title": "File:Glass recycling containers Schleifreisen.jpg"
+    },
+    {
+      "filename": "CM10_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Albrecht Voß",
+      "caption": "Organised waste collection or recycling",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dresden,_Gottfried-Keller-Stra%C3%9Fe_90,_Wertstoffhof,_17.6.2.40-040360.jpg",
+      "commons_title": "File:Dresden, Gottfried-Keller-Straße 90, Wertstoffhof, 17.6.2.40-040360.jpg"
+    },
+    {
+      "filename": "CM10_03.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "Open Archive",
+      "artist": "panoramax",
+      "caption": "Organised waste collection or recycling",
+      "page_url": "",
+      "commons_title": "SIM2_0255"
+    }
+  ],
+  "CM11": [
+    {
+      "filename": "CM11_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Iftysphere",
+      "caption": "Harvested timber or cut woodland",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Stacked_cut_timber_logs_in_Kaptaimukh_Forest_Beat,_Karnafully_Range,_Bangladesh.jpg",
+      "commons_title": "File:Stacked cut timber logs in Kaptaimukh Forest Beat, Karnafully Range, Bangladesh.jpg"
+    },
+    {
+      "filename": "CM11_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Photo by TJ Watt",
+      "caption": "Harvested timber or cut woodland",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bugaboo_Creek_Clearcut.jpg",
+      "commons_title": "File:Bugaboo Creek Clearcut.jpg"
+    },
+    {
+      "filename": "CM11_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Radomianin",
+      "caption": "Harvested timber or cut woodland",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Pine_log_cross-sections,_Teutendorf,_2016-09-17.jpg",
+      "commons_title": "File:Pine log cross-sections, Teutendorf, 2016-09-17.jpg"
+    }
+  ],
+  "OR01": [
+    {
+      "filename": "OR01_01.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC0",
+      "artist": "AnRo0002",
+      "caption": "Prominent plant, fungus, or lichen",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20180528Papaver_rhoeas3.jpg",
+      "commons_title": "File:20180528Papaver rhoeas3.jpg"
+    },
+    {
+      "filename": "OR01_03.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Tocekas",
+      "caption": "Prominent plant, fungus, or lichen",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Boletus_edulis1.jpg",
+      "commons_title": "File:Boletus edulis1.jpg"
+    },
+    {
+      "filename": "OR01_02.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Bureau of Land Management",
+      "caption": "Prominent plant, fungus, or lichen",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Diamond_Craters_8_(6993604944).jpg",
+      "commons_title": "File:Diamond Craters 8 (6993604944).jpg"
+    }
+  ],
+  "OR02": [
+    {
+      "filename": "OR02_bird.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "JJ Harrison (https://www.jjharrison.com.au/)",
+      "caption": "Wild bird",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ardea_cinerea_-_Pak_Thale.jpg",
+      "commons_title": "File:Ardea cinerea - Pak Thale.jpg"
+    },
+    {
+      "filename": "OR02_invertebrate_herp_or_other.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "artist": "Charles J. Sharp",
+      "caption": "Insect, reptile, or amphibian",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Peacock_butterfly_(Aglais_io)_2.jpg",
+      "commons_title": "File:Peacock butterfly (Aglais io) 2.jpg"
+    },
+    {
+      "filename": "OR02_mammal.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Tjustorparn",
+      "caption": "Wild mammal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:R%C3%A5bock_i_n%C3%A4rbild.jpg",
+      "commons_title": "File:Råbock i närbild.jpg"
+    }
+  ],
+  "OR03a": [
+    {
+      "filename": "OR03a_cattle.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "Martin Abegglen",
+      "caption": "Cattle",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Dairy_cows_on_pasture_in_Ireland.jpg",
+      "commons_title": "File:Dairy cows on pasture in Ireland.jpg"
+    },
+    {
+      "filename": "OR03a_sheep_or_goats.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Ggpen",
+      "caption": "Sheep or goats",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Goats_At_Morning_Pasture_Le_Puy_En_Velay_(242445935).jpeg",
+      "commons_title": "File:Goats At Morning Pasture Le Puy En Velay (242445935).jpeg"
+    },
+    {
+      "filename": "OR03a_other_livestock.jpg",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "artist": "Pieter K",
+      "caption": "Other livestock",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bottel_1990_circa_2.jpg",
+      "commons_title": "File:Bottel 1990 circa 2.jpg"
+    }
+  ],
+  "OR03b": [
+    {
+      "filename": "OR03b_companion_or_riding_cued.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Sardaka",
+      "caption": "Pet or riding animal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:(1)Walking_the_dog.jpg",
+      "commons_title": "File:(1)Walking the dog.jpg"
+    },
+    {
+      "filename": "OR03b_role_unclear.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "George Evans",
+      "caption": "Role unclear",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Horses_in_field_-_geograph.org.uk_-_389014.jpg",
+      "commons_title": "File:Horses in field - geograph.org.uk - 389014.jpg"
+    },
+    {
+      "filename": "OR03b_extra1.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+      "caption": "Companion, riding, or unclear domestic animal",
+      "page_url": "https://commons.wikimedia.org/wiki/File:10_Iceland_tourism_-_Icelandic_horses_ride_in_Iceland,_horseback_riding_tourists.jpg",
+      "commons_title": "File:10 Iceland tourism - Icelandic horses ride in Iceland, horseback riding tourists.jpg"
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+// Workspace tab switching, progress readout, image loading, and class-jump navigation
+
+import { setAutoSaveIndicator } from "/static/autosave.js";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  populateFormFromSource,
+  resetEmptyWorkspace,
+} from "/static/drafts.js";
+import { getTabOrder } from "/static/taxonomy_ui.js";
+import { STAGE0_LABELS } from "/static/theme.js";
+import { syncUrlState } from "/static/url_state.js";
+
+export function getEnabledTabOrder(state) {
+  return getTabOrder(state).filter((k) => !document.getElementById(`tab-${k}`)?.disabled);
+}
+
+export function selectTab(state, els, tabKey, shouldScrollTab = true) {
+  const key = String(tabKey);
+  const targetTabBtn = document.getElementById(`tab-${key}`);
+  if (!document.getElementById(`panel-${key}`) || targetTabBtn?.disabled) return;
+  state.activeTab = key;
+  if (state.visitedTabs) {
+    if (key === "all") {
+      (state.taxonomy?.axes || []).forEach((_, idx) => state.visitedTabs.add(String(idx)));
+    } else {
+      state.visitedTabs.add(key);
+    }
+  }
+  for (const tab of els.axisTablist.querySelectorAll(".axis-tab")) {
+    const isActive = tab.dataset.axisIdx === key;
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.tabIndex = isActive ? 0 : -1;
+    if (tab.dataset.axisIdx !== "all" && tab.dataset.axisIdx !== "summary") {
+      tab.classList.toggle("is-visited", Boolean(state.visitedTabs?.has(tab.dataset.axisIdx)));
+    }
+    const panel = document.getElementById(`panel-${tab.dataset.axisIdx}`);
+    if (panel) panel.hidden = isActive ? false : "until-found";
+    if (isActive && shouldScrollTab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  els.layer1ScrollArea.scrollTop = 0;
+  const order = getEnabledTabOrder(state);
+  const pos = order.indexOf(key);
+  els.prevAxisBtn.disabled = key !== "all" && pos <= 0;
+  els.nextAxisBtn.disabled = order.length === 0 || key === order[order.length - 1];
+  syncUrlState(state);
+}
+
+export function updateProgressUI(state, els) {
+  const total = state.images.length;
+  if (state.tutorialMode) {
+    const pos = Math.min(total, state.currentIndex + 1);
+    els.progressBar.max = Math.max(total, 1);
+    els.progressBar.value = pos;
+    els.progressBar.textContent = `${pos} / ${total}`;
+    els.savedStats.textContent = `Example ${pos} / ${total}`;
+    els.positionLabel.textContent = `Tutorial #${pos} / ${total}`;
+    return;
+  }
+  const doneCount = Object.values(state.savedByImageId).filter((a) => a?.status === "submitted").length;
+  const pct = ((100 * doneCount) / Math.max(total, 1)).toFixed(1);
+  els.progressBar.max = Math.max(total, 1);
+  els.progressBar.value = doneCount;
+  els.progressBar.textContent = `${pct}%`;
+  els.savedStats.textContent = `${doneCount.toLocaleString()} / ${total.toLocaleString()} (${pct}%)`;
+  els.positionLabel.textContent =
+    state.filtered.length === 0 ? "0 in filter" : `#${state.currentIndex + 1} / ${state.filtered.length.toLocaleString()}`;
+}
+
+export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyViews) {
+  const { state, els } = ctx;
+  const meta = state.labelIndex.get(code);
+  if (!meta) return;
+  if (els.rulesDialog.open) els.rulesDialog.close();
+  if (state.exclusiveFallbackCodes?.has(code)) {
+    selectTab(state, els, "summary");
+    els.qa00FooterBtn?.focus();
+    return;
+  }
+  if (document.getElementById(`tab-${meta._axisIdx}`)?.disabled) {
+    ctx.toast.show("Switch Scene & View to an outdoor scene to view Layer 1 feature cards.", "ok");
+    return;
+  }
+  if (els.taxonomySearch.value.trim()) els.taxonomySearch.value = "";
+  if (expandIfSubtypes && state.selected.has(code) && meta.subtypes?.length) {
+    state.expandedCardCode = code;
+  }
+  selectTab(state, els, String(meta._axisIdx));
+  refreshTaxonomyViews(ctx);
+  window.requestAnimationFrame(() => {
+    const panel = document.getElementById(`panel-${meta._axisIdx}`);
+    const card = panel?.querySelector(`[data-card-code="${CSS.escape(code)}"]`);
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.remove("is-jump-highlight");
+      void card.offsetWidth;
+      card.classList.add("is-jump-highlight");
+      window.setTimeout(() => card.classList.remove("is-jump-highlight"), 1900);
+    }
+  });
+}
+
+function isDraftApplicable(draft, saved) {
+  if (!draft) return false;
+  if (!saved) return true;
+  if (typeof draft.base_revision === "number") return draft.base_revision >= saved.revision;
+  const draftMs = Date.parse(draft.draft_saved_at || "");
+  const savedMs = Date.parse(saved.updated_at || "");
+  return Number.isNaN(savedMs) || (!Number.isNaN(draftMs) && draftMs >= savedMs);
+}
+
+function renderViewerHeaderAndImage(ctx, item, saved) {
+  const { state, els, toast, crossRefs } = ctx;
+  const isTutorial = Boolean(state.tutorialMode);
+  els.blindIdBadge.textContent = item.blind_id;
+  if (isTutorial) {
+    els.savedBadge.textContent = `Example ${state.currentIndex + 1} of ${state.filtered.length}`;
+    els.savedBadge.className = "badge badge-accent";
+    els.tutorialItemTitle.textContent = `${item.blind_id}: ${item.title}`;
+    crossRefs.renderRichText(els.tutorialRationale, item.rationale || "", null);
+  } else if (saved?.status === "submitted") {
+    const gateLabel = STAGE0_LABELS[saved.stage0_usability] || saved.stage0_usability;
+    els.savedBadge.textContent = `Confirmed (${gateLabel})`;
+    els.savedBadge.className = "badge badge-ok";
+  } else if (saved) {
+    els.savedBadge.textContent = "Draft (unconfirmed)";
+    els.savedBadge.className = "badge badge-accent";
+  } else {
+    els.savedBadge.textContent = "Unlabeled";
+    els.savedBadge.className = "badge badge-muted";
+  }
+
+  els.activePhoto.onerror = () => {
+    if (state.filtered[state.currentIndex]?.image_id === item.image_id) {
+      toast.show(`Image ${item.blind_id} failed to load. Check server connection and retry.`, "err");
+    }
+  };
+  els.activePhoto.src = item.url;
+  els.activePhoto.alt = `Rural European scene ${item.blind_id}`;
+  document.title = isTutorial
+    ? `Tutorial ${item.blind_id} - Rural EU Labeler`
+    : `${item.blind_id} - ${state.campaign.name}`;
+  els.prevBtn.disabled = state.currentIndex <= 0;
+  els.nextBtn.disabled = state.currentIndex >= state.filtered.length - 1;
+  els.zoomBtn.disabled = false;
+  els.activePhotoBtn.disabled = false;
+  els.saveStayBtn.disabled = isTutorial;
+  els.saveNextBtn.disabled = isTutorial;
+}
+
+export function loadCurrentImage(ctx, initialTab, hooks) {
+  const { state, els, toast } = ctx;
+  ctx.autoSave.cancel();
+  updateProgressUI(state, els);
+  if (state.filtered.length === 0) {
+    setAutoSaveIndicator(els, "Auto-save on", "muted");
+    resetEmptyWorkspace(state, els, () => hooks.refreshTaxonomyViews());
+    syncUrlState(state);
+    return;
+  }
+
+  const item = state.filtered[state.currentIndex];
+  const isTutorial = Boolean(state.tutorialMode);
+  if (els.layer1ScrollArea) els.layer1ScrollArea.inert = false;
+  if (els.axisTablist) els.axisTablist.inert = false;
+  if (els.resetBtn) els.resetBtn.disabled = isTutorial;
+  const saved = isTutorial ? item.annotation : state.savedByImageId[item.image_id];
+  const draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);
+  const useDraft = !isTutorial && isDraftApplicable(draft, saved);
+  if (draft && !useDraft && state.session) clearLocalDraft(state.session.session_id, item.image_id);
+
+  renderViewerHeaderAndImage(ctx, item, saved);
+  populateFormFromSource(state, els, useDraft ? draft : saved);
+  if (els.historicArchival) els.historicArchival.disabled = isTutorial;
+  if (els.flagUncertain) els.flagUncertain.disabled = isTutorial;
+  if (els.unmappedFeature) els.unmappedFeature.disabled = isTutorial;
+  if (els.notesInput) els.notesInput.disabled = isTutorial;
+
+  state.visitedTabs = new Set(["stage0"]);
+  state.omissionNudgeDismissedFor = null;
+  state.imageOpenedAt = Date.now();
+  state.dirty = useDraft;
+  state.clearedNotSaved = false;
+  state.pendingRequestId = useDraft ? draft.client_request_id || null : null;
+
+  hooks.applyStage0Locking();
+  const defaultTutorialTab = state.nonOutdoorGates.has(saved?.stage0_usability) ? "stage0" : "summary";
+  const desiredTab =
+    initialTab && document.getElementById(`panel-${initialTab}`)
+      ? initialTab
+      : isTutorial
+        ? defaultTutorialTab
+        : "stage0";
+  const safeTab = document.getElementById(`tab-${desiredTab}`)?.disabled ? "stage0" : desiredTab;
+  selectTab(state, els, safeTab, false);
+
+  const nextItem = state.filtered[state.currentIndex + 1];
+  if (nextItem) {
+    const preload = new Image();
+    preload.src = nextItem.url;
+  }
+  if (isTutorial) {
+    setAutoSaveIndicator(els, "Read-only tutorial", "muted");
+  } else if (useDraft) {
+    setAutoSaveIndicator(els, "Restored draft", "err");
+    toast.show("Restored unsaved offline draft for this image. Click Confirm to finalize.", "err", () =>
+      hooks.saveAnnotation({ advanceNext: false, isAuto: false })
+    );
+  } else {
+    const pillLabel =
+      saved?.status === "submitted"
+        ? "Auto-save on (confirmed)"
+        : saved
+          ? "Draft saved (click Confirm)"
+          : "Auto-save on";
+    setAutoSaveIndicator(els, pillLabel, saved?.status === "submitted" ? "ok" : "muted");
+  }
+}

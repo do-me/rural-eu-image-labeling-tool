@@ -12,12 +12,17 @@
 <body class="page-scroll">
   <a href="#main-workspace" class="skip-link visually-hidden">Skip to annotation workspace</a>
 
+  <div id="toastRegion" class="toast-region" role="region" aria-label="Notifications" popover="manual"></div>
+  <div id="toastLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <div id="classHovercard" class="class-hovercard" role="tooltip" popover="manual" hidden></div>
+
   <section id="entryView" class="entry-shell" aria-labelledby="entryHeading">
     <div class="entry-topbar">
       <div class="brand-group">
         <span class="version-pill">Rural EU Labeler</span>
       </div>
       <div class="header-controls">
+        <button id="entryTutorialTopBtn" type="button" class="btn btn-sm btn-secondary">Tutorial (20 examples)</button>
         <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
           <span class="theme-opt-dark">Dark mode</span>
           <span class="theme-opt-light">Light mode</span>
@@ -33,7 +38,7 @@
           <p class="entry-lead">Enter your name to begin. Every saved label is stored permanently and never overwritten.</p>
         </div>
 
-        <div id="entryError" class="status-banner is-err" role="alert" hidden></div>
+        <div id="entryError" class="inline-alert is-err" role="alert" hidden></div>
 
         <form id="entryForm" class="entry-form" action="/api/sessions/lookup" method="POST" aria-labelledby="entryHeading" novalidate>
           <div class="field-group">
@@ -86,11 +91,16 @@
           <button id="entrySubmitBtn" type="submit" class="btn btn-primary">Continue</button>
         </form>
 
+        <div class="entry-tutorial-box">
+          <p class="field-hint">New to this taxonomy? Explore 20 pre-labeled European rural examples in read-only Tutorial mode first.</p>
+          <button id="entryTutorialBtn" type="button" class="btn btn-secondary">Open Tutorial (20 examples)</button>
+        </div>
+
         <div id="returnPromptBox" class="return-box" hidden>
           <h2>Do you want to continue where you left off?</h2>
           <p id="returnPromptSummary"></p>
           <p class="field-hint">
-            Starting fresh opens a new attempt with a newly allocated batch (releasing any unfinished leases from your prior attempt while keeping all saved labels archived and untouched).
+            Starting fresh opens a new attempt with a newly allocated batch (releasing unfinished leases from your prior attempt while keeping all saved labels archived).
           </p>
           <div class="field-group">
             <label for="freshQuotaInput">Batch size if starting fresh</label>
@@ -133,7 +143,7 @@
         </div>
 
         <div class="header-controls">
-          <div class="control-chip">
+          <div id="queueFilterChip" class="control-chip">
             <label for="statusFilter">Queue</label>
             <select id="statusFilter" name="status_filter">
               <option value="all">All</option>
@@ -142,6 +152,7 @@
             </select>
           </div>
 
+          <button id="tutorialToggleBtn" type="button" class="btn btn-sm btn-secondary">Tutorial</button>
           <button type="button" class="btn btn-sm btn-secondary js-theme-toggle" title="Switch light or dark theme">
             <span class="theme-opt-dark">Dark mode</span>
             <span class="theme-opt-light">Light mode</span>
@@ -155,31 +166,44 @@
       </div>
     </header>
 
+    <div id="tutorialBanner" class="tutorial-banner" hidden>
+      <div class="tutorial-banner-main">
+        <div class="tutorial-banner-head">
+          <span class="badge badge-accent">Read-only Tutorial</span>
+          <strong id="tutorialItemTitle"></strong>
+        </div>
+        <p id="tutorialRationale" class="tutorial-rationale"></p>
+      </div>
+      <button id="exitTutorialBtn" type="button" class="btn btn-sm btn-primary">Exit tutorial</button>
+    </div>
+
     <main id="main-workspace" class="studio-grid" tabindex="-1">
       <section class="left-pane" aria-labelledby="viewer-heading">
         <div class="viewer-bar">
-          <div class="badges-row">
+          <div class="viewer-id-group">
             <h2 id="viewer-heading" class="visually-hidden">Photograph viewer</h2>
-            <span id="blindIdBadge" class="badge badge-mono badge-strong">-</span>
+            <span class="viewer-id-label">ID: <strong id="blindIdBadge">-</strong></span>
             <span id="savedBadge" class="badge badge-muted">Unlabeled</span>
           </div>
 
           <div class="viewer-actions">
-            <div class="jump-inline">
-              <label for="jumpInput" class="visually-hidden">Jump to image ID</label>
-              <input
-                id="jumpInput"
-                type="text"
-                placeholder="Jump ID"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-              >
-              <button id="jumpBtn" type="button" class="btn btn-sm btn-secondary">Go</button>
-            </div>
-            <button id="prevBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Previous image">Prev</button>
-            <button id="nextBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Next image">Next</button>
-            <button id="zoomBtn" type="button" class="btn btn-sm btn-secondary">Zoom</button>
+            <button id="prevBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Previous image" title="Previous image (Alt+Left)">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.5 4.5L7 10l5.5 5.5"/>
+              </svg>
+            </button>
+            <button id="nextBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Next image" title="Next image (Alt+Right)">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7.5 4.5L13 10l-5.5 5.5"/>
+              </svg>
+            </button>
+            <button id="zoomBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom and pan photograph" title="Zoom and pan photograph">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5"/>
+                <path d="M13.2 13.2L17 17"/>
+                <path d="M9 6.5v5M6.5 9h5"/>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -189,7 +213,7 @@
             type="button"
             class="photo-frame-btn"
             aria-label="Inspect full photograph with zoom"
-            title="Click to inspect with zoom"
+            title="Click to inspect with zoom and pan"
           >
             <img
               id="activePhoto"
@@ -198,46 +222,31 @@
             >
           </button>
           <figcaption class="photo-note">
-            Code only what is visible in the photo. Click the image to zoom and pan.
+            Code only what is clearly visible in this photograph. Click the image to zoom and pan.
           </figcaption>
         </figure>
-
-        <div class="stage0-strip">
-          <fieldset class="compact-fieldset" id="usabilityFieldset">
-            <legend>Stage 0A: Usability gate <span class="req-star" aria-hidden="true">*</span></legend>
-            <div id="usabilityOptions" class="pill-grid"></div>
-          </fieldset>
-
-          <fieldset class="compact-fieldset" id="viewpointFieldset">
-            <legend>Stage 0B: Camera viewpoint <span id="viewpointReqStar" class="req-star" aria-hidden="true">*</span></legend>
-            <div id="viewpointOptions" class="pill-grid"></div>
-          </fieldset>
-        </div>
-
-        <section class="selected-tray" aria-labelledby="selected-heading">
-          <div class="tray-head">
-            <h2 id="selected-heading">Selected features (dominant and certainty)</h2>
-            <div class="tray-head-right">
-              <span id="selectedCountBadge" class="badge badge-mono badge-accent">0 selected</span>
-              <span class="dominant-none-inline">
-                <input type="radio" id="dominant_none" name="dominant_code" value="" form="annotationForm">
-                <label for="dominant_none">No single dominant</label>
-              </span>
-            </div>
-          </div>
-          <div id="selectedList" class="selected-chips">
-            <p class="empty-note">Check visible features across the axes on the right.</p>
-          </div>
-        </section>
       </section>
+
+      <div
+        id="panelSplitter"
+        class="panel-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize photograph and annotation panels"
+        aria-valuenow="42"
+        aria-valuemin="24"
+        aria-valuemax="68"
+        tabindex="0"
+        title="Drag to resize panels (double-click to reset)"
+      ></div>
 
       <form id="annotationForm" class="right-pane" action="/api/annotations" method="POST" aria-labelledby="layer1-heading" novalidate>
         <div class="right-header">
           <div class="right-title-row">
             <div>
-              <h2 id="layer1-heading">Layer 1: Visible features</h2>
+              <h2 id="layer1-heading">Annotation workspace</h2>
               <p class="axis-overview-line">
-                <span id="axesSummaryText">0 axes coded, 0 classes selected</span>
+                <span id="axesSummaryText">Select Scene &amp; View, then review the 5 feature axes</span>
                 <span id="autosavePill" class="badge badge-muted" role="status" aria-live="polite">Auto-save on</span>
               </p>
             </div>
@@ -264,12 +273,11 @@
           </div>
 
           <div class="tablist-wrap" id="axisTablistWrap">
-            <div id="axisTablist" class="axis-tablist" role="tablist" aria-label="Taxonomy axes"></div>
+            <div id="axisTablist" class="axis-tablist" role="tablist" aria-label="Annotation steps and feature axes"></div>
           </div>
 
-          <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
           <div id="closeupLockNotice" class="info-callout" hidden>
-            <strong>Restricted foreground mode:</strong> Only foreground or organism classes allowed by this gate remain active.
+            <strong>Restricted close-up mode:</strong> Only foreground and organism classes allowed for close-ups remain active.
           </div>
         </div>
 
@@ -278,29 +286,12 @@
         </div>
 
         <div class="studio-footer">
-          <div class="footer-meta-inputs">
-            <div class="flag-inline">
-              <input type="checkbox" id="historicArchival" name="historic_or_archival_photo">
-              <label for="historicArchival" title="Check on 19th/20th-century archival prints or vintage B&amp;W scans">Historic / archival</label>
-            </div>
-            <div class="flag-inline">
-              <input type="checkbox" id="flagUncertain" name="flagged_uncertain">
-              <label for="flagUncertain">Flag borderline</label>
-            </div>
-            <div class="flag-inline">
-              <input type="checkbox" id="unmappedFeature" name="unmapped_feature">
-              <label for="unmappedFeature">Unmapped feature</label>
-            </div>
-            <label for="notesInput" class="visually-hidden">Optional visual note</label>
-            <input id="notesInput" name="notes" type="text" maxlength="600" placeholder="Optional note...">
+          <div class="footer-nav-buttons">
+            <button id="prevAxisBtn" type="button" class="btn btn-sm btn-secondary">Prev tab</button>
+            <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary">Next tab</button>
           </div>
 
           <div class="footer-buttons">
-            <button id="qa00FooterBtn" type="button" class="btn btn-sm btn-ghost qa00-btn" aria-pressed="false" title="Use only after reviewing all five axes if a usable outdoor scene matches zero Layer 1 features">No matching feature (QA00)</button>
-            <span class="v-divider" aria-hidden="true"></span>
-            <button id="prevAxisBtn" type="button" class="btn btn-sm btn-ghost">Prev axis</button>
-            <button id="nextAxisBtn" type="button" class="btn btn-sm btn-secondary">Next axis</button>
-            <span class="v-divider" aria-hidden="true"></span>
             <button id="resetBtn" type="button" class="btn btn-sm btn-ghost">Reset</button>
             <button id="saveStayBtn" type="button" class="btn btn-secondary">Confirm</button>
             <button id="saveNextBtn" type="button" class="btn btn-primary">Confirm &amp; Next</button>
@@ -321,7 +312,7 @@
       </form>
     </div>
     <div class="modal-body settings-body">
-      <div id="settingsStatus" class="status-banner" role="status" aria-live="polite" hidden></div>
+      <div id="settingsStatus" class="inline-alert" role="status" aria-live="polite" hidden></div>
 
       <div class="settings-metrics">
         <div class="settings-metric">
@@ -376,55 +367,15 @@
     </div>
   </dialog>
 
-  <dialog id="exemplarDialog" class="modal-dialog exemplar-dialog" closedby="any" aria-labelledby="exemplarDialogTitle">
-    <div class="modal-header">
-      <div>
-        <h1 id="exemplarDialogTitle">Reference examples</h1>
-        <p id="exemplarDialogSub" class="modal-sub"></p>
-      </div>
-      <form method="dialog">
-        <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
-      </form>
-    </div>
-    <div class="modal-body">
-      <p id="exemplarDefinition" class="exemplar-def"></p>
-      <div id="exemplarGallery" class="exemplar-gallery"></div>
-      <p class="exemplar-footnote">
-        Reference photos illustrate visual cues across different regions and camera platforms.
-      </p>
-    </div>
-  </dialog>
-
   <dialog id="rulesDialog" class="modal-dialog" closedby="any" aria-labelledby="rulesDialogTitle">
     <div class="modal-header">
-      <h1 id="rulesDialogTitle">Disambiguation Rules and CM01 Regional Anchors</h1>
+      <h1 id="rulesDialogTitle">Annotation &amp; Disambiguation Rules</h1>
       <form method="dialog">
         <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
       </form>
     </div>
     <div class="modal-body">
-      <h2>Disambiguation Rules</h2>
       <ol id="rulesList" class="rules-list"></ol>
-      <h2>CM01 Regional Vernacular Anchors (6 Macro-Regions)</h2>
-      <div class="table-wrap">
-        <table>
-          <caption>Apply CM01 consistently across all European regions (exclude generic post-1960 concrete or metal prefab).</caption>
-          <thead>
-            <tr>
-              <th scope="col">European Macro-Region</th>
-              <th scope="col">Canonical CM01 Visual Anchors (co-code BF03 / BF04 / BF10 + CM01)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Western / Central</th><td>Half-timbered (Fachwerk / colombage), stone-and-slate cottages, brick courtyard farms (Vierseithof), windmills, stone arch bridges.</td></tr>
-            <tr><th scope="row">Alpine &amp; Carpathian</th><td>Timber-clad alpine chalets with overhanging eaves, wooden mountain hay barns (Stadel), carved wooden Carpathian gateways and cottages.</td></tr>
-            <tr><th scope="row">Mediterranean &amp; Iberian</th><td>Whitewashed lime-plaster villages, terracotta barrel-tile roofs, dry-stone trulli/bories/masias/cortijos, traditional stone mills.</td></tr>
-            <tr><th scope="row">Atlantic / British &amp; Irish</th><td>Exposed granite or slate farmhouses, thatched cottages, lime-washed crofts, historic stone viaducts and packhorse bridges.</td></tr>
-            <tr><th scope="row">Nordic &amp; Baltic</th><td>Traditional red or ochre painted timber farmsteads (Falu rodfarg), turf-roofed cottages, historic timber boathouses (rorbuer), log granaries.</td></tr>
-            <tr><th scope="row">Eastern &amp; Balkan</th><td>Traditional painted-plaster village houses with decorative shutters and wooden porches, log cottages (izba/chata), stone bridges, watermills.</td></tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   </dialog>
 
@@ -432,9 +383,17 @@
     <div class="modal-header">
       <h1 id="lightboxTitle">Inspect image</h1>
       <div class="zoom-controls">
-        <button id="zoomOutBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Zoom out">-</button>
+        <button id="zoomOutBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom out" title="Zoom out (-)">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 10h10"/>
+          </svg>
+        </button>
         <span id="zoomReadout" class="zoom-readout" aria-live="polite">100%</span>
-        <button id="zoomInBtn" type="button" class="btn btn-sm btn-secondary" aria-label="Zoom in">+</button>
+        <button id="zoomInBtn" type="button" class="btn btn-icon btn-secondary" aria-label="Zoom in" title="Zoom in (+)">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 5v10M5 10h10"/>
+          </svg>
+        </button>
         <button id="zoomResetBtn" type="button" class="btn btn-sm btn-secondary">Reset</button>
         <form method="dialog">
           <button type="submit" class="btn btn-sm btn-secondary" autofocus>Close</button>
@@ -442,7 +401,7 @@
       </div>
     </div>
     <div id="zoomViewport" class="zoom-viewport" tabindex="0" aria-label="Zoomable image viewport">
-      <img id="lightboxImg" alt="Zoomable rural photograph for detailed inspection" draggable="false">
+      <img id="lightboxImg" alt="Zoomable photograph for detailed inspection" draggable="false">
     </div>
     <div class="zoom-hint">
       Scroll mouse wheel or use + / - to zoom (100% to 500%). Drag to pan when zoomed in. Double-click to toggle zoom.

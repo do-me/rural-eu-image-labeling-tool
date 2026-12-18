@@ -52,63 +52,77 @@ export function buildAnnotationPayload(state, els, status = "submitted") {
     stage0_viewpoint: isNonOutdoor ? null : viewpoint || null,
     labels: isNonOutdoor ? {} : labelsObj,
     dominant_code: isNonOutdoor ? null : state.dominantCode || null,
-    flagged_uncertain: els.flagUncertain.checked,
+    flagged_uncertain: Boolean(els.flagUncertain?.checked),
     unmapped_feature: Boolean(els.unmappedFeature?.checked),
     historic_or_archival_photo: Boolean(els.historicArchival?.checked),
-    notes: els.notesInput.value.trim(),
+    notes: (els.notesInput?.value || "").trim(),
     elapsed_ms: Math.min(3_600_000, Math.max(0, Date.now() - state.imageOpenedAt)),
   };
 }
 
-export function validateAnnotationPayload(payload, state, els, selectTab) {
+export function validateAnnotationPayload(payload, state, els, selectTab, expandCard) {
   if (!payload.stage0_usability) {
-    return { msg: "Select a Stage 0 usability gate first.", focusEl: els.usabilityOptions.querySelector("input") };
+    selectTab("stage0");
+    return {
+      msg: "Select a Frame usability option in Tab 0 (Scene & View) first.",
+      focusEl: els.usabilityOptions?.querySelector("input"),
+    };
   }
   if (state.nonOutdoorGates.has(payload.stage0_usability)) return null;
 
   if (!state.viewpointOptionalGates.has(payload.stage0_usability) && !payload.stage0_viewpoint) {
-    return { msg: "Select a Stage 0 camera viewpoint.", focusEl: els.viewpointOptions.querySelector("input") };
+    selectTab("stage0");
+    return {
+      msg: "Select a Camera viewpoint in Tab 0 (Scene & View).",
+      focusEl: els.viewpointOptions?.querySelector("input"),
+    };
   }
   const selectedCodes = Object.keys(payload.labels);
   if (state.requiresLayer1Gates.has(payload.stage0_usability) && selectedCodes.length === 0) {
-    return { msg: "For Outdoor scene, select at least one visible Layer 1 feature.", focusEl: els.taxonomySearch };
-  }
-  if (selectedCodes.length >= 2 && !payload.dominant_code && !state.dominantExplicit) {
+    if (state.activeTab === "stage0") selectTab("0");
     return {
-      msg: "Choose one dominant feature or actively click 'No single dominant' before confirming.",
-      focusEl: els.dominantNone,
+      msg: "For an Outdoor scene, select at least one visible feature across Tabs 1 to 5.",
+      focusEl: els.taxonomySearch,
     };
   }
   if (selectedCodes.length > 1) {
     for (const fb of state.exclusiveFallbackCodes || []) {
       if (payload.labels[fb]) {
+        selectTab("summary");
         return {
-          msg: `Code ${fb} must be selected alone (use Unmapped feature for notable extra landmarks).`,
-          focusEl: els.taxonomySearch,
+          msg: `No matching feature (${fb}) must be selected alone.`,
+          focusEl: els.qa00FooterBtn,
         };
       }
     }
   }
   for (const [code, val] of Object.entries(payload.labels)) {
     const subs = val.subtypes || [];
+    const meta = state.labelIndex.get(code);
+    const labelStr = meta ? `${meta.label} (${code})` : code;
     if (state.requiredSubtypeParents.has(code) && subs.length === 0) {
-      const meta = state.labelIndex.get(code);
-      const prefix = state.activeTab === "all" ? "all" : `ax${meta?._axisIdx}`;
-      if (meta && state.activeTab !== "all") selectTab(String(meta._axisIdx));
+      if (meta) selectTab(String(meta._axisIdx));
+      if (expandCard) expandCard(code);
       return {
-        msg: `Class ${code} requires selecting at least one subtype.`,
-        focusEl: document.getElementById(`${prefix}_${code}`),
+        msg: `${labelStr} requires selecting at least one subtype.`,
+        focusEl: document.getElementById(`ax${meta?._axisIdx}_${code}`),
       };
     }
     if (subs.includes("type_unclear") && subs.length > 1) {
-      const meta = state.labelIndex.get(code);
-      const prefix = state.activeTab === "all" ? "all" : `ax${meta?._axisIdx}`;
-      if (meta && state.activeTab !== "all") selectTab(String(meta._axisIdx));
+      if (meta) selectTab(String(meta._axisIdx));
+      if (expandCard) expandCard(code);
       return {
-        msg: `Class ${code}: select type_unclear alone or pick specific subtypes.`,
-        focusEl: document.getElementById(`${prefix}_${code}`),
+        msg: `${labelStr}: choose 'Unclear / cannot tell' alone or pick specific subtypes.`,
+        focusEl: document.getElementById(`ax${meta?._axisIdx}_${code}`),
       };
     }
+  }
+  if (selectedCodes.length >= 2 && !payload.dominant_code && !state.dominantExplicit) {
+    selectTab("summary");
+    return {
+      msg: "Choose one dominant feature or select 'No single dominant feature' in the Summary tab before confirming.",
+      focusEl: els.dominantNone,
+    };
   }
   return null;
 }
@@ -124,20 +138,28 @@ export function resetEmptyWorkspace(state, els, refreshViews) {
   els.activePhotoBtn.disabled = true;
   els.saveStayBtn.disabled = true;
   els.saveNextBtn.disabled = true;
+  if (els.resetBtn) els.resetBtn.disabled = true;
+  if (els.layer1ScrollArea) els.layer1ScrollArea.inert = true;
+  if (els.axisTablist) els.axisTablist.inert = true;
+  setSelectedRadio("stage0_usability", "");
+  setSelectedRadio("stage0_viewpoint", "");
   state.selected.clear();
+  state.expandedCardCode = null;
   state.dominantCode = "";
   state.dominantExplicit = false;
   state.dominantAutoAssigned = false;
   if (els.historicArchival) els.historicArchival.checked = false;
-  els.flagUncertain.checked = false;
+  if (els.flagUncertain) els.flagUncertain.checked = false;
   if (els.unmappedFeature) els.unmappedFeature.checked = false;
-  els.notesInput.value = "";
+  if (els.notesInput) els.notesInput.value = "";
   state.dirty = false;
+  state.clearedNotSaved = false;
   refreshViews();
 }
 
 export function populateFormFromSource(state, els, source) {
   state.selected.clear();
+  state.expandedCardCode = null;
   state.dominantCode = "";
   state.dominantExplicit = false;
   state.dominantAutoAssigned = false;
@@ -160,15 +182,15 @@ export function populateFormFromSource(state, els, source) {
     state.dominantExplicit = Boolean(source.dominant_code) || source.status === "submitted";
     state.dominantAutoAssigned = isSingletonDominant;
     if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
-    els.flagUncertain.checked = Boolean(source.flagged_uncertain);
+    if (els.flagUncertain) els.flagUncertain.checked = Boolean(source.flagged_uncertain);
     if (els.unmappedFeature) els.unmappedFeature.checked = Boolean(source.unmapped_feature);
-    els.notesInput.value = source.notes || "";
+    if (els.notesInput) els.notesInput.value = source.notes || "";
   } else {
     setSelectedRadio("stage0_usability", state.defaultUsabilityCode);
     setSelectedRadio("stage0_viewpoint", state.defaultViewpointCode);
     if (els.historicArchival) els.historicArchival.checked = false;
-    els.flagUncertain.checked = false;
+    if (els.flagUncertain) els.flagUncertain.checked = false;
     if (els.unmappedFeature) els.unmappedFeature.checked = false;
-    els.notesInput.value = "";
+    if (els.notesInput) els.notesInput.value = "";
   }
 }

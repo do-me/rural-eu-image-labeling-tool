@@ -150,6 +150,52 @@ async function submitEntryLookup(state, els, hooks, e) {
   }
 }
 
+function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
+  els.resumeBtn.addEventListener("click", () => {
+    const p = state.pendingLookup;
+    if (!p) return;
+    void beginSession(els, hooks, {
+      campaignId: p.campaign_id,
+      labelerName: p.labeler_name,
+      mode: "continue",
+      sessionId: p.latest_session?.session_id || null,
+      requestedCount: p.requestedCount,
+      allRemaining: false,
+    });
+  });
+  els.startFreshBtn.addEventListener("click", () => {
+    const p = state.pendingLookup;
+    if (!p) return;
+    const freshCount = validateQuotaInput(els.freshQuotaInput, p.total_images);
+    if (freshCount === null) return;
+    void beginSession(els, hooks, {
+      campaignId: p.campaign_id,
+      labelerName: p.labeler_name,
+      mode: "fresh",
+      sessionId: null,
+      requestedCount: freshCount,
+      allRemaining: freshCount >= p.total_images,
+    });
+  });
+  els.changeNameBtn.addEventListener("click", () => {
+    state.pendingLookup = null;
+    els.returnPromptBox.hidden = true;
+    els.entryForm.hidden = false;
+    els.labelerNameInput.select();
+    els.labelerNameInput.focus();
+  });
+  els.switchUserBtn.addEventListener("click", async () => {
+    if (!(await hooks.confirmLeaveOrFlush())) return;
+    hooks.cancelAutoSave();
+    state.pendingLookup = null;
+    state.previousSessionId = null;
+    storageRemove(sessionStorage, "rl_active_session_id");
+    document.title = "Rural EU Image Labeler";
+    hooks.showEntryView();
+    void fetchActiveCampaigns();
+  });
+}
+
 export function createEntryController(state, els, hooks) {
   async function fetchActiveCampaigns() {
     try {
@@ -188,48 +234,7 @@ export function createEntryController(state, els, hooks) {
       els.initialQuotaInput.value = raw === "all" ? String(camp.image_count) : raw;
       els.initialQuotaInput.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    els.resumeBtn.addEventListener("click", () => {
-      const p = state.pendingLookup;
-      if (!p) return;
-      void beginSession(els, hooks, {
-        campaignId: p.campaign_id,
-        labelerName: p.labeler_name,
-        mode: "continue",
-        sessionId: p.latest_session?.session_id || null,
-        requestedCount: p.requestedCount,
-        allRemaining: false,
-      });
-    });
-    els.startFreshBtn.addEventListener("click", () => {
-      const p = state.pendingLookup;
-      if (!p) return;
-      const freshCount = validateQuotaInput(els.freshQuotaInput, p.total_images);
-      if (freshCount === null) return;
-      void beginSession(els, hooks, {
-        campaignId: p.campaign_id,
-        labelerName: p.labeler_name,
-        mode: "fresh",
-        sessionId: null,
-        requestedCount: freshCount,
-        allRemaining: freshCount >= p.total_images,
-      });
-    });
-    els.changeNameBtn.addEventListener("click", () => {
-      state.pendingLookup = null;
-      els.returnPromptBox.hidden = true;
-      els.entryForm.hidden = false;
-      els.labelerNameInput.select();
-      els.labelerNameInput.focus();
-    });
-    els.switchUserBtn.addEventListener("click", async () => {
-      if (!(await hooks.confirmLeaveOrFlush())) return;
-      hooks.cancelAutoSave();
-      state.pendingLookup = null;
-      storageRemove(sessionStorage, "rl_active_session_id");
-      document.title = "Rural EU Image Labeling Tool";
-      hooks.showEntryView();
-      void fetchActiveCampaigns();
-    });
+    bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns);
   }
 
   return {

@@ -5,6 +5,13 @@ import { storageGet } from "/static/theme.js";
 export function createAppState() {
   const rawCount = Number.parseInt(storageGet(localStorage, "rl_examples_count") || "3", 10);
   const examplesCount = Number.isFinite(rawCount) ? Math.max(0, Math.min(3, rawCount)) : 3;
+  const rawLastNonZero = Number.parseInt(storageGet(localStorage, "rl_last_examples_count") || "", 10);
+  const lastNonZeroExamplesCount =
+    examplesCount > 0
+      ? examplesCount
+      : Number.isFinite(rawLastNonZero) && rawLastNonZero >= 1 && rawLastNonZero <= 3
+        ? rawLastNonZero
+        : 3;
   const storedShow = storageGet(localStorage, "rl_show_examples");
   const showExamples = examplesCount > 0 && storedShow !== "false";
   return {
@@ -12,6 +19,7 @@ export function createAppState() {
     pendingLookup: null,
     tutorialMode: false,
     previousSessionId: null,
+    previousWorkspaceView: null,
     session: null,
     campaign: null,
     coverage: null,
@@ -42,7 +50,7 @@ export function createAppState() {
     activeTab: "stage0",
     showExamples,
     examplesCount,
-    lastNonZeroExamplesCount: examplesCount > 0 ? examplesCount : 3,
+    lastNonZeroExamplesCount,
     imageOpenedAt: Date.now(),
     saving: false,
     dirty: false,

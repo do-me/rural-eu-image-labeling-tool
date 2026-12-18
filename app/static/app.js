@@ -10,7 +10,13 @@ import { initVerticalSplitter } from "/static/splitter.js";
 import { buildDynamicTabs, renderRulesModal, renderStage0Tab } from "/static/taxonomy_ui.js";
 import { fetchJson, initThemeControls, storageGet, storageRemove, storageSet } from "/static/theme.js";
 import { createToastManager } from "/static/toast.js";
-import { clearUrlState, readUrlState, syncUrlState } from "/static/url_state.js";
+import {
+  clearStoredWorkspaceView,
+  clearUrlState,
+  readStoredWorkspaceView,
+  readUrlState,
+  syncUrlState,
+} from "/static/url_state.js";
 import { createWorkspaceController } from "/static/workspace.js";
 import { syncExamplesDisplay } from "/static/workspace_events.js";
 import { bindDialogLightDismiss, createZoomController } from "/static/zoom.js";
@@ -58,6 +64,7 @@ function showEntryView() {
   state.clearedNotSaved = false;
   state.tutorialMode = false;
   state.session = null;
+  state.previousWorkspaceView = null;
   state.campaign = null;
   state.coverage = null;
   state.images = [];
@@ -81,6 +88,7 @@ function showEntryView() {
   els.returnPromptBox.hidden = true;
   els.entryForm.hidden = false;
   clearUrlState();
+  clearStoredWorkspaceView();
   els.labelerNameInput.focus();
 }
 
@@ -148,6 +156,12 @@ async function loadTutorial(initialIdx = 1, initialTab = null) {
     if (!(await workspace.confirmLeaveOrFlush())) return;
     workspace.cancelAutoSave();
     state.previousSessionId = state.session.session_id;
+    const cur = state.filtered[state.currentIndex];
+    state.previousWorkspaceView = {
+      img: cur?.blind_id || cur?.image_id || "",
+      tab: state.activeTab || "",
+      filter: state.statusFilter || "all",
+    };
   }
   let data;
   try {
@@ -177,10 +191,12 @@ async function loadTutorial(initialIdx = 1, initialTab = null) {
 
 async function exitTutorial() {
   const prevSid = state.previousSessionId || storageGet(sessionStorage, "rl_active_session_id");
+  const prevView = state.previousWorkspaceView || (prevSid ? readStoredWorkspaceView(prevSid) : null);
+  state.previousWorkspaceView = null;
   state.tutorialMode = false;
   applyTutorialChrome(false);
   if (prevSid) {
-    await loadWorkspace(prevSid, true);
+    await loadWorkspace(prevSid, !prevView?.img, prevView || null);
     return;
   }
   showEntryView();
@@ -190,7 +206,15 @@ queueSettings = createQueueSettingsController(state, els, {
   confirmLeaveOrFlush: () => workspace.confirmLeaveOrFlush(),
   rebuildQueue: (targetId) => workspace.rebuildQueue(targetId),
   showBanner: (msg, type, action) => toast.show(msg, type, action),
-  resyncWorkspace: (sid) => loadWorkspace(sid, false),
+  resyncWorkspace: (sid) => {
+    const cur = state.filtered[state.currentIndex];
+    const snap = {
+      img: cur?.blind_id || cur?.image_id || "",
+      tab: state.activeTab || "",
+      filter: state.statusFilter || "all",
+    };
+    return loadWorkspace(sid, !snap.img, snap);
+  },
 });
 
 const entry = createEntryController(state, els, {
@@ -207,6 +231,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
   } catch (err) {
     if (err.status === 403 || err.status === 404) {
       storageRemove(sessionStorage, "rl_active_session_id");
+      clearStoredWorkspaceView();
     }
     showEntryView();
     entry.showEntryError(err.status === 403 ? "This campaign was archived by an administrator." : err.message);
@@ -298,7 +323,13 @@ async function init() {
   }
   const activeSessionId = urlState.sessionId || storageGet(sessionStorage, "rl_active_session_id");
   if (activeSessionId) {
-    await loadWorkspace(activeSessionId, !urlState.img, urlState);
+    const storedView = readStoredWorkspaceView(activeSessionId);
+    const restore = {
+      img: urlState.img || storedView?.img || "",
+      tab: urlState.tab || storedView?.tab || "",
+      filter: urlState.filter || storedView?.filter || "",
+    };
+    await loadWorkspace(activeSessionId, !restore.img, restore);
     return;
   }
   showEntryView();

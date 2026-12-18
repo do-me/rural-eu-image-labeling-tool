@@ -34,12 +34,9 @@ export function selectTab(state, els, tabKey, shouldScrollTab = true, hooks = nu
   const prevTab = state.activeTab;
 
   let closedDrawer = false;
-  if (state.expandedCardCode) {
-    const expMeta = state.labelIndex.get(state.expandedCardCode);
-    if (key !== "all" && key !== String(expMeta?._axisIdx)) {
-      state.expandedCardCode = null;
-      closedDrawer = true;
-    }
+  if (state.expandedCardCode && prevTab !== key) {
+    state.expandedCardCode = null;
+    closedDrawer = true;
   }
 
   state.activeTab = key;
@@ -68,14 +65,24 @@ export function selectTab(state, els, tabKey, shouldScrollTab = true, hooks = nu
   if (closedDrawer) {
     if (hooks?.onDrawerClosed) {
       hooks.onDrawerClosed();
-    } else if (els.subtypeDrawer) {
-      els.subtypeDrawer.hidden = true;
-      els.subtypeDrawer.dataset.code = "";
-      els.subtypeDrawer.textContent = "";
+    } else {
+      if (els.subtypeDrawer) {
+        els.subtypeDrawer.hidden = true;
+        els.subtypeDrawer.dataset.code = "";
+        els.subtypeDrawer.textContent = "";
+      }
+      els.layer1ScrollArea?.classList.remove("is-subtype-focus");
+      for (const card of document.querySelectorAll(".tax-card[inert], .tax-card.is-drawer-active")) {
+        card.inert = false;
+        card.classList.remove("is-drawer-active");
+      }
     }
   }
   if (els.subtypeDrawer) {
     els.subtypeDrawer.classList.toggle("is-tab-hidden", key === "stage0" || key === "summary");
+  }
+  if (key === "stage0" || key === "summary") {
+    els.layer1ScrollArea?.classList.remove("is-subtype-focus");
   }
   const order = getEnabledTabOrder(state);
   const pos = order.indexOf(key);
@@ -125,10 +132,12 @@ export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyView
     els.taxonomySearch.value = "";
     state.tabBeforeSearch = null;
   }
+  state.expandedCardCode =
+    expandIfSubtypes && state.selected.has(code) && meta.subtypes?.length ? code : null;
+  selectTab(state, els, String(meta._axisIdx));
   if (expandIfSubtypes && state.selected.has(code) && meta.subtypes?.length) {
     state.expandedCardCode = code;
   }
-  selectTab(state, els, String(meta._axisIdx));
   refreshTaxonomyViews(ctx);
   window.requestAnimationFrame(() => {
     const panel = document.getElementById(`panel-${meta._axisIdx}`);

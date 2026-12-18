@@ -189,7 +189,9 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
     hooks.cancelAutoSave();
     state.pendingLookup = null;
     state.previousSessionId = null;
+    state.previousWorkspaceView = null;
     storageRemove(sessionStorage, "rl_active_session_id");
+    storageRemove(sessionStorage, "rl_workspace_view");
     document.title = "Rural EU Image Labeler";
     hooks.showEntryView();
     void fetchActiveCampaigns();

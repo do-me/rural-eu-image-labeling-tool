@@ -48,6 +48,7 @@ function bindExamplesControls(state, els) {
   const persist = () => {
     storageSet(localStorage, "rl_show_examples", String(state.showExamples));
     storageSet(localStorage, "rl_examples_count", String(state.examplesCount));
+    storageSet(localStorage, "rl_last_examples_count", String(state.lastNonZeroExamplesCount));
     syncExamplesDisplay(state, els);
   };
 
@@ -98,6 +99,47 @@ function bindExamplesControls(state, els) {
   els.examplesCountInput?.addEventListener("blur", () => applyCountInput(true), { capture: true });
 }
 
+const DISMISS_EXEMPT_SELECTOR =
+  "#subtypeDrawer, .tax-card.is-drawer-active, .left-pane, #panelSplitter, #lightboxDialog, #classHovercard, #toastRegion, .examples-control, #saveStayBtn, #saveNextBtn, .js-theme-toggle";
+
+function isSubtypeDismissExempt(target, clientX, els) {
+  if (!(target instanceof Element)) return true;
+  if (target.closest(DISMISS_EXEMPT_SELECTOR)) return true;
+  if (target === els.layer1ScrollArea) {
+    const rect = els.layer1ScrollArea.getBoundingClientRect();
+    if (clientX >= rect.left + els.layer1ScrollArea.clientWidth) return true;
+  }
+  return false;
+}
+
+function bindSubtypeBackdropDismiss(state, els, actions) {
+  let dismissArmed = false;
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const spotlightOn =
+        e.button === 0 &&
+        Boolean(state.expandedCardCode) &&
+        Boolean(els.layer1ScrollArea?.classList.contains("is-subtype-focus"));
+      dismissArmed = spotlightOn && !isSubtypeDismissExempt(e.target, e.clientX, els);
+    },
+    true
+  );
+  const disarm = () => {
+    dismissArmed = false;
+  };
+  document.addEventListener("pointercancel", disarm, true);
+  window.addEventListener("blur", disarm);
+
+  document.addEventListener("click", (e) => {
+    const armed = dismissArmed;
+    dismissArmed = false;
+    if (!armed || e.detail === 0 || !state.expandedCardCode) return;
+    if (isSubtypeDismissExempt(e.target, e.clientX, els)) return;
+    actions.closeSubtypeDrawer(false);
+  });
+}
+
 function bindFormAndTaxonomyControls(state, els, actions) {
   bindExamplesControls(state, els);
 
@@ -106,6 +148,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
 
   els.taxonomySearch.addEventListener("input", () => {
     const hasQuery = tokenizeSearchQuery(els.taxonomySearch.value).length > 0;
+    if (state.expandedCardCode) state.expandedCardCode = null;
     actions.refreshTaxonomyViews();
     const allDisabled = Boolean(document.getElementById("tab-all")?.disabled);
     if (!allDisabled && hasQuery && state.activeTab !== "all") {
@@ -146,6 +189,7 @@ function bindFormAndTaxonomyControls(state, els, actions) {
   els.saveStayBtn.addEventListener("click", () => actions.saveAnnotation(false));
   els.saveNextBtn.addEventListener("click", () => actions.saveAnnotation(true));
   els.annotationForm.addEventListener("submit", (e) => e.preventDefault());
+  bindSubtypeBackdropDismiss(state, els, actions);
 }
 
 function isTextEditingControl(el) {

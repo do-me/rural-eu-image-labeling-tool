@@ -72,6 +72,7 @@
     --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
     --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
     --card-hover-shadow: light-dark(rgb(15 23 42 / 0.18), rgb(0 0 0 / 0.62));
+    --spotlight-scrim: light-dark(rgb(15 23 42 / 0.13), rgb(2 6 23 / 0.6));
 
     color-scheme: light dark;
     accent-color: var(--accent);
@@ -106,6 +107,8 @@
       --err-text: var(--err-text-light);
       --scroll-track: var(--scroll-track-light);
       --scroll-thumb: var(--scroll-thumb-light);
+      --card-hover-shadow: rgb(15 23 42 / 0.18);
+      --spotlight-scrim: rgb(15 23 42 / 0.13);
     }
 
     @media (prefers-color-scheme: dark) {
@@ -128,6 +131,8 @@
         --err-text: var(--err-text-dark);
         --scroll-track: var(--scroll-track-dark);
         --scroll-thumb: var(--scroll-thumb-dark);
+        --card-hover-shadow: rgb(0 0 0 / 0.62);
+        --spotlight-scrim: rgb(2 6 23 / 0.6);
       }
     }
 
@@ -150,6 +155,8 @@
       --err-text: var(--err-text-dark);
       --scroll-track: var(--scroll-track-dark);
       --scroll-thumb: var(--scroll-thumb-dark);
+      --card-hover-shadow: rgb(0 0 0 / 0.62);
+      --spotlight-scrim: rgb(2 6 23 / 0.6);
     }
   }
 }
@@ -558,6 +565,12 @@
     scrollbar-gutter: stable;
     padding: 0.7rem 0.85rem;
     container-type: inline-size;
+    transition: background-color 160ms ease;
+  }
+
+  .axes-scroll.is-subtype-focus {
+    background: var(--spotlight-scrim);
+    cursor: pointer;
   }
 
   .studio-footer {
@@ -1678,6 +1691,26 @@
     opacity: 0.4;
   }
 
+  /* Subtype focus spotlight: dim non-active cards & dividers so active card + drawer pop */
+  .axes-scroll.is-subtype-focus .all-axis-divider {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .axes-scroll.is-subtype-focus .tax-card:not(.is-drawer-active) {
+    opacity: 0.28;
+    filter: grayscale(0.55);
+    pointer-events: none;
+  }
+
+  .axes-scroll.is-subtype-focus .tax-card.is-drawer-active {
+    opacity: 1;
+    filter: none;
+    cursor: default;
+    z-index: 12;
+    box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px var(--accent), 0 12px 28px var(--card-hover-shadow);
+  }
+
   /* Smooth zero-CLS foreground vertical expansion on hover / keyboard focus */
   .tax-card-extra {
     position: absolute;
@@ -1712,7 +1745,7 @@
   }
 
   .tax-card-extra-pad {
-    padding: 0.5rem 0.8rem 0.68rem 1.62rem;
+    padding: 0.5rem 0.8rem 0.68rem 0.8rem;
     border-block-start: 1px dashed var(--border);
     display: flex;
     flex-direction: column;
@@ -1796,13 +1829,14 @@
     }
 
     .tax-card-extra-pad {
-      padding: 0.4rem 0 0 1.62rem;
+      padding: 0.4rem 0 0;
       max-block-size: none;
       overflow-y: visible;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .axes-scroll,
     .tax-card,
     .tax-card-extra {
       transition-duration: 0ms !important;
@@ -1981,9 +2015,9 @@
     color: var(--err-text);
   }
 
-  /* Full readable summary + scannable Include/Exclude bullets (no line-clamp!) */
+  /* Full readable summary + scannable positive cues cleanly aligned below card images */
   .tax-card-body {
-    padding-inline-start: 1.62rem;
+    padding-inline-start: 0;
     display: flex;
     flex-direction: column;
     gap: 0.32rem;
@@ -2147,13 +2181,15 @@
 
   /* Docked full-width zero-CLS subtype picker drawer */
   .subtype-drawer {
+    position: relative;
+    z-index: 20;
     flex: none;
     max-block-size: 44vh;
     overflow-y: auto;
     padding: 0.7rem 0.9rem;
     background: var(--surface);
     border-block-start: 2px solid var(--accent);
-    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
+    box-shadow: 0 -10px 30px var(--card-hover-shadow);
   }
 
   .subtype-drawer.is-tab-hidden {

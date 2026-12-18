@@ -43,6 +43,18 @@ function syncQa00FooterButton(state, els) {
   els.qa00FooterBtn.setAttribute("aria-pressed", String(active));
 }
 
+function scrollActiveCardIntoView(state, code) {
+  if (!code) return;
+  window.requestAnimationFrame(() => {
+    if (state.expandedCardCode !== code) return;
+    const panel = document.getElementById(`panel-${state.activeTab}`);
+    const card = panel?.querySelector(`[data-card-code="${CSS.escape(code)}"]`);
+    if (!card) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+  });
+}
+
 function handleFeatureToggle(ctx, code, checked, checkboxId) {
   const { state } = ctx;
   if (state.tutorialMode) return;
@@ -85,6 +97,9 @@ function handleFeatureToggle(ctx, code, checked, checkboxId) {
     syncSingletonDominant(state);
   }
   refreshTaxonomyViews(ctx);
+  if (checked && state.expandedCardCode === code) {
+    scrollActiveCardIntoView(state, code);
+  }
   if (checkboxId) {
     const refocus = document.getElementById(checkboxId);
     if (refocus && document.activeElement !== refocus) refocus.focus({ preventScroll: true });
@@ -125,8 +140,10 @@ function mountTaxonomyPanels(ctx) {
       refreshTaxonomyViews(ctx);
     },
     onToggleExpand: (code) => {
-      state.expandedCardCode = state.expandedCardCode === code ? null : code;
+      const opening = state.expandedCardCode !== code;
+      state.expandedCardCode = opening ? code : null;
       refreshTaxonomyViews(ctx);
+      if (opening) scrollActiveCardIntoView(state, code);
     },
     onZoomImage: (url, caption, licenseInfo) => zoomCtrl.open(url, caption, licenseInfo),
   };
@@ -254,10 +271,7 @@ function saveAnnotation(ctx, options = {}) {
       state.tabBeforeSearch = null;
       state.expandedCardCode = code;
       refreshTaxonomyViews(ctx);
-      window.requestAnimationFrame(() => {
-        const card = document.querySelector(`#panel-${state.activeTab} [data-card-code="${CSS.escape(code)}"]`);
-        card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
+      scrollActiveCardIntoView(state, code);
     },
     openQueueSettings: () => ctx.hooks?.openQueueSettings?.(),
   });
@@ -395,12 +409,12 @@ export function createWorkspaceController(state, els, deps) {
       state.pendingRequestId = null;
       setAutoSaveIndicator(els, "Cleared (not saved)", "muted");
     },
-    closeSubtypeDrawer() {
+    closeSubtypeDrawer(restoreFocus = true) {
       const closedCode = state.expandedCardCode;
       if (!closedCode) return false;
       state.expandedCardCode = null;
       refreshTaxonomyViews(ctx);
-      restoreSubtoggleFocus(state, closedCode);
+      if (restoreFocus) restoreSubtoggleFocus(state, closedCode);
       return true;
     },
     mountSummaryPanel: () => mountSummaryPanel(ctx),

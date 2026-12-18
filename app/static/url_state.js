@@ -1,4 +1,30 @@
-// URL query-string state persistence for session, current photo, active tab, filter, and tutorial mode
+// URL query-string and sessionStorage workspace view persistence
+
+import { storageGet, storageRemove, storageSet } from "/static/theme.js";
+
+const WORKSPACE_VIEW_KEY = "rl_workspace_view";
+
+export function readStoredWorkspaceView(expectedSessionId = null) {
+  const raw = storageGet(sessionStorage, WORKSPACE_VIEW_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (expectedSessionId && parsed.sessionId !== expectedSessionId) return null;
+    return {
+      sessionId: String(parsed.sessionId || "").trim(),
+      img: String(parsed.img || "").trim(),
+      tab: String(parsed.tab || "").trim(),
+      filter: String(parsed.filter || "").trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearStoredWorkspaceView() {
+  storageRemove(sessionStorage, WORKSPACE_VIEW_KEY);
+}
 
 export function readUrlState() {
   const params = new URLSearchParams(window.location.search);
@@ -23,11 +49,19 @@ export function syncUrlState(state) {
   } else if (state.session?.session_id) {
     params.set("session", state.session.session_id);
     const cur = state.filtered[state.currentIndex];
-    if (cur?.blind_id) params.set("img", cur.blind_id);
-    if (state.activeTab) params.set("tab", state.activeTab);
-    if (state.statusFilter && state.statusFilter !== "all") {
-      params.set("filter", state.statusFilter);
+    const img = cur?.blind_id || "";
+    const tab = state.activeTab || "";
+    const filter = state.statusFilter || "all";
+    if (img) params.set("img", img);
+    if (tab) params.set("tab", tab);
+    if (filter && filter !== "all") {
+      params.set("filter", filter);
     }
+    storageSet(
+      sessionStorage,
+      WORKSPACE_VIEW_KEY,
+      JSON.stringify({ sessionId: state.session.session_id, img, tab, filter })
+    );
   }
   const qs = params.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;

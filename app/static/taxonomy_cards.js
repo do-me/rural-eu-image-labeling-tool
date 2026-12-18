@@ -181,11 +181,13 @@ function buildClassCardNode(lbl, idPrefix, state, callbacks, crossRefs) {
   actionsWrap.appendChild(certSelect);
 
   top.append(cb, labelEl, actionsWrap);
-  card.append(top, buildPositiveBody(lbl, crossRefs));
+  card.appendChild(top);
 
   if (exItems.length > 0) {
     card.appendChild(buildExemplarStrip(lbl, exItems, callbacks.onZoomImage));
   }
+
+  card.appendChild(buildPositiveBody(lbl, crossRefs));
 
   let subtypeBar = null;
   if (hasSubtypes) {
@@ -269,7 +271,19 @@ export function buildTaxonomyPanels(state, els, callbacks, crossRefs) {
   state.taxonomyDom = { cardsByCode, axisGroups, allEmptyNote };
 }
 
-function syncCardNode(ref, state, allowedSubset, readOnly, visible) {
+function isSubtypeSpotlightActive(state, qTokens, allowedSubset) {
+  const code = state.expandedCardCode;
+  if (!code || state.activeTab === "stage0" || state.activeTab === "summary") return false;
+  const lbl = state.labelIndex.get(code);
+  if (!lbl?.subtypes?.length || !state.selected.has(code)) return false;
+  if (state.activeTab !== "all" && state.activeTab !== String(lbl._axisIdx)) return false;
+  if (allowedSubset !== null && !allowedSubset.has(code)) return false;
+  const refs = state.taxonomyDom?.cardsByCode?.get(code);
+  if (!refs?.length) return false;
+  return matchesSearchTokens(refs[0].searchHay, qTokens);
+}
+
+function syncCardNode(ref, state, allowedSubset, readOnly, visible, spotlightActive) {
   const { code, lbl, reqSub, card, cb, certSelect, subtypeBar } = ref;
   const entry = state.selected.get(code) || null;
   const isChecked = Boolean(entry);
@@ -277,6 +291,7 @@ function syncCardNode(ref, state, allowedSubset, readOnly, visible) {
   const isActiveDrawer = isChecked && !isLocked && state.expandedCardCode === code;
 
   card.hidden = !visible;
+  card.inert = Boolean(spotlightActive && !isActiveDrawer);
   card.classList.toggle("is-checked", isChecked);
   card.classList.toggle("is-locked", isLocked);
   card.classList.toggle("is-drawer-active", isActiveDrawer);
@@ -365,6 +380,10 @@ export function syncTaxonomyPanels(state, els, searchQuery) {
   const qTokens = tokenizeSearchQuery(searchQuery);
   const allowedSubset = state.restrictedGates.get(getSelectedRadio("stage0_usability")) || null;
   const readOnly = Boolean(state.tutorialMode);
+  const spotlightActive = isSubtypeSpotlightActive(state, qTokens, allowedSubset);
+  if (els.layer1ScrollArea) {
+    els.layer1ScrollArea.classList.toggle("is-subtype-focus", spotlightActive);
+  }
 
   let codedAxesCount = 0;
   let totalMatches = 0;
@@ -379,8 +398,8 @@ export function syncTaxonomyPanels(state, els, searchQuery) {
       const visible = matchesSearchTokens(ref.searchHay, qTokens);
       if (visible) axisMatches += 1;
       if (state.selected.has(ref.code)) checkedCount += 1;
-      syncCardNode(ref, state, allowedSubset, readOnly, visible);
-      syncCardNode(grp.allRefs[i], state, allowedSubset, readOnly, visible);
+      syncCardNode(ref, state, allowedSubset, readOnly, visible, spotlightActive);
+      syncCardNode(grp.allRefs[i], state, allowedSubset, readOnly, visible, spotlightActive);
     });
 
     if (checkedCount > 0) codedAxesCount += 1;

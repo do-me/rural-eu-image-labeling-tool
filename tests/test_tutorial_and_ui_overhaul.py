@@ -250,6 +250,7 @@ def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:
         "/api/sessions/start",
         json={
             "campaign_id": "lic-test",
+            "password": "test",
             "labeler_name": "Tester",
             "mode": "fresh",
             "requested_count": 1,

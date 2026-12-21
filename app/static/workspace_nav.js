@@ -1,6 +1,6 @@
 // Workspace tab switching, progress readout, image loading, and class-jump navigation
 
-import { setAutoSaveIndicator } from "./autosave.js";
+import { setAutoSaveIndicator, showRecovery } from "./autosave.js";
 import {
   clearLocalDraft,
   loadLocalDraft,
@@ -152,17 +152,33 @@ export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyView
   });
 }
 
-function isDraftApplicable(draft, saved) {
-  if (!draft) return false;
-  if (!saved) return true;
-  if (typeof draft.base_revision === "number") return draft.base_revision >= saved.revision;
-  const draftMs = Date.parse(draft.draft_saved_at || "");
-  const savedMs = Date.parse(saved.updated_at || "");
-  return Number.isNaN(savedMs) || (!Number.isNaN(draftMs) && draftMs >= savedMs);
+function requestPhoto(ctx, item) {
+  const { state, els } = ctx;
+  const sequence = ++state.photoSequence;
+  const current = () => sequence === state.photoSequence && state.filtered[state.currentIndex] === item;
+  state.photoReady = false;
+  els.saveStayBtn.disabled = els.saveNextBtn.disabled = true;
+  ctx.photoStage.setEnabled(false);
+  els.retryPhoto.hidden = true;
+  els.activePhoto.style.maxInlineSize = "";
+  els.activePhoto.style.maxBlockSize = "";
+  els.activePhoto.src = item.url;
+  els.activePhoto.decode().then(() => {
+    if (!current()) return;
+    state.photoReady = true;
+    ctx.photoStage.setEnabled(true);
+    els.saveStayBtn.disabled = els.saveNextBtn.disabled = state.tutorialMode || state.saving || state.conflicted;
+    if (state.dirty && !state.conflicted && !state.clearedNotSaved) ctx.autoSave.schedule();
+  }, () => {
+    if (!current()) return;
+    els.retryPhoto.hidden = false;
+    els.retryPhoto.onclick = () => requestPhoto(ctx, item);
+    ctx.toast.show(`Photo unavailable. Retry or report ID ${item.blind_id} to your administrator.`, "err");
+  });
 }
 
 function renderViewerHeaderAndImage(ctx, item, saved) {
-  const { state, els, toast, crossRefs } = ctx;
+  const { state, els, crossRefs } = ctx;
   const isTutorial = Boolean(state.tutorialMode);
   els.blindIdBadge.textContent = item.blind_id;
   if (isTutorial) {
@@ -182,17 +198,7 @@ function renderViewerHeaderAndImage(ctx, item, saved) {
     els.savedBadge.className = "badge badge-muted";
   }
 
-  els.activePhoto.onerror = () => {
-    if (state.filtered[state.currentIndex]?.image_id === item.image_id) {
-      ctx.photoStage?.setEnabled(false);
-      toast.show(`Image ${item.blind_id} failed to load. Check server connection and retry.`, "err");
-    }
-  };
-  if (els.activePhoto.getAttribute("src") !== item.url) {
-    els.activePhoto.style.maxInlineSize = "";
-    els.activePhoto.style.maxBlockSize = "";
-    els.activePhoto.src = item.url;
-  }
+  requestPhoto(ctx, item);
   els.activePhoto.alt = `Rural European scene ${item.blind_id}`;
   if (els.activePhotoLicense) {
     const lic = String(item.license_info || "").trim();
@@ -206,14 +212,17 @@ function renderViewerHeaderAndImage(ctx, item, saved) {
     : `${item.blind_id} - ${state.campaign.name}`;
   els.prevBtn.disabled = state.currentIndex <= 0;
   els.nextBtn.disabled = state.currentIndex >= state.filtered.length - 1;
-  ctx.photoStage?.setEnabled(true);
-  els.saveStayBtn.disabled = isTutorial;
-  els.saveNextBtn.disabled = isTutorial;
 }
 
 export function loadCurrentImage(ctx, initialTab, hooks) {
-  const { state, els, toast } = ctx;
+  const { state, els } = ctx;
   ctx.autoSave.cancel();
+  state.conflicted = false;
+  state.retryOperation = null;
+  state.photoReady = false;
+  state.localId = null;
+  els.recoveryPanel.hidden = true;
+  els.retryPhoto.hidden = true;
   updateProgressUI(state, els);
   if (state.filtered.length === 0) {
     setAutoSaveIndicator(els, "Auto-save on", "muted");
@@ -235,10 +244,17 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   if (els.axisTablist) els.axisTablist.inert = false;
   if (els.taxonomySearchBar) els.taxonomySearchBar.inert = false;
   if (els.resetBtn) els.resetBtn.disabled = isTutorial;
-  const saved = isTutorial ? item.annotation : state.savedByImageId[item.image_id];
-  const draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);
-  const useDraft = !isTutorial && isDraftApplicable(draft, saved);
-  if (draft && !useDraft && state.session) clearLocalDraft(state.session.session_id, item.image_id);
+  const saved = isTutorial ? item.annotation : state.draftsByImageId[item.image_id] || state.savedByImageId[item.image_id];
+  let draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);
+  if (draft?.client_request_id && draft.client_request_id === saved?.client_request_id) {
+    clearLocalDraft(state.session.session_id, item.image_id, draft.client_request_id);
+    draft = null;
+  }
+  const useDraft = Boolean(draft);
+  state.localId = draft?.client_request_id || null;
+  if (draft && (draft.base_revision || 0) !== (saved?.revision || 0)) {
+    showRecovery(ctx, "The server has a different revision. Download your edits before reloading.", true);
+  }
 
   renderViewerHeaderAndImage(ctx, item, saved);
   populateFormFromSource(state, els, useDraft ? draft : saved);
@@ -249,10 +265,10 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
 
   state.visitedTabs = new Set(["stage0"]);
   state.omissionNudgeDismissedFor = null;
-  state.imageOpenedAt = Date.now();
+  const source = draft || saved;
+  state.imageOpenedAt = Date.now() - (source?.status === "draft" ? source.elapsed_ms || 0 : 0);
   state.dirty = useDraft;
   state.clearedNotSaved = false;
-  state.pendingRequestId = useDraft ? draft.client_request_id || null : null;
 
   hooks.applyStage0Locking();
   const defaultTutorialTab = state.nonOutdoorGates.has(saved?.stage0_usability) ? "stage0" : "summary";
@@ -270,13 +286,18 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
     const preload = new Image();
     preload.src = nextItem.url;
   }
+  showSaveState(ctx, isTutorial, useDraft, saved);
+}
+
+function showSaveState(ctx, isTutorial, useDraft, saved) {
+  const { state, els, toast } = ctx;
   if (isTutorial) {
     setAutoSaveIndicator(els, "Read-only tutorial", "muted");
+  } else if (state.conflicted) {
+    setAutoSaveIndicator(els, "Conflicting edits", "err");
   } else if (useDraft) {
     setAutoSaveIndicator(els, "Restored draft", "err");
-    toast.show("Restored unsaved offline draft for this image. Click Confirm to finalize.", "err", () =>
-      hooks.saveAnnotation({ advanceNext: false, isAuto: false })
-    );
+    toast.show("Restored local edits. Click Confirm to finalize.", "info");
   } else {
     const pillLabel =
       saved?.status === "submitted"
@@ -286,4 +307,31 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
           : "Auto-save on";
     setAutoSaveIndicator(els, pillLabel, saved?.status === "submitted" ? "ok" : "muted");
   }
+}
+
+export async function confirmLeaveOrFlush(ctx) {
+  const { state } = ctx;
+  if (state.tutorialMode) return true;
+  if (state.clearedNotSaved) {
+    const cur = state.filtered[state.currentIndex];
+    const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
+    if (!hasSaved) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+      return true;
+    }
+    const leave = window.confirm(
+      "You cleared this form without saving. Leave and keep your previously saved annotation?"
+    );
+    if (leave) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+    }
+    return leave;
+  }
+  if (state.dirty || state.saving) await ctx.autoSave.flush();
+  if (!state.dirty) return true;
+  const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
+  if (leave) ctx.autoSave.cancel();
+  return leave;
 }

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import UploadFile
-from PIL import Image
+from PIL import Image, ImageCms, ImageOps
 from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
@@ -27,7 +27,6 @@ ALLOWED_IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 SAFE_FILENAME_RE = re.compile(r"[^\w .()-]+", re.UNICODE)
 FORMAT_TO_EXT = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
-EXIF_ORIENTATION_TAG = 274
 MAX_DIMENSION = 12_000
 
 
@@ -37,7 +36,6 @@ class UploadBatchState:
     images_dir: Path
     batch_size: int
     records: list[dict[str, Any]] = field(default_factory=list)
-    seen_ids: set[str] = field(default_factory=set)
     skipped: list[str] = field(default_factory=list)
 
 
@@ -62,35 +60,56 @@ def sanitize_original_filename(raw_name: str) -> str:
     return f"{clean_stem[:max_stem]}{ext or '.jpg'}"
 
 
-def verify_image_bytes(raw_bytes: bytes) -> tuple[str, int, int]:
-    """Validate format, dimensions, and bitstream without transposing full pixels in RAM."""
+def _display_pixels(source):
+    profile = source.info.get("icc_profile")
+    if source.mode == "I;16":
+        if profile or source.has_transparency_data:
+            raise ValueError(
+                "Convert profiled or transparent 16-bit grayscale to sRGB before uploading."
+            )
+        return source.copy()
+    mode = "RGBA" if source.has_transparency_data else "RGB"
+    if not profile:
+        return source.convert(mode)
     try:
-        with Image.open(io.BytesIO(raw_bytes)) as im:
-            fmt = (im.format or "").upper()
-            if fmt not in FORMAT_TO_EXT:
-                raise ValueError(f"Unsupported image format: {fmt or 'unknown'}")
-            width, height = im.size
+        embedded = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        if source.mode == "P":
+            source = source.convert(mode)
+        return ImageCms.profileToProfile(
+            source, embedded, ImageCms.createProfile("sRGB"), outputMode=mode
+        )
+    except (ImageCms.PyCMSError, OSError, ValueError) as exc:
+        raise ValueError("Could not convert embedded color profile to sRGB.") from exc
+
+
+def normalize_photo(raw_bytes: bytes) -> tuple[bytes, int, int]:
+    """Decode bounded stills, orient pixels and write a lossless, metadata-free copy."""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as probe:
+            if probe.format not in FORMAT_TO_EXT:
+                raise ValueError(f"Unsupported image format: {probe.format}")
+            width, height = probe.size
             if (
-                width < 16
-                or height < 16
-                or width > MAX_DIMENSION
-                or height > MAX_DIMENSION
+                min(width, height) < 16
+                or max(width, height) > MAX_DIMENSION
+                or width * height > Image.MAX_IMAGE_PIXELS
             ):
                 raise ValueError(f"Image dimensions out of bounds: {width}x{height}")
-            if width * height > Image.MAX_IMAGE_PIXELS:
-                raise ValueError("Image pixel count exceeds safety limit.")
-            exif = im.getexif()
-            orientation = exif.get(EXIF_ORIENTATION_TAG, 1) if exif else 1
-            if orientation in (5, 6, 7, 8):
-                width, height = height, width
-            im.verify()
-        return FORMAT_TO_EXT[fmt], int(width), int(height)
+            probe.verify()
+        with Image.open(io.BytesIO(raw_bytes)) as source:
+            if getattr(source, "n_frames", 1) != 1:
+                raise ValueError("Use a still photo.")
+            source.load()
+            ImageOps.exif_transpose(source, in_place=True)
+            with _display_pixels(source) as pixels:
+                pixels.info.clear()
+                out = io.BytesIO()
+                pixels.save(out, format="PNG", compress_level=2)
+                return out.getvalue(), pixels.width, pixels.height
     except ValueError:
         raise
-    except Exception as exc:
-        raise ValueError(
-            f"Corrupt or unreadable image file: {type(exc).__name__}"
-        ) from exc
+    except (OSError, SyntaxError, RuntimeError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"Image decoding failed ({type(exc).__name__}).") from exc
 
 
 async def _spool_upload_to_disk(upload: UploadFile, dest: Path, max_bytes: int) -> int:
@@ -110,30 +129,18 @@ async def _spool_upload_to_disk(upload: UploadFile, dest: Path, max_bytes: int) 
     return total
 
 
-def _unique_blind_id(clean_name: str, fallback_idx: int, seen: set[str]) -> str:
-    stem = Path(clean_name).stem or f"img_{fallback_idx:04d}"
-    blind_id = stem[:80]
-    suffix_n = 2
-    while blind_id.casefold() in seen:
-        blind_id = f"{stem[:72]}_{suffix_n}"
-        suffix_n += 1
-    seen.add(blind_id.casefold())
-    return blind_id
-
-
 def _write_verified_image(ctx: UploadBatchState, orig_name: str, data: bytes) -> None:
     try:
-        norm_ext, width, height = verify_image_bytes(data)
+        content, width, height = normalize_photo(data)
     except ValueError as err:
-        ctx.skipped.append(f"{orig_name}: {err}")
-        return
+        raise ValueError(f"{orig_name}: {err}") from err
 
     clean_name = sanitize_original_filename(orig_name)
     seq = len(ctx.records) + 1
-    blind_id = _unique_blind_id(clean_name, seq, ctx.seen_ids)
-    stored_name = f"{seq:05d}_{secrets.token_hex(4)}{norm_ext}"
+    blind_id = secrets.token_hex(12)
+    stored_name = f"{seq:05d}_{secrets.token_hex(4)}.png"
     tmp_path = ctx.images_dir / f".{stored_name}.tmp"
-    tmp_path.write_bytes(data)
+    tmp_path.write_bytes(content)
     tmp_path.replace(ctx.images_dir / stored_name)
 
     ctx.records.append(
@@ -146,6 +153,7 @@ def _write_verified_image(ctx: UploadBatchState, orig_name: str, data: bytes) ->
             "batch": ((seq - 1) // max(1, ctx.batch_size)) + 1,
             "requires_double_annotation": False,
             "sha256": hashlib.sha256(data).hexdigest(),
+            "media_sha256": hashlib.sha256(content).hexdigest(),
             "width": width,
             "height": height,
         }
@@ -174,6 +182,7 @@ def _ingest_zip_file(
                 if "__MACOSX/" in norm or Path(norm).name.startswith("."):
                     continue
                 if Path(norm).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+                    ctx.skipped.append(f"{norm}: unsupported extension")
                     continue
                 if len(ctx.records) >= settings.max_upload_files:
                     raise ValueError(
@@ -223,7 +232,12 @@ def _process_spooled_uploads_sync(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     campaign_root = settings.campaigns_dir / campaign_id
     images_dir = campaign_root / "images"
-    images_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        campaign_root.mkdir(exist_ok=False)
+    except FileExistsError as exc:
+        raise ValueError(
+            "Campaign directory already exists. Retry with a new ID."
+        ) from exc
     ctx = UploadBatchState(
         campaign_id=campaign_id,
         images_dir=images_dir,
@@ -233,6 +247,7 @@ def _process_spooled_uploads_sync(
     cumulative_bytes = 0
 
     try:
+        images_dir.mkdir()
         for orig_name, tmp_path, is_zip in sorted(
             spooled, key=lambda x: x[0].casefold()
         ):

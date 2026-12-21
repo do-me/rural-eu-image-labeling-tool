@@ -10,16 +10,15 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from app.config import Settings  # noqa: E402
-from app.db import Database  # noqa: E402
-from app.routes_labeler import CAMPAIGN_ID_RE  # noqa: E402
-from app.taxonomy import load_default_taxonomy, validate_taxonomy_structure  # noqa: E402
+from app.config import Settings
+from app.db import Database
+from app.routes_media import CAMPAIGN_ID_RE
+from app.taxonomy import load_default_taxonomy, validate_taxonomy_structure
+from app.uploads import normalize_photo
 
 
 def link_or_copy(src: Path, dst: Path) -> None:
@@ -32,43 +31,94 @@ def link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-def _collect_image_records(
-    manifest: list[dict],
-    images_src_dir: Path,
-    dest_images_dir: Path,
-    campaign_id: str,
-) -> list[dict]:
-    records: list[dict] = []
-    for item in manifest:
-        fname = Path(str(item["filename"])).name
-        src_img = (images_src_dir / fname).resolve()
-        if not src_img.is_relative_to(images_src_dir) or not src_img.is_file():
-            continue
-        dst_img = (dest_images_dir / fname).resolve()
-        if not dst_img.is_relative_to(dest_images_dir):
-            raise ValueError(f"Unsafe target filename: {fname}")
-        link_or_copy(src_img, dst_img)
-        raw = src_img.read_bytes()
-        with Image.open(src_img) as im:
-            width, height = im.size
-        seq = len(records) + 1
+def validate_manifest(manifest, images_src_dir, campaign_id):
+    if not isinstance(manifest, list) or not manifest:
+        raise ValueError("Expected a non-empty image manifest.")
+    ids, files = set(), set()
+    for entry in manifest:
+        batch = entry.get("batch", 1)
+        if type(batch) is not int or not 1 <= batch <= 2147483647:
+            raise ValueError(f"Invalid manifest batch {batch!r}")
+        fname = entry["filename"]
+        blind_id = entry["blind_id"]
+        if (
+            not isinstance(blind_id, str)
+            or not blind_id.strip()
+            or blind_id != blind_id.strip()
+            or not isinstance(entry.get("requires_double_annotation", False), bool)
+            or len(blind_id) > 128
+            or not isinstance(fname, str)
+            or not fname
+            or Path(fname).name != fname
+        ):
+            raise ValueError(f"Invalid manifest entry in {campaign_id}: {fname}")
+        src = images_src_dir / fname
+        if not src.is_file() or src.is_symlink():
+            raise ValueError(f"Missing or invalid source image: {fname}")
+        if blind_id in ids or fname in files:
+            raise ValueError(f"Duplicate manifest ID or file: {fname}")
+        ids.add(blind_id)
+        files.add(fname)
+
+
+def _collect_image_records(manifest, images_src_dir, dest_images_dir, campaign_id):
+    records = []
+    for seq, item in enumerate(manifest, 1):
+        fname = item["filename"]
+        src = images_src_dir / fname
+        raw = src.read_bytes()
+        content, width, height = normalize_photo(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        if item.get("sha256") and item["sha256"] != digest:
+            raise ValueError(f"Source digest mismatch: {fname}")
+        stored_name = f"{seq:06d}.png"
+        (dest_images_dir / stored_name).write_bytes(content)
         records.append(
             {
                 "id": f"{campaign_id}__{item['blind_id']}",
                 "seq": seq,
                 "blind_id": str(item["blind_id"]),
                 "original_filename": fname,
-                "stored_relpath": fname,
+                "stored_relpath": stored_name,
                 "batch": int(item.get("batch", 1)),
                 "requires_double_annotation": bool(
                     item.get("requires_double_annotation", False)
                 ),
-                "sha256": hashlib.sha256(raw).hexdigest(),
-                "width": int(width),
-                "height": int(height),
+                "sha256": digest,
+                "media_sha256": hashlib.sha256(content).hexdigest(),
+                "width": width,
+                "height": height,
             }
         )
     return records
+
+
+def verify_existing(db, campaign_id, manifest, images_src_dir, taxonomy, dest):
+    with db.read_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM campaign_images WHERE campaign_id=? ORDER BY seq",
+            (campaign_id,),
+        ).fetchall()
+    if (
+        len(rows) != len(manifest)
+        or db.get_campaign(campaign_id)["taxonomy"] != taxonomy
+    ):
+        raise ValueError("Existing campaign count or taxonomy differs.")
+    for row, item in zip(rows, manifest, strict=True):
+        source = images_src_dir / item["filename"]
+        stored = dest / row["stored_relpath"]
+        if (
+            row["original_filename"] != source.name
+            or row["blind_id"] != str(item["blind_id"])
+            or row["batch"] != int(item.get("batch", 1))
+            or bool(row["requires_double_annotation"])
+            != bool(item.get("requires_double_annotation", False))
+            or row["sha256"] != hashlib.sha256(source.read_bytes()).hexdigest()
+            or (item.get("sha256") and row["sha256"] != item["sha256"])
+            or (row["media_sha256"] or row["sha256"])
+            != hashlib.sha256(stored.read_bytes()).hexdigest()
+        ):
+            raise ValueError(f"Existing campaign differs at {source.name}")
 
 
 def _copy_exemplars(exemplars_src: Path, exemplars_dst: Path) -> None:
@@ -80,12 +130,15 @@ def _copy_exemplars(exemplars_src: Path, exemplars_dst: Path) -> None:
             link_or_copy(src_file, exemplars_dst / src_file.name)
 
 
-def main() -> None:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Seed an existing blind annotation package into SQLite."
     )
     parser.add_argument(
         "--pkg-dir", required=True, help="Path to benchmark_annotation_pkg directory"
+    )
+    parser.add_argument(
+        "--expected-count", type=int, help="Require exactly this many manifest rows"
     )
     parser.add_argument("--data-dir", default=None, help="Override LABELER_DATA_DIR")
     parser.add_argument("--campaign-id", default="eu27-rural-v324")
@@ -103,9 +156,13 @@ def main() -> None:
         action="store_true",
         help="Allow seeding a taxonomy version other than 3.2.4*",
     )
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    if not CAMPAIGN_ID_RE.match(args.campaign_id):
+
+def main() -> None:
+    args = parse_args()
+
+    if not CAMPAIGN_ID_RE.fullmatch(args.campaign_id):
         raise SystemExit(
             f"Invalid --campaign-id '{args.campaign_id}': must match {CAMPAIGN_ID_RE.pattern}"
         )
@@ -120,12 +177,6 @@ def main() -> None:
         backup_every_n_saves=settings.backup_every_n_saves,
         max_backups=settings.max_backups,
     )
-    if db.get_campaign(args.campaign_id) is not None:
-        sys.stdout.write(
-            f"Campaign '{args.campaign_id}' already exists in {settings.db_path}.\n"
-        )
-        return
-
     manifest = json.loads(
         (pkg_dir / "blind_annotation_manifest.json").read_text(encoding="utf-8")
     )
@@ -143,10 +194,25 @@ def main() -> None:
             "Pass --allow-legacy-taxonomy to override intentionally."
         )
 
-    campaign_root = (settings.campaigns_dir / args.campaign_id).resolve()
+    campaign_root = settings.campaigns_dir / args.campaign_id
+    if campaign_root.is_symlink():
+        raise ValueError("Refusing to seed a symlinked directory")
     dest_images_dir = (campaign_root / "images").resolve()
-    dest_images_dir.mkdir(parents=True, exist_ok=True)
+    validate_manifest(manifest, images_src_dir, args.campaign_id)
+    if args.expected_count is not None and args.expected_count != len(manifest):
+        raise ValueError(
+            f"Expected {args.expected_count} images, found {len(manifest)} in manifest"
+        )
+    if db.get_campaign(args.campaign_id):
+        verify_existing(
+            db, args.campaign_id, manifest, images_src_dir, taxonomy, dest_images_dir
+        )
+        _copy_exemplars(pkg_dir / "labeling_ui" / "exemplars", settings.exemplars_dir)
+        print(f"Verified existing campaign with {len(manifest)} images.")
+        return
+    campaign_root.mkdir(exist_ok=False)
     try:
+        dest_images_dir.mkdir()
         records = _collect_image_records(
             manifest, images_src_dir, dest_images_dir, args.campaign_id
         )
@@ -158,7 +224,8 @@ def main() -> None:
             args.campaign_id, args.campaign_name, args.description, taxonomy, records
         )
     except BaseException:
-        shutil.rmtree(campaign_root, ignore_errors=True)
+        if db.get_campaign(args.campaign_id) is None:
+            shutil.rmtree(campaign_root)
         raise
     _copy_exemplars(pkg_dir / "labeling_ui" / "exemplars", settings.exemplars_dir)
     sys.stdout.write(

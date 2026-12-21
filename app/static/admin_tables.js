@@ -21,6 +21,7 @@ export function renderCampaignsTable(tbody, campaigns, handlers) {
     const sub = document.createElement("div");
     sub.className = "field-hint";
     sub.textContent = `${c.id} (batch ${c.default_batch_size || 200}, lease ${c.lease_ttl_hours || 72}h)`;
+    if (c.allow_overlap) sub.textContent += ` · ${c.extra_assignments} extra overlap assignments`;
     nameTd.append(strong, sub);
 
     const covTd = document.createElement("td");
@@ -57,11 +58,13 @@ export function renderCampaignsTable(tbody, campaigns, handlers) {
     const jsonA = document.createElement("a");
     jsonA.className = "btn btn-sm btn-secondary";
     jsonA.href = `/api/admin/export/json?campaign_id=${encodeURIComponent(c.id)}`;
+    jsonA.dataset.baseHref = jsonA.getAttribute("href");
     jsonA.textContent = "JSON";
 
     const pqA = document.createElement("a");
     pqA.className = "btn btn-sm btn-secondary";
     pqA.href = `/api/admin/export/parquet?campaign_id=${encodeURIComponent(c.id)}`;
+    pqA.dataset.baseHref = pqA.getAttribute("href");
     pqA.textContent = "Parquet";
 
     const staleCount = c.reclaimable_stale_leases ?? c.stale_leased_images ?? 0;
@@ -105,6 +108,7 @@ export function renderLabelersTable(tbody, labelers, onReleaseSession) {
       `${r.labeler_name}${r.attempts > 1 ? ` (${r.attempts} attempts)` : ""}`,
       (r.assigned_images ?? 0).toLocaleString(),
       `${r.labels_saved.toLocaleString()} (${r.completion_pct.toFixed(1)}%)`,
+      `${r.campaign_coverage_pct.toFixed(1)}%`,
       (r.unfinished_images ?? 0).toLocaleString(),
       `${r.median_sec.toFixed(1)} s`,
       lastTs ? lastTs.replace("T", " ").replace("+00:00", "") : "-",

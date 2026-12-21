@@ -9,64 +9,68 @@ from typing import Any
 
 from app import db_campaigns
 from app.db import Database, row_to_annotation
+from app.taxonomy import feature_exclusions
 
 
-def fetch_all_annotations(
-    db: Database, campaign_id: str | None = None
-) -> list[dict[str, Any]]:
-    where = "WHERE a.campaign_id = ?" if campaign_id else ""
+def campaign_rules(conn, campaign_id=None):
+    rules = {}
+    for cid, raw in conn.execute(
+        "SELECT id,taxonomy_json FROM campaigns WHERE ? IS NULL OR id=?",
+        (campaign_id, campaign_id),
+    ):
+        taxonomy = json.loads(raw)
+        rules[cid] = (str(taxonomy.get("version", "")), feature_exclusions(taxonomy))
+    return rules
+
+
+def fetch_all_annotations(conn, campaign_id=None, include_drafts=False):
+    from app.db_annotations import read_draft
+
+    where = "WHERE s.campaign_id=?" if campaign_id else ""
     params = (campaign_id,) if campaign_id else ()
-    with db.read_conn() as conn:
+    rules = campaign_rules(conn, campaign_id)
+    out = []
+    tables = ["annotations", "annotation_drafts"] if include_drafts else ["annotations"]
+    for table in tables:
         rows = conn.execute(
             f"""
-            SELECT a.*, c.name AS campaign_name, ci.original_filename AS original_filename,
-                   ci.seq AS image_seq
-            FROM annotations a
-            JOIN campaigns c ON c.id = a.campaign_id
-            JOIN campaign_images ci ON ci.id = a.image_id
-            {where}
-            ORDER BY a.campaign_id ASC, a.labeler_key ASC, a.attempt_no ASC, ci.seq ASC
-            """,
+            SELECT a.*, s.campaign_id,s.labeler_key,s.labeler_name,s.attempt_no,
+                c.name AS campaign_name,ci.blind_id,ci.public_id,ci.original_filename,ci.batch,ci.seq AS image_seq,
+                sa.allocation_kind,sa.released_at,ci.sha256 AS source_sha256
+            FROM {table} a JOIN sessions s ON s.id=a.session_id
+            JOIN campaigns c ON c.id=s.campaign_id JOIN campaign_images ci ON ci.id=a.image_id
+            LEFT JOIN session_assignments sa ON sa.session_id=a.session_id AND sa.image_id=a.image_id
+            {where} ORDER BY s.campaign_id,s.labeler_key,s.attempt_no,ci.seq""",
             params,
-        ).fetchall()
-    out = []
-    for r in rows:
-        item = row_to_annotation(r)
-        item["campaign_name"] = r["campaign_name"]
-        item["original_filename"] = r["original_filename"]
-        item["image_seq"] = int(r["image_seq"])
-        out.append(item)
+        )
+        for row in rows:
+            item = (
+                read_draft(row)
+                if table == "annotation_drafts"
+                else row_to_annotation(row)
+            )
+            for key in (
+                "allocation_kind",
+                "released_at",
+                "source_sha256",
+                "session_id",
+                "campaign_id",
+                "labeler_key",
+                "labeler_name",
+                "attempt_no",
+                "campaign_name",
+                "blind_id",
+                "public_id",
+                "original_filename",
+                "batch",
+                "image_seq",
+            ):
+                item[key] = row[key]
+            version, excluded = rules[row["campaign_id"]]
+            item["taxonomy_version"] = version
+            item["layer1_code_count"] = len(set(item["labels"]) - excluded)
+            out.append(item)
     return out
-
-
-def fetch_all_events(
-    db: Database, campaign_id: str | None = None
-) -> list[dict[str, Any]]:
-    where = "WHERE campaign_id = ?" if campaign_id else ""
-    params = (campaign_id,) if campaign_id else ()
-    with db.read_conn() as conn:
-        rows = conn.execute(
-            f"SELECT * FROM annotation_events {where} ORDER BY event_id ASC",
-            params,
-        ).fetchall()
-    return [
-        {
-            "event_id": int(r["event_id"]),
-            "client_request_id": r["client_request_id"],
-            "campaign_id": r["campaign_id"],
-            "session_id": r["session_id"],
-            "attempt_no": int(r["attempt_no"]),
-            "labeler_key": r["labeler_key"],
-            "labeler_name": r["labeler_name"],
-            "image_id": r["image_id"],
-            "blind_id": r["blind_id"],
-            "action": r["action"],
-            "revision": int(r["revision"]),
-            "payload": json.loads(r["payload_json"]),
-            "created_at": r["created_at"],
-        }
-        for r in rows
-    ]
 
 
 def _new_labeler_entry(
@@ -110,9 +114,9 @@ def _seed_labelers_from_sessions(
         if not lk:
             continue
         entry = labeler_agg[lk]
-        entry["assigned_image_ids"].add(ar["image_id"])
+        entry["assigned_image_ids"].add((ar["session_id"], ar["image_id"]))
         if ar["status"] == "assigned" and not ar["has_annotation"]:
-            entry["unfinished_image_ids"].add(ar["image_id"])
+            entry["unfinished_image_ids"].add((ar["session_id"], ar["image_id"]))
             entry["unfinished_session_ids"].add(ar["session_id"])
     return labeler_agg
 
@@ -138,6 +142,15 @@ def _finalize_labelers_summary(
                 "unfinished_images": len(entry["unfinished_image_ids"]),
                 "unfinished_sessions": len(entry["unfinished_session_ids"]),
                 "completion_pct": min(
+                    100.0,
+                    round(
+                        100.0
+                        * entry["labels_saved"]
+                        / max(1, len(entry["assigned_image_ids"])),
+                        1,
+                    ),
+                ),
+                "campaign_coverage_pct": min(
                     100.0, round((100.0 * uniq) / max(total_images, 1), 1)
                 ),
                 "attempts": len(entry["attempts"]),
@@ -161,6 +174,7 @@ def _aggregate_annotations(
     session_rows: list[Any],
     assign_rows: list[Any],
     total_images: int,
+    rules: dict,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     stage0_counts: Counter[str] = Counter()
     feature_counts: Counter[str] = Counter()
@@ -179,7 +193,7 @@ def _aggregate_annotations(
             elapsed_values.append(ms)
         daily_counts[str(r["updated_at"])[:10]] += 1
         image_raters.setdefault(r["image_id"], set()).add(r["labeler_key"])
-        for code in json.loads(r["labels_json"]).keys():
+        for code in json.loads(r["labels_json"]).keys() - rules[r["campaign_id"]][1]:
             feature_counts[code] += 1
 
         entry = labeler_agg.setdefault(
@@ -216,6 +230,7 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
     with db.read_conn() as conn:
         conn.execute("BEGIN DEFERRED")
         try:
+            rules = campaign_rules(conn, campaign_id)
             campaigns = db_campaigns.list_campaigns_in_conn(conn, active_only=False)
             total_images = int(
                 conn.execute(
@@ -265,7 +280,7 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
         [c for c in campaigns if c["id"] == campaign_id] if campaign_id else campaigns
     )
     labelers_summary, meta = _aggregate_annotations(
-        ann_rows, session_rows, assign_rows, total_images
+        ann_rows, session_rows, assign_rows, total_images, rules
     )
     image_raters = meta["image_raters"]
     elapsed = meta["elapsed_values"]

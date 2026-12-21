@@ -78,7 +78,12 @@ def test_long_idle_elapsed_ms_unicode_and_static_cache(
         nfc_name = "Jos\u00e9"
         s1 = client.post(
             "/api/sessions/start",
-            json={"campaign_id": cid, "labeler_name": nfd_name, "mode": "continue"},
+            json={
+                "campaign_id": cid,
+                "password": "test",
+                "labeler_name": nfd_name,
+                "mode": "continue",
+            },
         )
         assert s1.status_code == 200, s1.text
         sid = s1.json()["session"]["session_id"]
@@ -102,7 +107,7 @@ def test_long_idle_elapsed_ms_unicode_and_static_cache(
 
         lu = client.post(
             "/api/sessions/lookup",
-            json={"campaign_id": cid, "labeler_name": nfc_name},
+            json={"campaign_id": cid, "password": "test", "labeler_name": nfc_name},
         ).json()
         assert lu["has_previous_labels"] is True
         assert lu["latest_session"]["session_id"] == sid
@@ -189,7 +194,12 @@ def test_proxy_forwarded_host_and_custom_restricted_gate(
         cid = up.json()["campaign"]["id"]
         sid = client.post(
             "/api/sessions/start",
-            json={"campaign_id": cid, "labeler_name": "Rater", "mode": "continue"},
+            json={
+                "campaign_id": cid,
+                "password": "test",
+                "labeler_name": "Rater",
+                "mode": "continue",
+            },
         ).json()["session"]["session_id"]
         img_id = client.get(f"/api/sessions/{sid}/workspace").json()["images"][0][
             "image_id"

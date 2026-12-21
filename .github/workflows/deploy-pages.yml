@@ -1,6 +1,8 @@
-name: Deploy static preview to GitHub Pages
+name: Test app and deploy static preview
 
 on:
+  pull_request:
+    branches: ["main"]
   push:
     branches: ["main"]
   workflow_dispatch:
@@ -9,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: "pages"
+  group: "labeler-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
@@ -24,6 +26,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@v6
+      - name: Run frozen Python tests
+        run: uv run --frozen --python 3.12 pytest -q
       - name: Syntax-check frontend ES modules
         run: |
           for f in app/static/*.js; do
@@ -31,17 +39,25 @@ jobs:
           done
 
       - name: Build static preview site from app/ sources
-        run: python3 scripts/build_demo_site.py --out-dir _site
+        run: uv run --frozen --python 3.12 python scripts/build_demo_site.py --out-dir _site
+      - name: Exercise the API and preview in Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+          PYTHONPATH=. uv run --frozen --python 3.12 python tests/run_browser.py
 
       - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

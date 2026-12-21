@@ -178,9 +178,9 @@ function bindFormAndTaxonomyControls(state, els, actions) {
   });
 
   els.resetBtn.addEventListener("click", () => {
-    if (state.saving || state.tutorialMode) return;
+    if (state.saving || state.tutorialMode || state.conflicted || state.retryOperation) return;
     const item = state.filtered[state.currentIndex];
-    if (item && state.session) clearLocalDraft(state.session.session_id, item.image_id);
+    if (item && state.session) clearLocalDraft(state.session.session_id, item.image_id, state.localId);
     state.selected.clear();
     state.expandedCardCode = null;
     state.dominantCode = "";

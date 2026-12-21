@@ -182,6 +182,14 @@ def validate_taxonomy_structure(taxonomy: Any) -> dict[str, Any]:
     return taxonomy
 
 
+def feature_exclusions(taxonomy: dict[str, Any]) -> set[str]:
+    metadata = taxonomy.get("research_metadata")
+    if not isinstance(metadata, dict):
+        return set()
+    codes = metadata.get("excluded_from_feature_counts")
+    return {str(code) for code in codes} if isinstance(codes, list) else set()
+
+
 def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
     usability_opts = taxonomy["stage_0_photo_gate"]["scene_usability"]["options"]
     vp_opts = taxonomy["stage_0_photo_gate"]["viewpoint"]["options"]
@@ -245,15 +253,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
             if isinstance(ex_grp, str) and ex_grp.strip():
                 exclusive_groups.setdefault(ex_grp.strip(), set()).add(code)
 
-    excluded_codes = {
-        str(c)
-        for c in (
-            (taxonomy.get("research_metadata") or {}).get(
-                "excluded_from_feature_counts"
-            )
-            or []
-        )
-    }
+    excluded_codes = feature_exclusions(taxonomy)
 
     return {
         "valid_gates": valid_gates,
@@ -337,6 +337,12 @@ def validate_annotation_payload(
                     )
                 dominant_code = None
 
+    tie = bool(payload.get("dominant_tie")) and len(cleaned_labels) >= 2
+    if tie and dominant_code:
+        return None, "A tie cannot also have a dominant feature."
+    if not is_draft and len(cleaned_labels) >= 2 and not (dominant_code or tie):
+        return None, "Select a dominant feature or explicitly indicate a tie."
+
     try:
         elapsed_ms = max(0, min(int(payload.get("elapsed_ms", 0) or 0), 3_600_000))
     except (TypeError, ValueError):
@@ -348,6 +354,7 @@ def validate_annotation_payload(
         "stage0_viewpoint": viewpoint,
         "labels": cleaned_labels,
         "dominant_code": dominant_code,
+        "dominant_tie": tie,
         "flagged_uncertain": bool(payload.get("flagged_uncertain", False)),
         "unmapped_feature": bool(payload.get("unmapped_feature", False)),
         "historic_or_archival_photo": bool(

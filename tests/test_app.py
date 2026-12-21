@@ -53,7 +53,12 @@ def upload_sample_campaign(
     resp = client.post(
         "/api/admin/campaigns",
         headers={"X-Admin-Token": TEST_ADMIN_TOKEN},
-        data={"name": name, "description": "Test campaign", "batch_size": "50"},
+        data={
+            "name": name,
+            "allow_overlap": "true",
+            "description": "Test campaign",
+            "batch_size": "50",
+        },
         files=files,
     )
     assert resp.status_code == 201, resp.text
@@ -185,7 +190,12 @@ def test_campaign_upload_zip_custom_taxonomy_and_rejections(client_and_settings)
     cust_cid = r_cust.json()["campaign"]["id"]
     sess = client.post(
         "/api/sessions/start",
-        json={"campaign_id": cust_cid, "labeler_name": "Tester", "mode": "continue"},
+        json={
+            "campaign_id": cust_cid,
+            "password": "test",
+            "labeler_name": "Tester",
+            "mode": "continue",
+        },
     ).json()["session"]
     ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
     save_ok = client.post(
@@ -235,13 +245,19 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
     headers = {"X-Admin-Token": TEST_ADMIN_TOKEN}
 
     lu1 = client.post(
-        "/api/sessions/lookup", json={"campaign_id": cid, "labeler_name": "Anna"}
+        "/api/sessions/lookup",
+        json={"campaign_id": cid, "password": "test", "labeler_name": "Anna"},
     ).json()
     assert lu1["has_previous_labels"] is False
 
     s1 = client.post(
         "/api/sessions/start",
-        json={"campaign_id": cid, "labeler_name": "Anna", "mode": "continue"},
+        json={
+            "campaign_id": cid,
+            "password": "test",
+            "labeler_name": "Anna",
+            "mode": "continue",
+        },
     ).json()["session"]
     assert s1["attempt_no"] == 1
 
@@ -249,10 +265,10 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
     img1 = ws1["images"][0]["image_id"]
     img2 = ws1["images"][1]["image_id"]
 
-    # Image endpoint preserves private max-age caching (not clobbered by middleware)
+    # Campaign media should not persist in a shared browser cache.
     img_resp = client.get(f"/api/campaigns/{cid}/images/{img2}")
     assert img_resp.status_code == 200
-    assert "max-age=86400" in img_resp.headers["cache-control"]
+    assert "no-store" in img_resp.headers["cache-control"]
 
     save1 = client.post(
         "/api/annotations",
@@ -302,14 +318,20 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
 
     # Returning case-insensitively triggers return prompt and continues at index 1
     lu2 = client.post(
-        "/api/sessions/lookup", json={"campaign_id": cid, "labeler_name": "  anna "}
+        "/api/sessions/lookup",
+        json={"campaign_id": cid, "password": "test", "labeler_name": "  anna "},
     ).json()
     assert lu2["has_previous_labels"] is True
     assert lu2["latest_session"]["labeled_count"] == 1
 
     s1_resumed = client.post(
         "/api/sessions/start",
-        json={"campaign_id": cid, "labeler_name": "anna", "mode": "continue"},
+        json={
+            "campaign_id": cid,
+            "password": "test",
+            "labeler_name": "anna",
+            "mode": "continue",
+        },
     ).json()["session"]
     assert s1_resumed["session_id"] == s1["session_id"]
     assert (
@@ -322,7 +344,12 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
     # "Start fresh" creates Attempt #2 and NEVER modifies Attempt #1
     s2 = client.post(
         "/api/sessions/start",
-        json={"campaign_id": cid, "labeler_name": "Anna", "mode": "fresh"},
+        json={
+            "campaign_id": cid,
+            "password": "test",
+            "labeler_name": "Anna",
+            "mode": "fresh",
+        },
     ).json()["session"]
     assert s2["attempt_no"] == 2
     assert (
@@ -355,7 +382,11 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
     tbl = pq.read_table(io.BytesIO(pq_resp.content))
     assert tbl.num_rows == 2
     assert set(tbl.column("attempt_no").to_pylist()) == {1, 2}
-    assert set(tbl.column("original_filename").to_pylist()) == {"rural_01.jpg"}
+    assert set(tbl.column("original_filename").to_pylist()) == {
+        im["original_filename"]
+        for im in client.app.state.db.get_campaign_images(cid)
+        if im["public_id"] == img1
+    }
     assert (
         len(settings.journal_path.read_text(encoding="utf-8").strip().splitlines()) == 2
     )
@@ -369,17 +400,18 @@ def test_return_user_zero_overwrite_conflict_and_archive_enforcement(
     )
     assert (
         client.post(
-            "/api/sessions/lookup", json={"campaign_id": cid, "labeler_name": "Bob"}
+            "/api/sessions/lookup",
+            json={"campaign_id": cid, "password": "test", "labeler_name": "Bob"},
         ).status_code
         == 403
     )
-    assert client.get(f"/api/sessions/{s1['session_id']}/workspace").status_code == 403
+    assert client.get(f"/api/sessions/{s2['session_id']}/workspace").status_code == 403
     assert client.get(f"/api/campaigns/{cid}/images/{img2}").status_code == 403
     assert (
         client.post(
             "/api/annotations",
             json={
-                "session_id": s1["session_id"],
+                "session_id": s2["session_id"],
                 "image_id": img2,
                 "stage0_usability": "PG_INDOOR",
                 "labels": {},
@@ -400,18 +432,22 @@ def test_concurrent_multi_labeler_writes_zero_loss_and_hot_backup(client_and_set
     camp = upload_sample_campaign(client, name="Concurrency Stress", n_images=8)
     cid = camp["id"]
 
+    raters = [TestClient(client.app) for _ in range(8)]
     sessions = [
-        client.post(
+        raters[i]
+        .post(
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": f"rater_{i:02d}",
                 "mode": "continue",
             },
-        ).json()["session"]
+        )
+        .json()["session"]
         for i in range(8)
     ]
-    ws = client.get(f"/api/sessions/{sessions[0]['session_id']}/workspace").json()
+    ws = raters[0].get(f"/api/sessions/{sessions[0]['session_id']}/workspace").json()
     image_ids = [im["image_id"] for im in ws["images"]]
     jobs = [
         (s["session_id"], iid, idx)
@@ -421,21 +457,25 @@ def test_concurrent_multi_labeler_writes_zero_loss_and_hot_backup(client_and_set
 
     def worker(job):
         sid, iid, idx = job
-        return client.post(
-            "/api/annotations",
-            json={
-                "session_id": sid,
-                "image_id": iid,
-                "stage0_usability": "PG_OUTDOOR_SCENE",
-                "stage0_viewpoint": "VP_GROUND",
-                "labels": {
-                    "LC01": {"certainty": "clear", "subtypes": []},
-                    "AC01": {"certainty": "probable", "subtypes": []},
+        return (
+            raters[idx]
+            .post(
+                "/api/annotations",
+                json={
+                    "session_id": sid,
+                    "image_id": iid,
+                    "stage0_usability": "PG_OUTDOOR_SCENE",
+                    "stage0_viewpoint": "VP_GROUND",
+                    "labels": {
+                        "LC01": {"certainty": "clear", "subtypes": []},
+                        "AC01": {"certainty": "probable", "subtypes": []},
+                    },
+                    "dominant_code": "LC01",
+                    "elapsed_ms": 2000 + idx * 100,
                 },
-                "dominant_code": "LC01",
-                "elapsed_ms": 2000 + idx * 100,
-            },
-        ).status_code
+            )
+            .status_code
+        )
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         codes = list(pool.map(worker, jobs))

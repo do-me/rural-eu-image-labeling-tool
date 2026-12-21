@@ -33,7 +33,6 @@ export function readUrlState() {
   return {
     tutorial,
     idx: Number.isInteger(idxRaw) && idxRaw >= 1 ? idxRaw : 1,
-    sessionId: (params.get("session") || "").trim(),
     img: (params.get("img") || "").trim(),
     tab: (params.get("tab") || "").trim(),
     filter: (params.get("filter") || "").trim(),
@@ -47,7 +46,6 @@ export function syncUrlState(state) {
     params.set("idx", String((state.currentIndex || 0) + 1));
     if (state.activeTab) params.set("tab", state.activeTab);
   } else if (state.session?.session_id) {
-    params.set("session", state.session.session_id);
     const cur = state.filtered[state.currentIndex];
     const img = cur?.blind_id || "";
     const tab = state.activeTab || "";

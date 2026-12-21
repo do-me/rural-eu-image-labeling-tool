@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.config import Settings
+from app.db_assignments import get_campaign_coverage
 from app.main import create_app
+from app.participants import password_record
 
 ADMIN_TOKEN = "assignments-admin-token-999999"
 
@@ -32,6 +34,7 @@ def _upload_campaign(
     batch_size: int = 200,
     irr_count: int = 0,
     lease_ttl_hours: int = 72,
+    allow_overlap: bool = False,
 ) -> dict:
     files = [
         ("files", (f"img_{i:04d}.jpg", _jpeg_bytes(i), "image/jpeg"))
@@ -42,6 +45,7 @@ def _upload_campaign(
         headers={"X-Admin-Token": ADMIN_TOKEN},
         data={
             "name": name,
+            "allow_overlap": str(allow_overlap).lower(),
             "batch_size": str(batch_size),
             "irr_count": str(irr_count),
             "lease_ttl_hours": str(lease_ttl_hours),
@@ -81,10 +85,12 @@ def test_concurrent_disjoint_batch_allocation_and_full_coverage(app_client):
     cid = camp["id"]
 
     def start_worker(i: int) -> tuple[str, list[str]]:
-        s = client.post(
+        rater = TestClient(client.app)
+        s = rater.post(
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": f"labeler_{i:02d}",
                 "mode": "continue",
                 "requested_count": 10,
@@ -92,7 +98,7 @@ def test_concurrent_disjoint_batch_allocation_and_full_coverage(app_client):
         )
         assert s.status_code == 200, s.text
         sid = s.json()["session"]["session_id"]
-        ws = client.get(f"/api/sessions/{sid}/workspace").json()
+        ws = rater.get(f"/api/sessions/{sid}/workspace").json()
         return sid, [im["image_id"] for im in ws["images"]]
 
     with ThreadPoolExecutor(max_workers=10) as pool:
@@ -122,6 +128,7 @@ def test_dynamic_topup_full_campaign_and_release_unfinished(app_client):
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Alice",
             "mode": "continue",
             "requested_count": 10,
@@ -139,7 +146,7 @@ def test_dynamic_topup_full_campaign_and_release_unfinished(app_client):
     )
     assert add1.status_code == 200, add1.text
     assert add1.json()["allocation"]["allocated_count"] == 8
-    assert add1.json()["allocation"]["breakdown"]["untouched"] == 8
+    assert "breakdown" not in add1.json()["allocation"]
     assert len(add1.json()["images"]) == 18
 
     # Label 3 images then release the remaining 15 unfinished images
@@ -151,7 +158,8 @@ def test_dynamic_topup_full_campaign_and_release_unfinished(app_client):
     assert rel.json()["released_count"] == 15
     assert rel.json()["completed_count"] == 3
     assert len(rel.json()["images"]) == 3
-    assert rel.json()["coverage"]["untouched_images"] == 27
+    assert "coverage" not in rel.json()
+    assert get_campaign_coverage(client.app.state.db, cid)["untouched_images"] == 27
 
     # Single labeler can still request ALL remaining images (all 30)
     add_all = client.post(f"/api/sessions/{sid}/allocate", json={"all_remaining": True})
@@ -172,7 +180,12 @@ def test_stale_lease_auto_recycle_admin_release_and_zero_loss(app_client):
     client, cfg = app_client
     headers = {"X-Admin-Token": ADMIN_TOKEN}
     camp = _upload_campaign(
-        client, "Stale Lease Recovery", n_images=10, batch_size=6, lease_ttl_hours=24
+        client,
+        "Stale Lease Recovery",
+        n_images=10,
+        batch_size=6,
+        lease_ttl_hours=24,
+        allow_overlap=True,
     )
     cid = camp["id"]
 
@@ -181,6 +194,7 @@ def test_stale_lease_auto_recycle_admin_release_and_zero_loss(app_client):
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Alice",
             "mode": "continue",
             "requested_count": 6,
@@ -203,35 +217,39 @@ def test_stale_lease_auto_recycle_admin_release_and_zero_loss(app_client):
         conn.commit()
 
     # Bob asks for 8 images: gets the 4 untouched + Alice's 4 stale-abandoned images automatically
-    s_bob = client.post(
+    bob = TestClient(client.app)
+    s_bob = bob.post(
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Bob",
             "mode": "continue",
             "requested_count": 8,
         },
     ).json()["session"]
-    assert s_bob["allocation"]["breakdown"]["untouched"] == 8
-    bob_imgs = client.get(f"/api/sessions/{s_bob['session_id']}/workspace").json()[
+    assert s_bob["allocation"]["allocated_count"] == 8
+    bob_imgs = bob.get(f"/api/sessions/{s_bob['session_id']}/workspace").json()[
         "images"
     ]
     assert len(bob_imgs) == 8
     for im in bob_imgs:
-        _save_label(client, s_bob["session_id"], im["image_id"])
+        _save_label(bob, s_bob["session_id"], im["image_id"])
 
     # Campaign reaches 10/10 = 100% coverage!
-    qstat = client.get(f"/api/sessions/{s_bob['session_id']}/queue-status").json()
-    assert qstat["coverage"]["covered_images"] == 10
-    assert qstat["coverage"]["coverage_pct"] == 100.0
-    assert qstat["coverage"]["reclaimable_stale_leases"] == 4
+    qstat = bob.get(f"/api/sessions/{s_bob['session_id']}/queue-status").json()
+    assert "coverage" not in qstat
+    coverage = get_campaign_coverage(client.app.state.db, cid)
+    assert coverage["covered_images"] == 10
+    assert coverage["coverage_pct"] == 100.0
+    assert coverage["reclaimable_stale_leases"] == 0
 
-    # Admin explicit stale release reclaims Alice's leftover stale rows cleanly
+    # Allocation already reclaimed the stale rows, so administrative cleanup is idempotent.
     rel_stale = client.post(
         f"/api/admin/campaigns/{cid}/release-stale", headers=headers
     )
     assert rel_stale.status_code == 200, rel_stale.text
-    assert rel_stale.json()["released_count"] == 4
+    assert rel_stale.json()["released_count"] == 0
     assert rel_stale.json()["coverage"]["reclaimable_stale_leases"] == 0
 
     # Even after release, if Alice's stale tab still saves an annotation, zero data loss occurs
@@ -247,12 +265,13 @@ def test_stale_lease_auto_recycle_admin_release_and_zero_loss(app_client):
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Charlie",
             "mode": "continue",
             "requested_count": 5,
         },
     ).json()["session"]
-    assert s_charlie["allocation"]["breakdown"]["extra_overlap"] == 5
+    assert s_charlie["allocation"]["allocated_count"] == 5
     rel_charlie = client.post(
         f"/api/admin/sessions/{s_charlie['session_id']}/release-unfinished",
         headers=headers,
@@ -265,7 +284,12 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
     client, _ = app_client
     headers = {"X-Admin-Token": ADMIN_TOKEN}
     camp = _upload_campaign(
-        client, "IRR Interleave", n_images=20, batch_size=10, irr_count=4
+        client,
+        "IRR Interleave",
+        n_images=20,
+        batch_size=10,
+        irr_count=4,
+        allow_overlap=True,
     )
     cid = camp["id"]
     assert camp["irr_image_count"] == 4
@@ -275,6 +299,7 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Alice",
             "mode": "continue",
             "requested_count": 10,
@@ -285,7 +310,7 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
     ]
     assert all("requires_double_annotation" not in im for im in alice_imgs)
     irr_ids_db = {
-        im["image_id"]
+        im["public_id"]
         for im in client.app.state.db.get_campaign_images(cid)
         if im["requires_double_annotation"]
     }
@@ -299,30 +324,43 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Bob",
             "mode": "continue",
             "requested_count": 10,
         },
     ).json()["session"]
-    assert s_bob["allocation"]["breakdown"]["irr_overlap"] == 2
-    assert s_bob["allocation"]["breakdown"]["untouched"] == 8
+    assert "breakdown" not in s_bob["allocation"]
+    assert s_bob["allocation"]["allocated_count"] == 10
     bob_imgs = client.get(f"/api/sessions/{s_bob['session_id']}/workspace").json()[
         "images"
     ]
     assert set(irr_in_alice).issubset({im["image_id"] for im in bob_imgs})
+
+    _save_label(client, s_bob["session_id"], irr_in_alice[0])
+    rows = client.get("/api/admin/export/json", headers=headers).json()["annotations"]
+    assert {
+        r["labeler_key"]: r["allocation_kind"]
+        for r in rows
+        if r["public_id"] == irr_in_alice[0]
+    } == {"alice": "untouched", "bob": "irr_overlap"}
 
     # Dan asks for 6 images while Bob's 8 are fresh-leased -> gets 2 untouched + 4 shared_in_progress
     s_dan = client.post(
         "/api/sessions/start",
         json={
             "campaign_id": cid,
+            "password": "test",
             "labeler_name": "Dan",
             "mode": "continue",
             "requested_count": 6,
         },
     ).json()["session"]
-    assert s_dan["allocation"]["breakdown"]["untouched"] == 2
-    assert s_dan["allocation"]["breakdown"]["shared_in_progress"] == 4
+    dan_ids = set(s_dan["allocation"]["allocated_image_ids"])
+    assert (
+        len(dan_ids) == 6
+        and len(dan_ids.intersection(im["image_id"] for im in bob_imgs)) == 4
+    )
 
     # Admin updates lease_ttl_hours and archives campaign -> allocate/release blocked with 403
     upd = client.patch(
@@ -398,6 +436,13 @@ def test_legacy_db_schema_migration_preserves_annotations(
 
     cfg = Settings.from_env(data_dir_override=data_dir)
     with TestClient(create_app(cfg)) as client:
+        login = {"labeler_name": "Anna", "password": "test", "campaign_id": "camp-1"}
+        assert client.post("/api/sessions/start", json=login).status_code == 403
+        with client.app.state.db.write_tx() as conn:
+            conn.execute(
+                "UPDATE participants SET credential=?", (password_record("test"),)
+            )
+        assert client.post("/api/sessions/start", json=login).status_code == 200
         ws = client.get("/api/sessions/0123456789abcdef0123456789abcdef/workspace")
         assert ws.status_code == 200, ws.text
         body = ws.json()
@@ -421,6 +466,7 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "ZeroUser",
             "mode": "continue",
             "requested_count": 10,
@@ -431,6 +477,7 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "ZeroUser",
             "mode": "continue",
             "requested_count": 4,
@@ -442,6 +489,7 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "ZeroUser",
             "mode": "continue",
             "requested_count": 6,
@@ -455,6 +503,7 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "Anna",
             "mode": "continue",
             "requested_count": 6,
@@ -466,10 +515,11 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
     # Label first 2 images (image 0 is IRR anchor in DB because irr_count=4 -> indices 0, 3, 6, 9; blinded in UI)
     assert "requires_double_annotation" not in a1_imgs[0]
     irr_ids_c1 = {
-        im["image_id"]
+        im["public_id"]
         for im in client.app.state.db.get_campaign_images(cid1)
         if im["requires_double_annotation"]
     }
+    a1_imgs.sort(key=lambda i: i["image_id"] not in irr_ids_c1)
     assert a1_imgs[0]["image_id"] in irr_ids_c1
     _save_label(client, s_a1["session_id"], a1_imgs[0]["image_id"])
     _save_label(client, s_a1["session_id"], a1_imgs[1]["image_id"])
@@ -479,14 +529,14 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "Anna",
             "mode": "fresh",
             "requested_count": 5,
         },
     ).json()["session"]
     assert s_a2["attempt_no"] == 2
-    assert s_a2["allocation"]["breakdown"]["irr_overlap"] == 0
-    assert s_a2["allocation"]["breakdown"]["untouched"] == 5
+    assert s_a2["allocation"]["allocated_count"] == 5
     a2_ids = {
         im["image_id"]
         for im in client.get(f"/api/sessions/{s_a2['session_id']}/workspace").json()[
@@ -500,14 +550,15 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         f"/api/sessions/{s_a2['session_id']}/release-unfinished"
     ).json()
     assert rel_a2["released_count"] == 5
-    assert rel_a2["coverage"]["leased_in_progress"] == 0
-    assert rel_a2["coverage"]["untouched_images"] == 10
+    assert get_campaign_coverage(client.app.state.db, cid1)["leased_in_progress"] == 0
+    assert get_campaign_coverage(client.app.state.db, cid1)["untouched_images"] == 10
 
     # H3: Admin scoped labeler release across multiple campaigns
     client.post(
         "/api/sessions/start",
         json={
             "campaign_id": cid1,
+            "password": "test",
             "labeler_name": "MultiCamp",
             "mode": "continue",
             "requested_count": 4,
@@ -517,6 +568,7 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
         "/api/sessions/start",
         json={
             "campaign_id": cid2,
+            "password": "test",
             "labeler_name": "MultiCamp",
             "mode": "continue",
             "requested_count": 3,

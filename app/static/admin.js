@@ -77,11 +77,15 @@ function showDashboardView() {
 function syncExportLinks() {
   const cid = els.campaignFilter.value;
   const q = cid ? `?campaign_id=${encodeURIComponent(cid)}` : "";
+  const scope = document.getElementById("includeDrafts").checked ? q + (q ? "&" : "?") + "include_drafts=true" : q;
   const targets = [
-    [els.exportJsonLink, `/api/admin/export/json${q}`],
-    [els.exportParquetLink, `/api/admin/export/parquet${q}`],
+    [els.exportJsonLink, `/api/admin/export/json${scope}`],
+    [els.exportParquetLink, `/api/admin/export/parquet${scope}`],
     [els.exportEventsLink, `/api/admin/export/events.ndjson${q}`],
   ];
+  for (const link of els.campaignsTableBody.querySelectorAll("a[data-base-href]")) {
+    targets.push([link, link.dataset.baseHref + (scope === q ? "" : "&include_drafts=true")]);
+  }
   for (const [el, url] of targets) {
     if (!el) continue;
     if (isDemoMode()) {
@@ -206,6 +210,7 @@ async function refreshDashboard() {
       onReleaseStale: releaseStaleLeases,
       onToggleActive: toggleCampaignStatus,
     });
+    syncExportLinks();
     if (isDemoMode()) {
       for (const a of els.campaignsTableBody.querySelectorAll('a[href^="/api/admin/export/"]')) {
         a.dataset.exportHref = a.getAttribute("href") || "";
@@ -267,6 +272,7 @@ async function handleUploadCampaign(e) {
 
   const fd = new FormData();
   fd.append("name", name);
+  fd.append("allow_overlap", String(document.getElementById("allowOverlap").checked));
   fd.append("description", els.campaignDescInput.value.trim());
   fd.append("batch_size", els.campaignBatchSize.value || "200");
   fd.append("irr_count", els.campaignIrrCount.value || "0");
@@ -280,7 +286,7 @@ async function handleUploadCampaign(e) {
   els.uploadSubmitBtn.textContent = "Uploading...";
   try {
     const data = await fetchJson("/api/admin/campaigns", { method: "POST", body: fd });
-    const skipNote = data.skipped_count > 0 ? ` (${data.skipped_count} non-image files skipped)` : "";
+    const skipNote = data.skipped_count > 0 ? ` (${data.skipped_count} unsupported files skipped)` : "";
     showAdminBanner(
       `Created campaign "${data.campaign.name}" with ${data.campaign.image_count.toLocaleString()} verified images${skipNote}.`,
       "ok"
@@ -355,6 +361,7 @@ async function handleDemoExportClick(e) {
 
 async function init() {
   initThemeControls();
+  document.getElementById("includeDrafts").addEventListener("change", syncExportLinks);
   if (isDemoMode()) {
     const pill = els.adminAppView?.querySelector(".brand-group .version-pill");
     const loginLead = els.adminLoginView?.querySelector(".entry-lead");

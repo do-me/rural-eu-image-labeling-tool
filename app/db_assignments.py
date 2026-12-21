@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import secrets
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from app.db_schema import CampaignInactiveError, utc_now_iso
@@ -13,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def stale_cutoff_iso(lease_ttl_hours: int) -> str:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=max(1, int(lease_ttl_hours)))
+    cutoff = datetime.now(UTC) - timedelta(hours=max(1, int(lease_ttl_hours)))
     return cutoff.isoformat(timespec="seconds")
 
 
@@ -21,7 +22,7 @@ def _load_campaign_state_in_tx(
     conn: sqlite3.Connection, campaign_id: str
 ) -> dict[str, Any]:
     camp = conn.execute(
-        "SELECT id, is_active, default_batch_size, lease_ttl_hours FROM campaigns WHERE id = ?",
+        "SELECT id, is_active, allow_overlap, default_batch_size, lease_ttl_hours FROM campaigns WHERE id = ?",
         (campaign_id,),
     ).fetchone()
     if camp is None:
@@ -224,20 +225,15 @@ def _select_prioritized_ids(
     tier_irr_other: list[tuple[Any, ...]],
     tier_in_progress: list[tuple[Any, ...]],
     tier_extra: list[tuple[Any, ...]],
-) -> tuple[list[str], dict[str, int]]:
+) -> tuple[list[str], dict[str, str]]:
     chosen: list[str] = []
-    breakdown = {
-        "untouched": 0,
-        "irr_overlap": 0,
-        "shared_in_progress": 0,
-        "extra_overlap": 0,
-    }
+    kinds: dict[str, str] = {}
 
     def take(items: list[tuple[Any, ...]], limit: int, bucket: str) -> int:
         taken = 0
         for row in items[: max(0, limit)]:
             chosen.append(str(row[-1]))
-            breakdown[bucket] += 1
+            kinds[chosen[-1]] = bucket
             taken += 1
         return taken
 
@@ -258,7 +254,7 @@ def _select_prioritized_ids(
     if len(chosen) < count:
         take(tier_extra, count - len(chosen), "extra_overlap")
 
-    return chosen, breakdown
+    return chosen, kinds
 
 
 def allocate_images_for_session_in_tx(
@@ -294,10 +290,24 @@ def allocate_images_for_session_in_tx(
 
     count = max(1, int(requested_count))
     tiers = _rank_candidates(state, sess["labeler_key"], excluded)
-    chosen_ids, breakdown = _select_prioritized_ids(count, *tiers)
+    if not state["campaign"]["allow_overlap"]:
+        tiers = (*tiers[:3], [], [])
+    chosen_ids, kinds = _select_prioritized_ids(count, *tiers)
 
     now = utc_now_iso()
     if chosen_ids:
+        # Reassignment ends the displaced lease even if its owner later resumes the session.
+        conn.executemany(
+            "UPDATE session_assignments SET status='released',released_at=? "
+            "WHERE campaign_id=? AND image_id=? AND status='assigned' AND session_id IN "
+            "(SELECT id FROM sessions WHERE last_activity_at < ?)",
+            [
+                (now, sess["campaign_id"], iid, state["stale_cutoff"])
+                for iid in chosen_ids
+                if iid in state["stale_claims"]
+            ],
+        )
+        secrets.SystemRandom().shuffle(chosen_ids)
         next_slot = (
             int(
                 conn.execute(
@@ -310,16 +320,17 @@ def allocate_images_for_session_in_tx(
         conn.executemany(
             """
             INSERT INTO session_assignments (
-                session_id, campaign_id, image_id, slot_order, status, assigned_at, released_at
-            ) VALUES (?, ?, ?, ?, 'assigned', ?, NULL)
+                session_id, campaign_id, image_id, slot_order, status, assigned_at, released_at, allocation_kind
+            ) VALUES (?, ?, ?, ?, 'assigned', ?, NULL, ?)
             ON CONFLICT(session_id, image_id) DO UPDATE SET
                 slot_order = excluded.slot_order,
                 status = 'assigned',
                 assigned_at = excluded.assigned_at,
+                allocation_kind = excluded.allocation_kind,
                 released_at = NULL
             """,
             [
-                (session_id, sess["campaign_id"], iid, next_slot + idx, now)
+                (session_id, sess["campaign_id"], iid, next_slot + idx, now, kinds[iid])
                 for idx, iid in enumerate(chosen_ids)
             ],
         )
@@ -327,15 +338,21 @@ def allocate_images_for_session_in_tx(
         "UPDATE sessions SET last_activity_at = ? WHERE id = ?", (now, session_id)
     )
 
+    public_ids = {
+        row["id"]: row["public_id"]
+        for row in conn.execute(
+            "SELECT id,public_id FROM campaign_images WHERE campaign_id=?",
+            (sess["campaign_id"],),
+        )
+    }
     total_assigned = len(excluded) + len(chosen_ids)
     campaign_total = len(state["images"])
     return {
         "allocated_count": len(chosen_ids),
-        "allocated_image_ids": chosen_ids,
-        "breakdown": breakdown,
+        "allocated_image_ids": [public_ids[i] for i in chosen_ids],
         "total_assigned": total_assigned,
         "campaign_total": campaign_total,
-        "remaining_available": max(0, campaign_total - total_assigned),
+        "remaining_available": sum(len(t) for t in tiers) - len(chosen_ids),
     }
 
 
@@ -366,3 +383,19 @@ def allocate_session_images(
         allocation = allocate_images_for_session_in_tx(conn, session_id, count)
         coverage = compute_campaign_coverage_in_tx(conn, sess["campaign_id"])
     return {"allocation": allocation, "coverage": coverage}
+
+
+def available_count(db: Database, session: dict, queue: list[dict]) -> int:
+    with db.read_conn() as conn:
+        state = _load_campaign_state_in_tx(conn, session["campaign_id"])
+        if state["campaign"]["allow_overlap"]:
+            return max(0, len(state["images"]) - len(queue))
+        excluded = {
+            r[0]
+            for r in conn.execute(
+                "SELECT image_id FROM session_assignments WHERE session_id=? AND status!='released'",
+                (session["id"],),
+            )
+        }
+        tiers = _rank_candidates(state, session["labeler_key"], excluded)
+        return sum(len(t) for t in tiers[:3])

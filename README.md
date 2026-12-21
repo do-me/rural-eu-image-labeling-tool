@@ -12,7 +12,7 @@ Try the full interface directly in your browser without installing anything:
 - **All card, Stage-0, and subtype reference examples** (`237` curated exemplar photos across `305` reference slots), zoomable with license attribution.
 - **20-image read-only Tutorial Mode** showing pre-labeled gold examples with concise coding rationales.
 - **Full workflow simulated locally in `localStorage`**: returning-user resume vs. fresh attempt, auto-save, dynamic batch settings, dark/light mode, URL state persistence, and a live **[Admin dashboard preview](https://do-me.github.io/rural-eu-image-labeling-tool/admin.html)** with client-side JSON and NDJSON export.
-- **Zero code duplication**: `.github/workflows/deploy-pages.yml` builds the static preview directly from `app/static/` and `app/defaults/` via [`scripts/build_demo_site.py`](scripts/build_demo_site.py) on every push to `main`, so the preview never drifts from the production app.
+- The preview shares the application UI and simulates its backend in one browser. The demo password is local, the admin screen accepts any value, and sample allocation follows a fixed order. Use a throwaway password. Anyone with access to that browser profile can inspect or clear demo data. Run a shared campaign on the Python server.
 
 ## Screenshots
 
@@ -33,11 +33,13 @@ Protected by `LABELER_ADMIN_TOKEN` when self-hosted (pre-populated in the static
 
 ## Durability and architecture
 
-- **Hidden server-side priority queue and simplified rater UX:** Labelers enter their name and how many images they want to label (default `50`, with quick presets `25 / 50 / 100 / 200 / All`), with zero sampling or IRR jargon exposed. Administrators set per-image priority weights via `POST /api/admin/campaigns/{campaign_id}/priorities`, and serialized SQLite `BEGIN IMMEDIATE` allocations pull highest-priority untouched/IRR images first while preventing overlap between concurrent raters.
+- **Allocation.** The server selects by priority and shuffles the selected images. Administrators can set priorities via `POST /api/admin/campaigns/{campaign_id}/priorities`. The default is to return a smaller batch when no more eligible images exist. A second rater can receive designated double-coding images after the first confirmation. Stale leases can be reassigned. Selecting extra overlap at campaign creation also permits sharing live work or repeating completed images.
+- **Late work.** Previously assigned images can still be submitted from an open tab after release. Explicitly resuming an old attempt restores its released drafts. These cases may overlap with reassigned work. Admin exports carry `allocation_kind` and `released_at` for review. A never-assigned image is rejected.
+- **Blind photographs.** Raters see random public identifiers. Uploads and seeds are decoded, oriented and saved as metadata-free PNGs. Budget for larger files. The admin export retains source filename, SHA-256, internal and public IDs. Older campaigns are normalized when served. Check image pixels, campaign descriptions and license text for identifying content before publication and retain source originals separately.
 - **Human-ergonomics hardened (`Taxonomy v3.2.4` default):** Bundles [`app/defaults/taxonomy_v3_2_4.json`](app/defaults/taxonomy_v3_2_4.json) (`62` Layer-1 classes + `QA00` safety valve, `8` required subtype parents, `91` subtypes, Stage-0 `historic_or_archival_photo` flag, optional viewpoint on `PG_OUTDOOR_CLOSEUP`), `237` visually verified open-licensed European exemplar photos across Stage 0, Layer 1, and subtypes, and a `20`-image read-only **Tutorial Mode** (`/api/tutorial`). Organizes the workspace into **Tab 0: Scene & View**, **Tabs 1–5: Feature Axes**, **All**, and **Summary** with Dominant Feature radios, scene flags, and `QA00`, plus URL query-string state persistence across reloads.
 - **Always-on auto-save and manual confirm:** Every labeler action fires a coalesced single-flight draft save to SQLite (with local offline draft caching and `sendBeacon` on tab close). Explicit **Confirm** and **Confirm & Next** (`Ctrl/Cmd+Enter`) validate all `v3.2.4` rules and finalize completion.
 - **Single-file SQLite WAL:** Runs in one Python process (`workers=1`) with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=FULL`, `PRAGMA busy_timeout=30000`, `PRAGMA foreign_keys=ON`, and serialized `BEGIN IMMEDIATE` write transactions.
-- **Layered zero-data-loss protection:** Every save appends to an immutable `annotation_events` table, mirrors synchronously to an `os.fsync()`-flushed NDJSON journal (`data/journal/annotation_events.ndjson`), enforces client-side idempotency keys (`client_request_id`), caches offline drafts in `localStorage` keyed by server revision, and writes automatic rolling hot backups via `sqlite3.Connection.backup()` (`data/backups/`).
+- **Durability.** SQLite is authoritative. Each accepted operation appends to `annotation_events`. The fsynced NDJSON mirror is checked at startup, repaired from SQLite after failures, and any mismatched file is preserved for review. Rolling snapshots cover SQLite only. See the off-host procedure below.
 - **Minimal dependencies and strict security:** FastAPI + SQLite + vanilla ES modules (no database daemon, no JS bundler, no external CDN). Strict CSP (`default-src 'self'`, zero `'unsafe-inline'`), signed `HttpOnly` `SameSite=Strict` admin cookie, constant-time token comparison, fail-closed `Origin`/`Sec-Fetch-Site` CSRF checks (with trusted `X-Forwarded-Host` support), and per-IP failed-login rate limiting.
 - **Automatic `.env` loading:** Both `python -m app.main` and `scripts/seed_eu27_campaign.py` load `.env` from the repository root automatically without overriding already-set process environment variables.
 
@@ -52,6 +54,25 @@ uv run python -m app.main
 
 - Labeler UI: `http://127.0.0.1:8765/`
 - Admin dashboard: `http://127.0.0.1:8765/admin` (if `LABELER_ADMIN_TOKEN` is unset, an initial token is auto-generated at `data/.admin_token` with `chmod 600`)
+
+### Signing in and upgrading
+
+Each participant should use one unique name across campaigns. The first session registers that name with a password of at least four characters. Case and whitespace variants of the name refer to the same person. The password has no composition rules. A signed HttpOnly cookie grants one attempt at a time in a browser profile. Use **Switch user** on shared machines and separate profiles for simultaneous raters. Use HTTPS and set `LABELER_SECURE_COOKIES=1` on the server. This is lightweight protection for a trusted group. It cannot stop one person registering several names.
+
+Before upgrading, have raters finish saves, close old tabs, stop the service and copy the complete data directory and any external exemplars to protected storage. Keep that copy for rollback. The first startup migrates drafts and restores a preceding submitted revision where the event history records one. Review historical edits with the raters. Earlier valid-looking autosaves cannot be distinguished reliably from deliberate confirmations. Resolve old browser-only drafts before switching to the new public IDs.
+
+Existing names are locked until assigned a password. With the service stopped, use the same OS user and environment as the application. This command can also preassign a name or reset a password. It prompts twice, invalidates the previous grant and snapshots the database.
+
+```bash
+uv run --frozen python -m scripts.set_labeler_password "Anna K."
+```
+
+### Interpretation and API changes
+
+- Session lookup and start require a `password`. Keep the cookie for subsequent requests. Use the workspace `image_id` and send `base_revision` from the latest draft or confirmed row, or zero for new work. Use a fresh `client_request_id` per operation and reuse it only for an identical retry. HTTP 409 means the operation conflicts with stored state. Download unsaved edits before discarding them and reloading.
+- Workspace `annotations` contains confirmations. `drafts` contains working copies. A change to a confirmed answer remains a draft until confirmed again. For multiple features send a selected `dominant_code` or explicitly set `dominant_tie=true` on confirmation.
+- JSON 1.1 and Parquet default to the latest confirmed answer per image per attempt. Select **Include working drafts** or append `include_drafts=true` for review. This can add a second row for the same image and attempt. NDJSON includes the full event history through a fixed ledger watermark. All three are private admin data.
+- The raw response retains `QA00`. Feature counts follow the campaign taxonomy exclusions. Batch completion counts confirmations across assigned attempts. Campaign coverage counts unique images. Independent raters are counted by normalized name. Pace uses the stored elapsed time at first confirmation, including resumed draft intervals where available. Historical times may reflect earlier edits.
 
 ### Building the static preview locally
 
@@ -131,11 +152,13 @@ rsync -avz --progress \
 sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   /opt/rural-eu-image-labeling-tool/scripts/seed_eu27_campaign.py \
   --pkg-dir /tmp/benchmark_annotation_pkg \
+  --expected-count 2000 \
   --campaign-id eu27-rural-v324 \
   --campaign-name "EU-27 Rural Benchmark v3.2.4" \
   --description "Stratified 2,000-image EU-27 blind rural benchmark"
-rm -rf /tmp/benchmark_annotation_pkg
 ```
+
+Run the importer with the application stopped. Keep the package until you verify the expected image count and test the backup. Missing, damaged or duplicate entries abort the import. Re-running verifies an existing campaign against the supplied manifest and file hashes.
 
 ### 5. Enable `systemd` and put Caddy or Nginx in front for TLS
 
@@ -183,12 +206,19 @@ server {
 curl -fsS http://127.0.0.1:8765/api/health
 ```
 
-For off-host disaster recovery, schedule an hourly or daily sync of `data/backups/` and `data/journal/annotation_events.ndjson` (never copy the live `-wal` file directly; use `data/backups/` or `GET /api/admin/backup/sqlite`):
+Monitor `/api/health` for HTTP 503 on missing photos or pending mirror and backup repairs. A local hot snapshot runs on campaign creation, every `LABELER_BACKUP_EVERY_N_SAVES` committed events (default 25), or after one hour with a minute polling interval. The event watermark survives restarts. A local disk failure can lose **all work since the last verified off-host copy**.
+
+Run the following from the repository root with the service environment. Choose a new, private destination outside the application data directory. Schedule the job at least hourly for a one-hour recovery target and alert if the most recent verified remote copy gets older. Also run it after imports and credential changes.
 
 ```bash
-rsync -az user@your-server:/opt/rural-eu-image-labeling-tool/data/backups/ ~/rural_labeler_backups/
-rsync -az user@your-server:/opt/rural-eu-image-labeling-tool/data/journal/ ~/rural_labeler_backups/journal/
+bundle="/private/backup-root/labeler-$(date -u +%Y%m%dT%H%M%SZ)"
+uv run --frozen python -m scripts.backup_campaigns "$bundle" &&
+  rsync -a "$bundle" backup-host:/private/labeler/
 ```
+
+The bundle includes a consistent SQLite snapshot, all referenced campaign photos, the active exemplars and SHA-256 checksums. Protect it like the live database, including password hashes. Store configuration, keys and private crosswalks separately. The downloadable SQLite snapshot alone cannot serve photographs.
+
+On a clean restore host, run `uv run --frozen python -m scripts.backup_campaigns --verify /path/to/bundle` **before** starting the service. Copy the verified bundle into an empty `LABELER_DATA_DIR`. Restore the environment and point the exemplars override at the restored exemplars or unset it. Start one worker, check health, resume an attempt, load photos and compare the exported watermark with `checksums.json`. SQLite rebuilds the journal. Keep any later journal separately for reconciliation. It cannot reconstruct missing assignments, accounts or assets.
 
 ## Docker
 
@@ -201,5 +231,8 @@ docker compose up -d --build
 ## Running tests
 
 ```bash
-uv run --group dev pytest -v
+uv run --frozen pytest -v
+npm install --no-save --no-package-lock playwright@1.62.1
+npx playwright install chromium
+PYTHONPATH=. uv run --frozen python tests/run_browser.py
 ```

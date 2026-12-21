@@ -14,9 +14,11 @@ function draftKey(sessionId, imageId) {
   return `rl_draft:${sessionId}:${imageId}`;
 }
 
-export function saveLocalDraft(sessionId, imageId, payload, baseRevision = 0) {
-  const stamped = { ...payload, base_revision: baseRevision, draft_saved_at: new Date().toISOString() };
-  storageSet("local", draftKey(sessionId, imageId), JSON.stringify(stamped));
+export function saveLocalDraft(sessionId, imageId, payload, previousId) {
+  const existing = loadLocalDraft(sessionId, imageId);
+  if (existing && existing.client_request_id !== previousId) return false;
+  const stamped = { ...payload, draft_saved_at: new Date().toISOString() };
+  return storageSet("local", draftKey(sessionId, imageId), JSON.stringify(stamped));
 }
 
 export function loadLocalDraft(sessionId, imageId) {
@@ -29,7 +31,8 @@ export function loadLocalDraft(sessionId, imageId) {
   }
 }
 
-export function clearLocalDraft(sessionId, imageId) {
+export function clearLocalDraft(sessionId, imageId, requestId) {
+  if (!requestId || loadLocalDraft(sessionId, imageId)?.client_request_id !== requestId) return;
   storageRemove("local", draftKey(sessionId, imageId));
 }
 
@@ -42,11 +45,13 @@ export function buildAnnotationPayload(state, els, status = "submitted") {
   for (const [code, entry] of state.selected.entries()) {
     labelsObj[code] = { certainty: entry.certainty, subtypes: [...entry.subtypes] };
   }
-  if (!state.pendingRequestId) state.pendingRequestId = generateRequestId();
+  const latest = state.draftsByImageId[item.image_id] || state.savedByImageId[item.image_id];
   return {
     session_id: state.session.session_id,
     image_id: item.image_id,
-    client_request_id: state.pendingRequestId,
+    client_request_id: generateRequestId(),
+    base_revision: latest?.revision || 0,
+    dominant_tie: !isNonOutdoor && state.selected.size > 1 && state.dominantExplicit && !state.dominantCode,
     status,
     stage0_usability: usability,
     stage0_viewpoint: isNonOutdoor ? null : viewpoint || null,
@@ -212,7 +217,7 @@ export function populateFormFromSource(state, els, source) {
       Boolean(soleCode) &&
       state.dominantCode === soleCode &&
       !state.exclusiveFallbackCodes?.has(soleCode);
-    state.dominantExplicit = Boolean(source.dominant_code) || source.status === "submitted";
+    state.dominantExplicit = Boolean(source.dominant_code || source.dominant_tie) || source.status === "submitted";
     state.dominantAutoAssigned = isSingletonDominant;
     if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
     if (els.flagUncertain) els.flagUncertain.checked = Boolean(source.flagged_uncertain);

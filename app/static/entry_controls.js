@@ -66,6 +66,7 @@ async function beginSession(els, hooks, params) {
     const body = {
       campaign_id: campaignId,
       labeler_name: labelerName,
+      password: els.labelerPasswordInput.value,
       mode,
       session_id: sessionId,
       all_remaining: Boolean(allRemaining),
@@ -78,6 +79,7 @@ async function beginSession(els, hooks, params) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    els.labelerPasswordInput.value = "";
     storageSet("session", "rl_active_session_id", data.session.session_id);
     storageSet("local", "rl_last_labeler_name", data.session.labeler_name);
     await hooks.loadWorkspace(data.session.session_id, mode === "continue");
@@ -93,6 +95,12 @@ async function submitEntryLookup(state, els, hooks, e) {
   e.preventDefault();
   showEntryError(els, "");
   const name = els.labelerNameInput.value.trim();
+  const password = els.labelerPasswordInput.value;
+  if (Array.from(password).length < 4) {
+    showEntryError(els, "Enter at least 4 characters for your password.");
+    els.labelerPasswordInput.focus();
+    return;
+  }
   const camp = getSelectedCampaign(state, els);
   const campaignId = camp?.id;
   if (!name || !campaignId) {
@@ -111,22 +119,14 @@ async function submitEntryLookup(state, els, hooks, e) {
     const data = await fetchJson("/api/sessions/lookup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaign_id: campaignId, labeler_name: name }),
+      body: JSON.stringify({ campaign_id: campaignId, labeler_name: name, password }),
     });
     if (data.has_previous_labels && data.latest_session) {
       state.pendingLookup = { ...data, requestedCount };
-      const latest = data.latest_session;
-      const ts = latest.last_saved_at ? latest.last_saved_at.replace("T", " ").replace("+00:00", " UTC") : "";
-      const assigned = latest.assigned_count || data.total_images;
-      const unfinished = latest.unfinished_count ?? Math.max(0, assigned - latest.labeled_count);
-      const batchNote =
-        unfinished > 0
-          ? `${unfinished.toLocaleString()} remaining in your batch`
-          : "batch complete (you can add more in Settings)";
-      els.returnPromptSummary.textContent =
-        `Welcome back, ${data.labeler_name}. Attempt #${latest.attempt_no} has ` +
-        `${latest.labeled_count.toLocaleString()} of ${assigned.toLocaleString()} assigned images labeled ` +
-        `(${batchNote}${ts ? `, last saved ${ts}).` : ")."}`;
+      els.returnPromptSummary.textContent = `Welcome back, ${data.labeler_name}. Your newest attempt is selected.`;
+      els.attemptSelect.replaceChildren(...data.sessions.map((session) =>
+        new Option(`#${session.attempt_no} · ${session.labeled_count} confirmed · ${session.draft_count} drafts · ${session.unfinished_count} remaining`, session.session_id)
+      ));
       els.freshQuotaInput.max = String(Math.max(1, data.total_images));
       els.freshQuotaInput.value = String(Math.min(requestedCount, data.total_images));
       els.freshQuotaInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -158,7 +158,7 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
       campaignId: p.campaign_id,
       labelerName: p.labeler_name,
       mode: "continue",
-      sessionId: p.latest_session?.session_id || null,
+      sessionId: els.attemptSelect.value,
       requestedCount: p.requestedCount,
       allRemaining: false,
     });
@@ -181,11 +181,18 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
     state.pendingLookup = null;
     els.returnPromptBox.hidden = true;
     els.entryForm.hidden = false;
+    els.labelerPasswordInput.value = "";
     els.labelerNameInput.select();
     els.labelerNameInput.focus();
   });
   els.switchUserBtn.addEventListener("click", async () => {
     if (!(await hooks.confirmLeaveOrFlush())) return;
+    try {
+      await fetchJson("/api/sessions/logout", { method: "POST" });
+    } catch (error) {
+      window.alert(`Could not sign out. ${error.message}`);
+      return;
+    }
     hooks.cancelAutoSave();
     state.pendingLookup = null;
     state.previousSessionId = null;

@@ -87,6 +87,7 @@
             <h2 id="exportHeading">Export and backup</h2>
             <p class="field-hint">Downloads live data for the selected scope. All attempts and revisions are preserved.</p>
           </div>
+          <label><input id="includeDrafts" type="checkbox"> Include working drafts in JSON and Parquet</label>
           <div class="export-actions">
             <a id="exportJsonLink" class="btn btn-primary" href="/api/admin/export/json">Export JSON</a>
             <a id="exportParquetLink" class="btn btn-primary" href="/api/admin/export/parquet">Export Parquet</a>
@@ -113,7 +114,7 @@
           <span id="kpiCampaigns" class="kpi-sub">0 campaigns</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Median pace</span>
+          <span class="kpi-label">Median to first confirmation</span>
           <span id="kpiMedianSec" class="kpi-value">0.0 s</span>
           <span id="kpiFlagged" class="kpi-sub">0 flagged borderline</span>
         </div>
@@ -188,7 +189,8 @@
               <p class="field-hint">Leave empty to use the bundled GRANULAR v3.2.4 rural taxonomy.</p>
             </div>
 
-            <button id="uploadSubmitBtn" type="submit" class="btn btn-primary">Create campaign</button>
+            <label><input id="allowOverlap" type="checkbox"> Allow extra overlap after available images and planned double coding are exhausted</label>
+          <button id="uploadSubmitBtn" type="submit" class="btn btn-primary">Create campaign</button>
           </form>
         </article>
 
@@ -217,9 +219,10 @@
                 <tr>
                   <th scope="col">Labeler</th>
                   <th scope="col">Assigned</th>
-                  <th scope="col">Labels</th>
+                  <th scope="col">Confirmed (% assigned)</th>
+                  <th scope="col">Campaign coverage</th>
                   <th scope="col">Unfinished</th>
-                  <th scope="col">Median sec</th>
+                  <th scope="col">First confirm (s)</th>
                   <th scope="col">Last active (UTC)</th>
                   <th scope="col">Actions</th>
                 </tr>

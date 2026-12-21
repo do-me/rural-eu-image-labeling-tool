@@ -10,9 +10,9 @@ import {
   normalizeLabelerName,
   nowIso,
   saveDemoStore,
-  validateDemoAnnotationPayload,
 } from "./demo_store.js";
-import { resolveAssetUrl } from "./theme.js";
+import { countSubmittedInSession, handleSaveAnnotation } from "./demo_annotations.js";
+import { resolveAssetUrl, storageGet, storageRemove, storageSet } from "./theme.js";
 
 function getDemoImageMap(bundle) {
   const byId = new Map();
@@ -37,10 +37,6 @@ function formatDemoQueueImages(bundle, assignedIds) {
     });
   });
   return out;
-}
-
-function countSubmittedInSession(sess) {
-  return Object.values(sess.annotations || {}).filter((a) => a?.status === "submitted").length;
 }
 
 function allocateForSession(bundle, sess, count, allRemaining) {
@@ -80,6 +76,7 @@ function summarizeSession(sess) {
     started_at: sess.started_at,
     last_activity_at: sess.last_activity_at,
     labeled_count: submitted.length,
+    draft_count: Object.keys(sess.drafts || {}).length,
     assigned_count: assignedCount,
     unfinished_count: unfinished,
     last_saved_at: lastSaved,
@@ -92,18 +89,17 @@ function handleLookup(store, bundle, body) {
   if (!camp.is_active) throw httpError(403, "This campaign is archived.");
   const { key, display } = normalizeLabelerName(body.labeler_name);
   const sessions = listLabelerSessions(store, camp.id, key).map(summarizeSession);
-  const resumable = sessions.filter((s) => s.labeled_count > 0);
+  const resumable = sessions.filter((s) => s.labeled_count > 0 || s.draft_count > 0);
   const coverage = computeCampaignCoverage(store, bundle, camp.id);
   return {
     campaign_id: camp.id,
     campaign_name: camp.name,
     total_images: coverage.total_images,
     default_batch_size: camp.default_batch_size,
-    coverage,
     labeler_key: key,
     labeler_name: display,
     has_previous_labels: resumable.length > 0,
-    latest_session: resumable[0] || sessions[0] || null,
+    latest_session: sessions[0] || null,
     sessions,
   };
 }
@@ -112,12 +108,13 @@ function resumeExistingSession(store, bundle, ctx) {
   const { camp, key, existing, body, targetCount } = ctx;
   const chosen =
     (body.session_id && existing.find((s) => s.session_id === body.session_id)) ||
-    existing.find((s) => countSubmittedInSession(s) > 0) ||
     existing[0];
+  if (body.session_id && chosen.session_id !== body.session_id) throw httpError(404, "Unknown attempt.");
+  chosen.assigned_ids = [...new Set([...chosen.assigned_ids, ...Object.keys(chosen.drafts || {})])];
   let allocation = null;
   if ((chosen.assigned_ids || []).length === 0) {
     allocation = allocateForSession(bundle, chosen, targetCount, Boolean(body.all_remaining));
-  } else if (countSubmittedInSession(chosen) === 0 && (body.requested_count || body.all_remaining)) {
+  } else if (countSubmittedInSession(chosen) === 0 && !Object.keys(chosen.drafts || {}).length && (body.requested_count || body.all_remaining)) {
     if (targetCount < chosen.assigned_ids.length) {
       chosen.assigned_ids = chosen.assigned_ids.slice(0, targetCount);
     } else if (targetCount > chosen.assigned_ids.length) {
@@ -239,82 +236,13 @@ function handleWorkspace(store, bundle, sid) {
       default_batch_size: camp.default_batch_size,
       lease_ttl_hours: camp.lease_ttl_hours,
     },
-    coverage,
     taxonomy: bundle.taxonomy,
     taxonomy_rules: bundle.taxonomy_rules,
     exemplars: bundle.exemplars,
     images,
     annotations: saved,
+    drafts: sess.drafts || {},
     first_unlabeled_index: firstUnlabeled,
-  };
-}
-
-function handleSaveAnnotation(store, bundle, body) {
-  const sess = store.sessions[body.session_id];
-  if (!sess) throw httpError(404, "Unknown labeling session.");
-  const camp = store.campaigns[sess.campaign_id];
-  if (!camp?.is_active) throw httpError(403, "This campaign is archived.");
-  const img = getDemoImageMap(bundle).get(body.image_id);
-  if (!img) throw httpError(404, "Image not found.");
-
-  const cleaned = validateDemoAnnotationPayload(body, bundle);
-  const reqId = String(body.client_request_id || "").trim() || makeHexId();
-  const priorEv = store.events.find((ev) => ev.client_request_id === reqId);
-  if (priorEv) {
-    if (priorEv.session_id !== sess.session_id || priorEv.image_id !== img.image_id) {
-      throw httpError(409, "client_request_id already used for a different session or image.");
-    }
-    return {
-      ok: true,
-      saved: sess.annotations?.[img.image_id] || null,
-      total_saved: countSubmittedInSession(sess),
-      event_id: priorEv.event_id,
-      deduplicated: true,
-    };
-  }
-
-  const prev = sess.annotations?.[img.image_id] || null;
-  const now = nowIso();
-  const action =
-    cleaned.status === "draft" ? "draft" : prev?.status === "submitted" ? "update" : "create";
-  const saved = {
-    image_id: img.image_id,
-    blind_id: img.blind_id,
-    ...cleaned,
-    revision: (prev?.revision || 0) + 1,
-    created_at: prev?.created_at || now,
-    updated_at: now,
-  };
-
-  if (!sess.annotations) sess.annotations = {};
-  sess.annotations[img.image_id] = saved;
-  if (cleaned.status === "submitted" && !sess.assigned_ids.includes(img.image_id)) {
-    sess.assigned_ids.push(img.image_id);
-  }
-  sess.last_activity_at = now;
-  const eventId = store.next_event_id++;
-  store.events.push({
-    event_id: eventId,
-    client_request_id: reqId,
-    campaign_id: sess.campaign_id,
-    session_id: sess.session_id,
-    attempt_no: sess.attempt_no,
-    labeler_key: sess.labeler_key,
-    labeler_name: sess.labeler_name,
-    image_id: img.image_id,
-    blind_id: img.blind_id,
-    action,
-    revision: saved.revision,
-    payload: cleaned,
-    created_at: now,
-  });
-  saveDemoStore(store);
-  return {
-    ok: true,
-    saved,
-    total_saved: countSubmittedInSession(sess),
-    event_id: eventId,
-    deduplicated: false,
   };
 }
 
@@ -347,8 +275,7 @@ function handleSessionSubroute(store, bundle, method, match, body) {
       unfinished_count: Math.max(0, assignedCount - labeledCount),
       campaign_total: coverage.total_images,
       remaining_unassigned_for_session: Math.max(0, coverage.total_images - assignedCount),
-      coverage,
-    };
+      };
   }
   if (action === "allocate" && method === "POST") {
     if (!body.all_remaining && (!Number.isInteger(body.count) || body.count < 1)) {
@@ -359,7 +286,7 @@ function handleSessionSubroute(store, bundle, method, match, body) {
     return {
       ok: true,
       allocation,
-      coverage: computeCampaignCoverage(store, bundle, camp.id),
+      remaining_unassigned_for_session: bundle.demo_images.length - sess.assigned_ids.length,
       images: formatDemoQueueImages(bundle, sess.assigned_ids),
     };
   }
@@ -378,11 +305,40 @@ function handleSessionSubroute(store, bundle, method, match, body) {
       campaign_id: camp.id,
       released_count: prevLen - sess.assigned_ids.length,
       completed_count: doneIds.size,
-      coverage: computeCampaignCoverage(store, bundle, camp.id),
+      remaining_unassigned_for_session: bundle.demo_images.length - sess.assigned_ids.length,
       images: formatDemoQueueImages(bundle, sess.assigned_ids),
     };
   }
   throw httpError(404, `Unknown demo session route: ${action}`);
+}
+
+const grantKey = "rl_demo_grant";
+
+async function demoLogin(bundle, body, register) {
+  const { key } = normalizeLabelerName(body.labeler_name);
+  if (Array.from(body.password || "").length < 4) throw httpError(400, "Use at least four characters.");
+  const name = "user:" + key;
+  const prior = loadDemoStore(bundle).passwords?.[name];
+  const salt = prior?.salt || makeHexId();
+  const encode = (value) => new TextEncoder().encode(value);
+  const secret = await crypto.subtle.importKey("raw", encode(body.password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", salt: encode(salt), iterations: 600000, hash: "SHA-256",
+  }, secret, 256);
+  const hash = btoa(String.fromCharCode(...new Uint8Array(bits)));
+  const store = loadDemoStore(bundle);
+  const current = store.passwords?.[name];
+  if (current && current.hash !== hash) throw httpError(401, "Incorrect password for this name.");
+  if (!register) return handleLookup(store, bundle, body);
+  store.passwords ||= {};
+  store.passwords[name] = { salt, hash };
+  const result = handleStartSession(store, bundle, body);
+  if (!storageSet("session", grantKey, result.session.session_id)) throw httpError(507, "Session storage unavailable.");
+  return result;
+}
+
+function checkDemoSession(sid) {
+  if (!sid || storageGet("session", grantKey) !== sid) throw httpError(401, "Sign in again.");
 }
 
 export async function handleDemoRequest(url, options = {}) {
@@ -402,9 +358,8 @@ export async function handleDemoRequest(url, options = {}) {
     const campaigns = Object.values(store.campaigns)
       .filter((c) => c.is_active)
       .map((c) => ({
-        ...c,
+        id: c.id, name: c.name, default_batch_size: c.default_batch_size,
         image_count: bundle.demo_images.length,
-        ...computeCampaignCoverage(store, bundle, c.id),
       }));
     return { campaigns };
   }
@@ -418,18 +373,25 @@ export async function handleDemoRequest(url, options = {}) {
     };
   }
   if (pathname === "/api/sessions/lookup" && method === "POST") {
-    return handleLookup(store, bundle, parseJsonBody(options));
+    return demoLogin(bundle, parseJsonBody(options), false);
   }
   if (pathname === "/api/sessions/start" && method === "POST") {
-    return handleStartSession(store, bundle, parseJsonBody(options));
+    return demoLogin(bundle, parseJsonBody(options), true);
+  }
+  if (pathname === "/api/sessions/logout" && method === "POST") {
+    storageRemove("session", grantKey);
+    return { ok: true };
   }
   if (pathname === "/api/annotations" && method === "POST") {
-    return handleSaveAnnotation(store, bundle, parseJsonBody(options));
+    const body = parseJsonBody(options);
+    checkDemoSession(body.session_id);
+    return handleSaveAnnotation(store, bundle, body);
   }
   const sessMatch = pathname.match(
     /^\/api\/sessions\/([^/]+)\/(workspace|queue-status|allocate|release-unfinished)$/
   );
   if (sessMatch) {
+    checkDemoSession(sessMatch[1]);
     return handleSessionSubroute(store, bundle, method, sessMatch, parseJsonBody(options));
   }
   throw httpError(404, `Demo route not implemented: ${method} ${pathname}`);

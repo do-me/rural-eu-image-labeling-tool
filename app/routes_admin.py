@@ -5,9 +5,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import tempfile
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from fastapi import (
@@ -19,9 +17,8 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
@@ -29,12 +26,8 @@ from app import db_campaigns, db_leases
 from app.analytics import get_admin_stats
 from app.config import Settings
 from app.db import Database
-from app.exports import (
-    build_events_ndjson_bytes,
-    build_json_export_bytes,
-    build_parquet_export_bytes,
-)
-from app.routes_labeler import CAMPAIGN_ID_RE, SESSION_ID_RE
+from app.routes_exports import register_export_routes, validate_optional_campaign_id
+from app.routes_labeler import SESSION_ID_RE
 from app.security import (
     LoginRateLimiter,
     authenticate_admin_request,
@@ -82,15 +75,6 @@ def _parse_int_field(raw: Any, default: int, name: str, lo: int, hi: int) -> int
     return val
 
 
-def _validate_optional_campaign_id(campaign_id: str | None) -> str | None:
-    if not campaign_id:
-        return None
-    clean = campaign_id.strip()
-    if not CAMPAIGN_ID_RE.match(clean):
-        raise HTTPException(status_code=400, detail="Invalid campaign_id parameter.")
-    return clean
-
-
 def _register_auth_routes(
     router: APIRouter, cfg: Settings, rate_limiter: LoginRateLimiter
 ) -> None:
@@ -132,7 +116,7 @@ def _register_auth_routes(
 
 async def _parse_campaign_form(
     request: Request, cfg: Settings
-) -> tuple[str, str, int, int, int, list[UploadFile], dict[str, Any]]:
+) -> tuple[str, str, int, int, int, bool, list[UploadFile], dict[str, Any]]:
     form = await request.form(
         max_files=cfg.max_upload_files + 2,
         max_fields=cfg.max_upload_files + 10,
@@ -177,6 +161,7 @@ async def _parse_campaign_form(
         batch_size,
         irr_count,
         lease_ttl_hours,
+        form.get("allow_overlap") == "true",
         files,
         taxonomy,
     )
@@ -191,7 +176,7 @@ def _register_campaign_routes(
     @router.get("/api/admin/stats", dependencies=[Depends(require_admin)])
     def admin_stats(campaign_id: str | None = Query(default=None)) -> dict[str, Any]:
         return get_admin_stats(
-            db, campaign_id=_validate_optional_campaign_id(campaign_id)
+            db, campaign_id=validate_optional_campaign_id(campaign_id)
         )
 
     @router.post("/api/admin/campaigns", dependencies=[Depends(require_admin)])
@@ -202,14 +187,17 @@ def _register_campaign_routes(
             batch_size,
             irr_count,
             lease_ttl_hours,
+            allow_overlap,
             files,
             taxonomy,
         ) = await _parse_campaign_form(request, cfg)
         campaign_id = make_campaign_id(clean_name)
+        owns_directory = False
         try:
             image_records, skipped = await ingest_campaign_uploads(
                 cfg, campaign_id, files, batch_size=batch_size, irr_count=irr_count
             )
+            owns_directory = True
             created = await run_in_threadpool(
                 db.create_campaign,
                 campaign_id,
@@ -219,11 +207,13 @@ def _register_campaign_routes(
                 image_records,
                 batch_size,
                 lease_ttl_hours,
+                allow_overlap=allow_overlap,
             )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except Exception:
-            shutil.rmtree(cfg.campaigns_dir / campaign_id, ignore_errors=True)
+        except Exception as exc:
+            if owns_directory and db.get_campaign(campaign_id) is None:
+                shutil.rmtree(cfg.campaigns_dir / campaign_id)
+            if isinstance(exc, ValueError):
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
             raise
 
         return JSONResponse(
@@ -242,7 +232,7 @@ def _register_campaign_routes(
     def admin_update_campaign(
         campaign_id: str, req: CampaignUpdateRequest
     ) -> dict[str, Any]:
-        cid = _validate_optional_campaign_id(campaign_id)
+        cid = validate_optional_campaign_id(campaign_id)
         if (
             req.is_active is None
             and req.lease_ttl_hours is None
@@ -283,7 +273,7 @@ def _register_lease_routes(
     def admin_update_priorities(
         campaign_id: str, req: ImagePrioritiesRequest
     ) -> dict[str, Any]:
-        cid = _validate_optional_campaign_id(campaign_id)
+        cid = validate_optional_campaign_id(campaign_id)
         if not cid:
             raise HTTPException(status_code=400, detail="Invalid campaign_id.")
         if any(not math.isfinite(float(v)) for v in req.priorities.values()):
@@ -301,7 +291,7 @@ def _register_lease_routes(
         dependencies=[Depends(require_admin)],
     )
     def admin_release_stale(campaign_id: str) -> dict[str, Any]:
-        cid = _validate_optional_campaign_id(campaign_id)
+        cid = validate_optional_campaign_id(campaign_id)
         if not cid:
             raise HTTPException(status_code=400, detail="Invalid campaign_id.")
         try:
@@ -330,73 +320,9 @@ def _register_lease_routes(
         dependencies=[Depends(require_admin)],
     )
     def admin_release_labeler(req: LabelerReleaseRequest) -> dict[str, Any]:
-        cid = _validate_optional_campaign_id(req.campaign_id)
+        cid = validate_optional_campaign_id(req.campaign_id)
         res = db_leases.release_labeler_unfinished(db, req.labeler_key, campaign_id=cid)
         return {"ok": True, **res}
-
-
-def _register_export_routes(
-    router: APIRouter,
-    cfg: Settings,
-    db: Database,
-    require_admin: Callable[[Request], None],
-) -> None:
-    @router.get("/api/admin/export/json", dependencies=[Depends(require_admin)])
-    def admin_export_json(campaign_id: str | None = Query(default=None)) -> Response:
-        cid = _validate_optional_campaign_id(campaign_id)
-        suffix = cid or "all_campaigns"
-        return Response(
-            content=build_json_export_bytes(db, campaign_id=cid),
-            media_type="application/json; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="rural_labels_{suffix}.json"'
-            },
-        )
-
-    @router.get("/api/admin/export/parquet", dependencies=[Depends(require_admin)])
-    def admin_export_parquet(campaign_id: str | None = Query(default=None)) -> Response:
-        cid = _validate_optional_campaign_id(campaign_id)
-        suffix = cid or "all_campaigns"
-        return Response(
-            content=build_parquet_export_bytes(db, campaign_id=cid),
-            media_type="application/vnd.apache.parquet",
-            headers={
-                "Content-Disposition": f'attachment; filename="rural_labels_{suffix}.parquet"'
-            },
-        )
-
-    @router.get(
-        "/api/admin/export/events.ndjson", dependencies=[Depends(require_admin)]
-    )
-    def admin_export_events(
-        campaign_id: str | None = Query(default=None),
-    ) -> Response:
-        cid = _validate_optional_campaign_id(campaign_id)
-        suffix = cid or "all_campaigns"
-        return Response(
-            content=build_events_ndjson_bytes(db, campaign_id=cid),
-            media_type="application/x-ndjson; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="rural_events_{suffix}.ndjson"'
-            },
-        )
-
-    @router.get("/api/admin/backup/sqlite", dependencies=[Depends(require_admin)])
-    def admin_download_backup() -> FileResponse:
-        cfg.tmp_dir.mkdir(parents=True, exist_ok=True)
-        tmp_dir = Path(tempfile.mkdtemp(prefix="rural_backup_", dir=cfg.tmp_dir))
-        snap_path = tmp_dir / "annotations_snapshot.sqlite"
-        try:
-            db.create_hot_backup(target_path=snap_path)
-        except Exception:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
-            raise
-        return FileResponse(
-            path=snap_path,
-            media_type="application/vnd.sqlite3",
-            filename="rural_labeler_snapshot.sqlite",
-            background=BackgroundTask(shutil.rmtree, tmp_dir, True),
-        )
 
 
 def build_admin_router(
@@ -424,5 +350,5 @@ def build_admin_router(
     _register_auth_routes(router, cfg, rate_limiter)
     _register_campaign_routes(router, cfg, db, require_admin)
     _register_lease_routes(router, db, require_admin)
-    _register_export_routes(router, cfg, db, require_admin)
+    register_export_routes(router, cfg, db, require_admin)
     return router

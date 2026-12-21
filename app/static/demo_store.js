@@ -142,6 +142,20 @@ export function loadDemoStore(bundle) {
   if (raw && raw !== lastPersistedRaw) {
     const parsed = parseStoredSnapshot(raw);
     if (parsed) {
+      for (const session of Object.values(parsed.sessions)) {
+        session.drafts ||= {};
+        for (const [imageId, answer] of Object.entries(session.annotations)) {
+          if (answer.status !== "draft") continue;
+          session.drafts[imageId] = answer;
+          delete session.annotations[imageId];
+          const prior = parsed.events.findLast((event) => event.session_id === session.session_id &&
+            event.image_id === imageId && event.payload.status === "submitted");
+          if (prior) {
+            session.annotations[imageId] = { ...answer, ...prior.payload, updated_at: prior.created_at,
+              revision: prior.revision, client_request_id: prior.client_request_id };
+          }
+        }
+      }
       memoryStore = parsed;
       lastPersistedRaw = raw;
       return memoryStore;
@@ -158,6 +172,10 @@ export function saveDemoStore(store) {
   const serialized = JSON.stringify(store);
   if (storageSet("local", DEMO_STORE_KEY, serialized)) {
     lastPersistedRaw = serialized;
+  } else {
+    memoryStore = null;
+    lastPersistedRaw = null;
+    throw httpError(507, "Browser storage is unavailable or full.");
   }
 }
 
@@ -298,6 +316,7 @@ export function validateDemoAnnotationPayload(body, bundle) {
       stage0_viewpoint: null,
       labels: {},
       dominant_code: null,
+      dominant_tie: false,
       flagged_uncertain: Boolean(body.flagged_uncertain),
       unmapped_feature: Boolean(body.unmapped_feature),
       historic_or_archival_photo: Boolean(body.historic_or_archival_photo),
@@ -317,8 +336,15 @@ export function validateDemoAnnotationPayload(body, bundle) {
     if (!isDraft) throw httpError(400, "dominant_code must be one of the selected features.");
     dominant = null;
   }
+  const multiple = Object.keys(labels).length > 1;
+  const tie = Boolean(body.dominant_tie && multiple);
+  if ((tie && dominant) || (!isDraft && multiple && !dominant && !tie)) {
+    throw httpError(400, "Choose one dominant feature or indicate a tie.");
+  }
+  if (rules.exclusive_fallback_codes.includes(dominant)) dominant = null;
   return {
     status,
+    dominant_tie: tie,
     stage0_usability: usability,
     stage0_viewpoint: viewpoint,
     labels,

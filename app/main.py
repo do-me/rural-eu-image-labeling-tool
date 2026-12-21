@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import shutil
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import STATIC_DIR, Settings, env_int
@@ -48,7 +51,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     rate_limiter = LoginRateLimiter()
 
+    @asynccontextmanager
+    async def lifespan(app):
+        stop = asyncio.Event()
+
+        async def supervise():
+            while not stop.is_set():
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=60)
+                except TimeoutError:
+                    await asyncio.to_thread(db.maintain)
+
+        task = asyncio.create_task(supervise())
+        try:
+            yield
+        finally:
+            stop.set()
+            await task
+
     app = FastAPI(
+        lifespan=lifespan,
         title="Rural EU Image Labeling Tool",
         docs_url=None,
         redoc_url=None,
@@ -56,6 +78,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = cfg
     app.state.db = db
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        messages = [".".join(map(str, e["loc"])) + " " + e["msg"] for e in exc.errors()]
+        return JSONResponse({"detail": " | ".join(messages)}, status_code=422)
 
     @app.middleware("http")
     async def security_headers_middleware(request: Request, call_next):

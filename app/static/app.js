@@ -77,6 +77,7 @@ function showEntryView() {
   state.images = [];
   state.filtered = [];
   state.savedByImageId = {};
+  state.draftsByImageId = {};
   state.selected.clear();
   state.expandedCardCode = null;
   state.tabBeforeSearch = null;
@@ -183,6 +184,7 @@ async function loadTutorial(initialIdx = 1, initialTab = null) {
   state.campaign = { name: "Tutorial Mode", image_count: (data.items || []).length };
   state.images = data.items || [];
   state.savedByImageId = {};
+  state.draftsByImageId = {};
   hydrateTaxonomyState(data);
   applyTutorialChrome(true);
 
@@ -236,7 +238,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
   try {
     data = await fetchJson(`/api/sessions/${encodeURIComponent(sessionId)}/workspace`);
   } catch (err) {
-    if (err.status === 403 || err.status === 404) {
+    if (err.status === 401 || err.status === 403 || err.status === 404) {
       storageRemove("session", "rl_active_session_id");
       clearStoredWorkspaceView();
     }
@@ -253,6 +255,7 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
   state.coverage = data.coverage || null;
   state.images = data.images || [];
   state.savedByImageId = data.annotations || {};
+  state.draftsByImageId = data.drafts || {};
 
   hydrateTaxonomyState(data);
   applyTutorialChrome(false);
@@ -272,14 +275,14 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
     if (match) targetId = match.image_id;
   }
   if (!targetId) {
-    const fallback = jumpToFirstUnlabeled ? state.images[data.first_unlabeled_index] : state.images[0];
+    const fallback = state.images.find((i) => state.draftsByImageId[i.image_id]) || (jumpToFirstUnlabeled ? state.images[data.first_unlabeled_index] : state.images[0]);
     targetId = fallback ? fallback.image_id : null;
   }
 
   workspace.rebuildQueue(targetId, urlRestore?.tab || null);
 
   const doneCount = Object.values(state.savedByImageId).filter((a) => a?.status === "submitted").length;
-  const remainingMore = Math.max(0, (state.campaign.image_count || 0) - state.images.length);
+  const remainingMore = state.campaign.remaining_unassigned_for_session || 0;
   if (state.images.length === 0 && remainingMore > 0) {
     toast.show("No images currently assigned to this session.", "ok", {
       label: "Add images",
@@ -337,7 +340,7 @@ async function init() {
     await loadTutorial(urlState.idx, urlState.tab || null);
     return;
   }
-  const activeSessionId = urlState.sessionId || storageGet("session", "rl_active_session_id");
+  const activeSessionId = storageGet("session", "rl_active_session_id");
   if (activeSessionId) {
     const storedView = readStoredWorkspaceView(activeSessionId);
     const restore = {

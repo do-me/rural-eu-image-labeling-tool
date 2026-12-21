@@ -21,7 +21,13 @@ TUTORIAL_FNAME_RE = re.compile(r"^TUT_\d{2}\.jpg$")
 def load_tutorial_manifest() -> dict[str, Any]:
     if not TUTORIAL_MANIFEST_PATH.is_file():
         return {"version": "", "items": []}
-    return json.loads(TUTORIAL_MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest = json.loads(TUTORIAL_MANIFEST_PATH.read_text(encoding="utf-8"))
+    for item in manifest["items"]:
+        answer = item["annotation"]
+        answer["dominant_tie"] = len(answer["labels"]) > 1 and not answer.get(
+            "dominant_code"
+        )
+    return manifest
 
 
 def _manifest_is_current(manifest_path: Path) -> bool:

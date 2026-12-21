@@ -337,6 +337,12 @@ def validate_annotation_payload(
                     )
                 dominant_code = None
 
+    tie = bool(payload.get("dominant_tie")) and len(cleaned_labels) >= 2
+    if tie and dominant_code:
+        return None, "A tie cannot also have a dominant feature."
+    if not is_draft and len(cleaned_labels) >= 2 and not (dominant_code or tie):
+        return None, "Select a dominant feature or explicitly indicate a tie."
+
     try:
         elapsed_ms = max(0, min(int(payload.get("elapsed_ms", 0) or 0), 3_600_000))
     except (TypeError, ValueError):
@@ -348,6 +354,7 @@ def validate_annotation_payload(
         "stage0_viewpoint": viewpoint,
         "labels": cleaned_labels,
         "dominant_code": dominant_code,
+        "dominant_tie": tie,
         "flagged_uncertain": bool(payload.get("flagged_uncertain", False)),
         "unmapped_feature": bool(payload.get("unmapped_feature", False)),
         "historic_or_archival_photo": bool(

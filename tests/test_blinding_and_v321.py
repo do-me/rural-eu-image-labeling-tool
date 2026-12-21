@@ -60,6 +60,7 @@ def test_blinding_strips_compass_metadata_and_irr_flags(tmp_path: Path) -> None:
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": "Rater1",
                 "mode": "continue",
                 "requested_count": 4,
@@ -103,6 +104,7 @@ def test_draft_autosave_vs_submitted_completion_and_exports(tmp_path: Path) -> N
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": "RaterDraft",
                 "mode": "continue",
                 "requested_count": 3,
@@ -136,7 +138,7 @@ def test_draft_autosave_vs_submitted_completion_and_exports(tmp_path: Path) -> N
         qstat = client.get(f"/api/sessions/{sid}/queue-status").json()
         assert qstat["labeled_count"] == 0
         assert qstat["unfinished_count"] == 3
-        assert qstat["coverage"]["covered_images"] == 0
+        assert "coverage" not in qstat
 
         # 2. Submitting QA00 alongside another feature must be rejected.
         bad_qa = client.post(
@@ -179,6 +181,7 @@ def test_draft_autosave_vs_submitted_completion_and_exports(tmp_path: Path) -> N
         sub_resp = client.post(
             "/api/annotations",
             json={
+                "base_revision": 1,
                 "session_id": sid,
                 "image_id": img0,
                 "status": "submitted",
@@ -200,7 +203,7 @@ def test_draft_autosave_vs_submitted_completion_and_exports(tmp_path: Path) -> N
 
         qstat2 = client.get(f"/api/sessions/{sid}/queue-status").json()
         assert qstat2["labeled_count"] == 1
-        assert qstat2["coverage"]["covered_images"] == 1
+        assert "coverage" not in qstat2
 
         # 5. JSON and Parquet exports preserve status and unmapped_feature columns.
         j_exp = client.get(f"/api/admin/export/json?campaign_id={cid}").json()
@@ -267,7 +270,12 @@ def test_explicit_require_subtype_false_overrides_legacy_defaults(
         cid = resp.json()["campaign"]["id"]
         sess = client.post(
             "/api/sessions/start",
-            json={"campaign_id": cid, "labeler_name": "Tester", "mode": "continue"},
+            json={
+                "campaign_id": cid,
+                "password": "test",
+                "labeler_name": "Tester",
+                "mode": "continue",
+            },
         ).json()["session"]
         ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
         assert ws["taxonomy_rules"]["required_subtype_parents"] == []
@@ -311,6 +319,7 @@ def test_hidden_priority_scheduling_and_v324_default(tmp_path: Path) -> None:
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": "PrioRater",
                 "mode": "continue",
                 "requested_count": 2,
@@ -319,7 +328,7 @@ def test_hidden_priority_scheduling_and_v324_default(tmp_path: Path) -> None:
         ws = client.get(f"/api/sessions/{sess['session_id']}/workspace").json()
         assert ws["taxonomy"]["version"] == "3.2.4-freeze-candidate"
         got_ids = [im["image_id"] for im in ws["images"]]
-        assert got_ids == [imgs_db[4]["image_id"], imgs_db[3]["image_id"]]
+        assert set(got_ids) == {imgs_db[4]["public_id"], imgs_db[3]["public_id"]}
         assert all("priority" not in im for im in ws["images"])
 
 
@@ -335,6 +344,7 @@ def test_v323_historic_flag_closeup_optional_vp_and_bf14_subtypes(
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": "V323Rater",
                 "mode": "continue",
                 "requested_count": 2,
@@ -405,7 +415,12 @@ def test_v323_historic_flag_closeup_optional_vp_and_bf14_subtypes(
         pq_resp = client.get(f"/api/admin/export/parquet?campaign_id={cid}")
         assert pq_resp.status_code == 200
         tbl = pq.read_table(io.BytesIO(pq_resp.content))
-        assert tbl["historic_or_archival_photo"].to_pylist() == [True, False]
+        assert dict(
+            zip(
+                tbl["public_id"].to_pylist(),
+                tbl["historic_or_archival_photo"].to_pylist(),
+            )
+        ) == {imgs[0]["image_id"]: True, imgs[1]["image_id"]: False}
 
 
 def test_v324_cm08_split_qa00_null_dominant_and_seeder_guard(tmp_path: Path) -> None:
@@ -418,6 +433,7 @@ def test_v324_cm08_split_qa00_null_dominant_and_seeder_guard(tmp_path: Path) -> 
             "/api/sessions/start",
             json={
                 "campaign_id": cid,
+                "password": "test",
                 "labeler_name": "V324Rater",
                 "mode": "continue",
                 "requested_count": 2,

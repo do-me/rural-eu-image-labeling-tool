@@ -21,6 +21,7 @@ def create_campaign(
     images: list[dict[str, Any]],
     default_batch_size: int = 200,
     lease_ttl_hours: int = 72,
+    allow_overlap: bool = False,
 ) -> dict[str, Any]:
     now = utc_now_iso()
     batch_size = max(1, min(10_000, int(default_batch_size)))
@@ -28,8 +29,8 @@ def create_campaign(
     with db.write_tx() as conn:
         conn.execute(
             "INSERT INTO campaigns (id, name, description, taxonomy_json, is_active, "
-            "default_batch_size, lease_ttl_hours, created_at) "
-            "VALUES (?, ?, ?, ?, 1, ?, ?, ?)",
+            "default_batch_size, lease_ttl_hours, created_at, allow_overlap) "
+            "VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
             (
                 campaign_id,
                 name,
@@ -38,12 +39,13 @@ def create_campaign(
                 batch_size,
                 ttl_hours,
                 now,
+                allow_overlap,
             ),
         )
         conn.executemany(
             "INSERT INTO campaign_images (id, campaign_id, seq, blind_id, original_filename, "
-            "stored_relpath, batch, requires_double_annotation, priority, license_info, sha256, width, height, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stored_relpath, batch, requires_double_annotation, priority, license_info, sha256, width, height, created_at, public_id, media_sha256) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?)",
             [
                 (
                     im["id"],
@@ -60,6 +62,7 @@ def create_campaign(
                     int(im.get("width", 0)),
                     int(im.get("height", 0)),
                     now,
+                    im.get("media_sha256"),
                 )
                 for im in images
             ],
@@ -89,9 +92,10 @@ def list_campaigns_in_conn(conn: Any, active_only: bool = True) -> list[dict[str
     rows = conn.execute(
         f"""
         SELECT c.id, c.name, c.description, c.is_active, c.default_batch_size,
-               c.lease_ttl_hours, c.created_at,
+               c.lease_ttl_hours, c.created_at,c.allow_overlap,
+               (SELECT COUNT(*) FROM session_assignments sa WHERE sa.campaign_id=c.id AND sa.allocation_kind IN ('extra_overlap','shared_in_progress') AND sa.status != 'released') AS extra_assignments,
                (SELECT COUNT(*) FROM campaign_images ci WHERE ci.campaign_id = c.id) AS image_count,
-               (SELECT COUNT(*) FROM annotations a WHERE a.campaign_id = c.id) AS label_count,
+               (SELECT COUNT(*) FROM annotations a WHERE a.campaign_id = c.id AND a.status = 'submitted') AS label_count,
                (SELECT COUNT(DISTINCT s.labeler_key) FROM sessions s WHERE s.campaign_id = c.id) AS labeler_count
         FROM campaigns c {where} ORDER BY c.created_at DESC, c.id ASC
         """
@@ -111,6 +115,8 @@ def list_campaigns_in_conn(conn: Any, active_only: bool = True) -> list[dict[str
                 "created_at": r["created_at"],
                 "image_count": int(r["image_count"]),
                 "label_count": int(r["label_count"]),
+                "allow_overlap": bool(r["allow_overlap"]),
+                "extra_assignments": r["extra_assignments"],
                 "labeler_count": int(r["labeler_count"]),
                 "covered_images": cov["covered_images"],
                 "uncovered_images": cov["uncovered_images"],
@@ -186,7 +192,7 @@ def get_campaign(db: Database, campaign_id: str) -> dict[str, Any] | None:
 def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
         rows = conn.execute(
-            "SELECT id, seq, blind_id, original_filename, stored_relpath, batch, "
+            "SELECT id, public_id, seq, blind_id, original_filename, stored_relpath, batch, "
             "requires_double_annotation, priority, license_info, width, height FROM campaign_images "
             "WHERE campaign_id = ? ORDER BY seq ASC",
             (campaign_id,),
@@ -194,6 +200,7 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
     return [
         {
             "image_id": r["id"],
+            "public_id": r["public_id"],
             "seq": int(r["seq"]),
             "blind_id": r["blind_id"],
             "original_filename": r["original_filename"],

@@ -39,6 +39,7 @@ def lookup_labeler_sessions(
         rows = conn.execute(
             """
             SELECT s.id, s.labeler_name, s.attempt_no, s.started_at, s.last_activity_at,
+                   (SELECT COUNT(*) FROM annotation_drafts d WHERE d.session_id=s.id) AS draft_count,
                    (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS labeled_count,
                    (SELECT MAX(a.updated_at) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS last_saved_at,
                    (SELECT COUNT(*) FROM session_assignments sa
@@ -62,13 +63,14 @@ def lookup_labeler_sessions(
             "started_at": r["started_at"],
             "last_activity_at": r["last_activity_at"],
             "labeled_count": int(r["labeled_count"]),
+            "draft_count": int(r["draft_count"]),
             "assigned_count": int(r["assigned_count"]),
             "unfinished_count": int(r["unfinished_count"]),
             "last_saved_at": r["last_saved_at"],
         }
         for r in rows
     ]
-    resumable = [s for s in sessions if s["labeled_count"] > 0]
+    resumable = [s for s in sessions if s["labeled_count"] > 0 or s["draft_count"] > 0]
     return {
         "campaign_id": campaign_id,
         "campaign_name": camp["name"],
@@ -78,9 +80,7 @@ def lookup_labeler_sessions(
         "labeler_key": labeler_key,
         "labeler_name": display_name,
         "has_previous_labels": len(resumable) > 0,
-        "latest_session": resumable[0]
-        if resumable
-        else (sessions[0] if sessions else None),
+        "latest_session": sessions[0] if sessions else None,
         "sessions": sessions,
     }
 
@@ -102,8 +102,18 @@ def _resume_existing_session(
         (r for r in existing if req.session_id and r["id"] == req.session_id), None
     )
     if chosen is None:
-        chosen = next((r for r in existing if int(r["labeled_count"]) > 0), existing[0])
+        if req.session_id:
+            raise KeyError("Unknown attempt for this participant.")
+        chosen = existing[0]
     assigned_count = int(chosen["assigned_count"])
+    if req.session_id and chosen["draft_count"]:
+        resumed = conn.execute(
+            "UPDATE session_assignments SET status='assigned',assigned_at=?,released_at=NULL,allocation_kind='resumed_draft' "
+            "WHERE session_id=? AND status='released' AND image_id IN "
+            "(SELECT image_id FROM annotation_drafts WHERE session_id=?)",
+            (req.now, chosen["id"], chosen["id"]),
+        )
+        assigned_count += resumed.rowcount
     labeled_count = int(chosen["labeled_count"])
     allocation = None
     if assigned_count == 0:
@@ -111,7 +121,7 @@ def _resume_existing_session(
             conn, chosen["id"], req.target_count
         )
         assigned_count = int(allocation["total_assigned"])
-    elif labeled_count == 0 and req.adjust_quota:
+    elif labeled_count == 0 and not chosen["draft_count"] and req.adjust_quota:
         if req.target_count < assigned_count:
             trimmed = trim_session_unfinished_in_tx(
                 conn, chosen["id"], req.target_count, req.now
@@ -193,6 +203,7 @@ def start_or_resume_session(
         existing = conn.execute(
             """
             SELECT s.id, s.labeler_name, s.attempt_no, s.started_at, s.last_activity_at,
+                   (SELECT COUNT(*) FROM annotation_drafts d WHERE d.session_id=s.id) AS draft_count,
                    (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS labeled_count,
                    (SELECT COUNT(*) FROM session_assignments sa
                     WHERE sa.session_id = s.id AND sa.status IN ('assigned', 'completed')) AS assigned_count

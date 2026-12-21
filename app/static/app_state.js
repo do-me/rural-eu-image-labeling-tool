@@ -57,14 +57,20 @@ export function createAppState() {
     autosaveQueued: false,
     inFlightSavePromise: null,
     statusFilter: "all",
-    pendingRequestId: null,
+    draftsByImageId: {},
+    photoReady: false,
+    photoSequence: 0,
+    retryOperation: null,
+    conflicted: false,
+    localId: null,
   };
 }
 
 const DOM_IDS = [
   "toastRegion", "toastLiveRegion", "classHovercard",
   "entryView", "workspaceView", "entryForm", "entryError",
-  "entryTutorialTopBtn", "entryTutorialBtn", "labelerNameInput",
+  "entryTutorialTopBtn", "entryTutorialBtn", "labelerNameInput", "labelerPasswordInput", "attemptSelect",
+  "recoveryPanel", "recoveryMessage", "downloadEdits", "loadServer",
   "campaignPickerGroup", "entryCampaignSelect", "quotaFieldGroup",
   "initialQuotaInput", "quotaAvailabilityHint", "entryQuotaPresets",
   "entrySubmitBtn", "returnPromptBox", "returnPromptSummary",
@@ -79,7 +85,7 @@ const DOM_IDS = [
   "addMoreSubmitBtn", "addAllRemainingBtn", "releaseHint",
   "releaseUnfinishedBtn", "blindIdBadge", "savedBadge", "prevBtn",
   "nextBtn", "photoZoomOutBtn", "photoZoomResetBtn", "photoZoomInBtn",
-  "activePhotoViewport", "activePhoto", "activePhotoLicense", "annotationForm",
+  "retryPhoto", "activePhotoViewport", "activePhoto", "activePhotoLicense", "annotationForm",
   "axesSummaryText", "autosavePill", "cardsPerRowInput", "examplesCountInput",
   "taxonomySearchBar", "taxonomySearch", "searchMatchBadge",
   "axisTablist", "tabPanelsHost", "layer1ScrollArea", "subtypeDrawer",

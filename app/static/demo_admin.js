@@ -18,13 +18,14 @@ function medianSeconds(msList) {
   return Number((med / 1000).toFixed(1));
 }
 
-function collectSubmittedRows(store, bundle, campaignFilter) {
+function collectRows(store, bundle, campaignFilter, includeDrafts = false) {
   const byId = new Map(bundle.demo_images.map((im) => [im.image_id, im]));
   const rows = [];
   for (const sess of Object.values(store.sessions)) {
     if (campaignFilter && sess.campaign_id !== campaignFilter) continue;
-    for (const ann of Object.values(sess.annotations || {})) {
-      if (ann?.status !== "submitted") continue;
+    const answers = Object.values(sess.annotations || {});
+    if (includeDrafts) answers.push(...Object.values(sess.drafts || {}));
+    for (const ann of answers) {
       const meta = byId.get(ann.image_id);
       rows.push({
         image_id: ann.image_id,
@@ -42,6 +43,10 @@ function collectSubmittedRows(store, bundle, campaignFilter) {
         stage0_viewpoint: ann.stage0_viewpoint,
         labels: ann.labels,
         dominant_code: ann.dominant_code,
+        dominant_tie: Boolean(ann.dominant_tie),
+        taxonomy_version: bundle.taxonomy.version,
+        layer1_code_count: Object.keys(ann.labels).filter((code) =>
+          !bundle.taxonomy_rules.exclusive_fallback_codes.includes(code)).length,
         flagged_uncertain: ann.flagged_uncertain,
         unmapped_feature: ann.unmapped_feature,
         historic_or_archival_photo: ann.historic_or_archival_photo,
@@ -93,9 +98,9 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
       if (ann.updated_at > (entry.last_saved_at || "")) entry.last_saved_at = ann.updated_at;
     }
     for (const iid of sess.assigned_ids || []) {
-      entry.assigned.add(iid);
+      entry.assigned.add(`${sess.session_id}:${iid}`);
       if (!doneIds.has(iid)) {
-        entry.unfinished.add(iid);
+        entry.unfinished.add(`${sess.session_id}:${iid}`);
         entry.unfinished_sessions.add(sess.session_id);
       }
     }
@@ -109,7 +114,8 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
       assigned_images: e.assigned.size,
       unfinished_images: e.unfinished.size,
       unfinished_sessions: e.unfinished_sessions.size,
-      completion_pct: Math.min(100, Number(((100 * e.unique_images.size) / Math.max(totalImages, 1)).toFixed(1))),
+      completion_pct: Number((100 * e.labels_saved / Math.max(1, e.assigned.size)).toFixed(1)),
+      campaign_coverage_pct: Math.min(100, Number(((100 * e.unique_images.size) / Math.max(totalImages, 1)).toFixed(1))),
       attempts: e.attempts.size,
       median_sec: medianSeconds(e.elapsed_ms),
       last_saved_at: e.last_saved_at,
@@ -121,7 +127,7 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
 function buildAdminStats(store, bundle, campaignFilter) {
   const allCampaigns = Object.values(store.campaigns).map((c) => {
     const cov = computeCampaignCoverage(store, bundle, c.id);
-    const cRows = collectSubmittedRows(store, bundle, c.id);
+    const cRows = collectRows(store, bundle, c.id);
     const raters = new Set(
       Object.values(store.sessions)
         .filter((s) => s.campaign_id === c.id)
@@ -139,7 +145,7 @@ function buildAdminStats(store, bundle, campaignFilter) {
   const scopedCampaigns = campaignFilter
     ? allCampaigns.filter((c) => c.id === campaignFilter)
     : allCampaigns;
-  const rows = collectSubmittedRows(store, bundle, campaignFilter);
+  const rows = collectRows(store, bundle, campaignFilter);
   const events = campaignFilter
     ? store.events.filter((e) => e.campaign_id === campaignFilter)
     : store.events;
@@ -155,6 +161,7 @@ function buildAdminStats(store, bundle, campaignFilter) {
       stage0Map.set(r.stage0_usability, (stage0Map.get(r.stage0_usability) || 0) + 1);
     }
     for (const code of Object.keys(r.labels || {})) {
+      if (bundle.taxonomy_rules.exclusive_fallback_codes.includes(code)) continue;
       featureMap.set(code, (featureMap.get(code) || 0) + 1);
     }
     const day = (r.updated_at || "").slice(0, 10);
@@ -220,7 +227,8 @@ export async function buildDemoExportFile(href) {
       content: evs.map((e) => JSON.stringify(e)).join("\n") + (evs.length ? "\n" : ""),
     };
   }
-  const rows = collectSubmittedRows(store, bundle, cid || null);
+  const includeDrafts = params.get("include_drafts") === "true";
+  const rows = collectRows(store, bundle, cid || null, includeDrafts);
   const campaigns = Object.values(store.campaigns)
     .filter((c) => !cid || c.id === cid)
     .map((c) => ({ ...c, image_count: bundle.demo_images.length }));
@@ -229,7 +237,9 @@ export async function buildDemoExportFile(href) {
     mime: "application/json",
     content: JSON.stringify(
       {
-        schema_version: "1.0",
+        schema_version: "1.1",
+        scope: includeDrafts ? "all" : "submitted",
+        event_watermark: store.next_event_id - 1,
         exported_at: new Date().toISOString(),
         campaign_filter: cid || null,
         campaigns,

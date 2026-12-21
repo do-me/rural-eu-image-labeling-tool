@@ -18,14 +18,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from app.config import STATIC_DIR  # noqa: E402
-from app.taxonomy import (  # noqa: E402
+from app.config import STATIC_DIR
+from app.taxonomy import (
     blind_taxonomy_for_rater,
     extract_taxonomy_rules,
     load_default_taxonomy,
     serialize_taxonomy_rules,
 )
-from app.tutorial import (  # noqa: E402
+from app.tutorial import (
     DEFAULT_EXEMPLARS_DIR,
     TUTORIAL_IMAGES_DIR,
     load_tutorial_manifest,
@@ -215,9 +215,13 @@ def build_demo_site(out_dir: Path) -> dict[str, Any]:
     out_dir = out_dir.resolve()
     if out_dir == REPO_ROOT or REPO_ROOT.is_relative_to(out_dir):
         raise ValueError(f"Refusing to overwrite repository directory: {out_dir}")
-    if out_dir.exists():
+    marker = out_dir / ".rural-labeler-build"
+    if out_dir.exists() and any(out_dir.iterdir()):
+        if not marker.is_file() or marker.read_text() != "generated preview":
+            raise ValueError(f"Refusing to overwrite an unrelated directory: {out_dir}")
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    marker.write_text("generated preview")
 
     static_dst = out_dir / "static"
     static_dst.mkdir(parents=True, exist_ok=True)

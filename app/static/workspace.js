@@ -262,6 +262,7 @@ function saveAnnotation(ctx, options = {}) {
   const { state, els, toast } = ctx;
   return executeAnnotationSave(ctx, options, {
     updateProgressUI: () => updateProgressUI(state, els),
+    rebuildQueue: (id) => rebuildQueue(ctx, id),
     loadCurrentImage: () => loadImageWithHooks(ctx),
     showBanner: (msg, type, action) => toast.show(msg, type, action),
     hideBanner: () => toast.hide(),
@@ -385,8 +386,7 @@ export function createWorkspaceController(state, els, deps) {
       state.editSeq += 1;
       state.dirty = true;
       state.clearedNotSaved = false;
-      state.pendingRequestId = null;
-      if (ctx.autoSave) ctx.autoSave.schedule(delayMs);
+      if (ctx.autoSave && !state.conflicted) ctx.autoSave.schedule(delayMs);
     },
     confirmLeaveOrFlush: () => confirmLeaveOrFlush(ctx),
   };
@@ -406,7 +406,6 @@ export function createWorkspaceController(state, els, deps) {
       state.editSeq += 1;
       state.dirty = true;
       state.clearedNotSaved = true;
-      state.pendingRequestId = null;
       setAutoSaveIndicator(els, "Cleared (not saved)", "muted");
     },
     closeSubtypeDrawer(restoreFocus = true) {

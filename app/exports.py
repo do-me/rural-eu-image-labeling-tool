@@ -9,13 +9,21 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from app.analytics import fetch_all_annotations, fetch_all_events
+from app import db_campaigns
+from app.analytics import fetch_all_annotations
 from app.db import Database, utc_now_iso
+from app.recovery import event_record, event_watermark
 
 PARQUET_SCHEMA = pa.schema(
     [
         ("campaign_id", pa.string()),
         ("campaign_name", pa.string()),
+        ("taxonomy_version", pa.string()),
+        ("public_id", pa.string()),
+        ("allocation_kind", pa.string()),
+        ("released_at", pa.string()),
+        ("source_sha256", pa.string()),
+        ("dominant_tie", pa.bool_()),
         ("session_id", pa.string()),
         ("attempt_no", pa.int32()),
         ("labeler_name", pa.string()),
@@ -43,14 +51,24 @@ PARQUET_SCHEMA = pa.schema(
 )
 
 
-def build_json_export_bytes(db: Database, campaign_id: str | None = None) -> bytes:
-    campaigns = db.list_campaigns(active_only=False)
-    if campaign_id:
-        campaigns = [c for c in campaigns if c["id"] == campaign_id]
-    annotations = fetch_all_annotations(db, campaign_id=campaign_id)
-    event_count = db.count_events(campaign_id=campaign_id)
+def build_json_export_bytes(
+    db: Database, campaign_id: str | None = None, include_drafts=False
+) -> bytes:
+    with db.read_conn() as conn:
+        conn.execute("BEGIN")
+        watermark = event_watermark(conn)
+        campaigns = db_campaigns.list_campaigns_in_conn(conn, active_only=False)
+        if campaign_id:
+            campaigns = [c for c in campaigns if c["id"] == campaign_id]
+        annotations = fetch_all_annotations(conn, campaign_id, include_drafts)
+        event_count = conn.execute(
+            "SELECT COUNT(*) FROM annotation_events WHERE ? IS NULL OR campaign_id=?",
+            (campaign_id, campaign_id),
+        ).fetchone()[0]
     payload: dict[str, Any] = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
+        "scope": "all" if include_drafts else "submitted",
+        "event_watermark": watermark,
         "exported_at": utc_now_iso(),
         "campaign_filter": campaign_id,
         "campaigns": campaigns,
@@ -61,8 +79,12 @@ def build_json_export_bytes(db: Database, campaign_id: str | None = None) -> byt
     return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
 
 
-def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> bytes:
-    rows = fetch_all_annotations(db, campaign_id=campaign_id)
+def build_parquet_export_bytes(
+    db: Database, campaign_id: str | None = None, include_drafts=False
+) -> bytes:
+    with db.read_conn() as conn:
+        conn.execute("BEGIN")
+        rows = fetch_all_annotations(conn, campaign_id, include_drafts)
     columns: dict[str, list[Any]] = {field.name: [] for field in PARQUET_SCHEMA}
     for r in rows:
         labels_dict = r.get("labels") or {}
@@ -81,7 +103,16 @@ def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> 
         columns["stage0_usability"].append(str(r["stage0_usability"]))
         columns["stage0_viewpoint"].append(r["stage0_viewpoint"])
         columns["layer1_codes"].append("|".join(sorted_codes))
-        columns["layer1_code_count"].append(len(sorted_codes))
+        columns["layer1_code_count"].append(r["layer1_code_count"])
+        for field in (
+            "taxonomy_version",
+            "public_id",
+            "dominant_tie",
+            "allocation_kind",
+            "released_at",
+            "source_sha256",
+        ):
+            columns[field].append(r[field])
         columns["labels_json"].append(
             json.dumps(labels_dict, ensure_ascii=False, sort_keys=True)
         )
@@ -103,7 +134,28 @@ def build_parquet_export_bytes(db: Database, campaign_id: str | None = None) -> 
     return buf.getvalue()
 
 
-def build_events_ndjson_bytes(db: Database, campaign_id: str | None = None) -> bytes:
-    events = fetch_all_events(db, campaign_id=campaign_id)
-    lines = [json.dumps(ev, ensure_ascii=False, separators=(",", ":")) for ev in events]
-    return ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
+def stream_events(db: Database, campaign_id: str | None = None):
+    with db.read_conn() as conn:
+        cutoff = event_watermark(conn)
+    return _event_batches(db, campaign_id, cutoff)
+
+
+def _event_batches(db, campaign_id, cutoff):
+    cursor = 0
+    while cursor < cutoff:
+        with db.read_conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM annotation_events WHERE event_id>? AND event_id<=? "
+                "AND (? IS NULL OR campaign_id=?) ORDER BY event_id LIMIT 128",
+                (cursor, cutoff, campaign_id, campaign_id),
+            ).fetchall()
+        if not rows:
+            break
+        cursor = rows[-1]["event_id"]
+        yield b"".join(
+            (
+                json.dumps(event_record(row), ensure_ascii=False, separators=(",", ":"))
+                + "\n"
+            ).encode()
+            for row in rows
+        )

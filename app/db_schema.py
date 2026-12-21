@@ -8,7 +8,7 @@ import os
 import re
 import sqlite3
 import unicodedata
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,18 @@ class CampaignInactiveError(PermissionError):
 
 
 SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS participants (
+    labeler_key TEXT PRIMARY KEY, credential TEXT
+);
+CREATE TABLE IF NOT EXISTS annotation_drafts (
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    image_id TEXT NOT NULL REFERENCES campaign_images(id),
+    payload_json TEXT NOT NULL, revision INTEGER NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+    PRIMARY KEY (session_id,image_id)
+);
+CREATE INDEX IF NOT EXISTS idx_draft_image ON annotation_drafts(image_id);
+
 CREATE TABLE IF NOT EXISTS campaigns (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -129,6 +141,10 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     cols = {
         row["name"] for row in conn.execute("PRAGMA table_info(campaigns)").fetchall()
     }
+    if "allow_overlap" not in cols:
+        conn.execute(
+            "ALTER TABLE campaigns ADD COLUMN allow_overlap INTEGER NOT NULL DEFAULT 0"
+        )
     if "default_batch_size" not in cols:
         conn.execute(
             "ALTER TABLE campaigns ADD COLUMN default_batch_size INTEGER NOT NULL DEFAULT 200"
@@ -164,6 +180,36 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE campaign_images ADD COLUMN license_info TEXT NOT NULL DEFAULT ''"
         )
+    assignment_cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(session_assignments)")
+    }
+    if "allocation_kind" not in assignment_cols:
+        conn.execute(
+            "ALTER TABLE session_assignments ADD COLUMN allocation_kind TEXT NOT NULL DEFAULT 'legacy'"
+        )
+    if "public_id" not in img_cols:
+        conn.execute("ALTER TABLE campaign_images ADD COLUMN public_id TEXT")
+    if "media_sha256" not in img_cols:
+        conn.execute("ALTER TABLE campaign_images ADD COLUMN media_sha256 TEXT")
+    conn.execute(
+        "UPDATE campaign_images SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_public_id ON campaign_images(public_id)"
+    )
+    if "dominant_tie" not in ann_cols:
+        conn.execute(
+            "ALTER TABLE annotations ADD COLUMN dominant_tie INTEGER NOT NULL DEFAULT 0"
+        )
+        conn.execute(
+            "UPDATE annotations SET dominant_tie=1 WHERE status='submitted' AND dominant_code IS NULL AND (SELECT COUNT(*) FROM json_each(labels_json))>1"
+        )
+    conn.execute(
+        "INSERT OR IGNORE INTO participants(labeler_key) SELECT DISTINCT labeler_key FROM sessions"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_event_revision ON annotation_events(session_id,image_id,revision)"
+    )
     # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(
         """
@@ -189,7 +235,7 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
 
 
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def normalize_labeler_name(raw_name: str) -> tuple[str, str]:
@@ -203,6 +249,7 @@ def normalize_labeler_name(raw_name: str) -> tuple[str, str]:
 
 def build_event_payload(cleaned: dict[str, Any]) -> dict[str, Any]:
     return {
+        "dominant_tie": bool(cleaned.get("dominant_tie")),
         "status": cleaned.get("status", "submitted"),
         "stage0_usability": cleaned["stage0_usability"],
         "stage0_viewpoint": cleaned["stage0_viewpoint"],
@@ -233,6 +280,7 @@ def row_to_annotation(row: sqlite3.Row) -> dict[str, Any]:
         "stage0_viewpoint": row["stage0_viewpoint"],
         "labels": json.loads(row["labels_json"]),
         "dominant_code": row["dominant_code"],
+        "dominant_tie": bool(row["dominant_tie"]),
         "flagged_uncertain": bool(row["flagged_uncertain"]),
         "unmapped_feature": bool(row["unmapped_feature"])
         if "unmapped_feature" in keys

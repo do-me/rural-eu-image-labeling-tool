@@ -19,39 +19,19 @@ def mark_assignment_completed_in_tx(
     image_id: str,
     now: str,
 ) -> None:
-    existing = conn.execute(
-        "SELECT 1 FROM session_assignments WHERE session_id = ? AND image_id = ?",
-        (session_id, image_id),
-    ).fetchone()
-    if existing is not None:
-        conn.execute(
-            "UPDATE session_assignments SET status = 'completed', released_at = NULL "
-            "WHERE session_id = ? AND image_id = ?",
-            (session_id, image_id),
-        )
-        return
-    next_slot = (
-        int(
-            conn.execute(
-                "SELECT COALESCE(MAX(slot_order), 0) FROM session_assignments WHERE session_id = ?",
-                (session_id,),
-            ).fetchone()[0]
-        )
-        + 1
+    changed = conn.execute(
+        "UPDATE session_assignments SET status='completed' WHERE session_id=? AND campaign_id=? AND image_id=?",
+        (session_id, campaign_id, image_id),
     )
-    conn.execute(
-        "INSERT INTO session_assignments "
-        "(session_id, campaign_id, image_id, slot_order, status, assigned_at, released_at) "
-        "VALUES (?, ?, ?, ?, 'completed', ?, NULL)",
-        (session_id, campaign_id, image_id, next_slot, now),
-    )
+    if not changed.rowcount:
+        raise KeyError("Image was never assigned to this session.")
 
 
 def get_session_queue_images(db: Database, session_id: str) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
         rows = conn.execute(
             """
-            SELECT ci.id, ci.seq, ci.blind_id, ci.original_filename, ci.stored_relpath,
+            SELECT ci.id, ci.public_id, ci.seq, ci.blind_id, ci.original_filename, ci.stored_relpath,
                    ci.batch, ci.requires_double_annotation, ci.license_info, ci.width, ci.height,
                    sa.slot_order, sa.status AS assignment_status
             FROM session_assignments sa
@@ -63,7 +43,7 @@ def get_session_queue_images(db: Database, session_id: str) -> list[dict[str, An
         ).fetchall()
     return [
         {
-            "image_id": r["id"],
+            "image_id": r["public_id"],
             "seq": int(r["seq"]),
             "slot_order": int(r["slot_order"]),
             "blind_id": r["blind_id"],

@@ -32,15 +32,22 @@ function countSubmitted(savedByImageId) {
 
 function handlePostSuccess(state, els, data, meta, uiHooks) {
   const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId } = meta;
-  state.savedByImageId[sentImageId] = data.saved;
   const isSubmitted = data.saved.status === "submitted";
+  if (isSubmitted) {
+    state.savedByImageId[sentImageId] = data.saved;
+    delete state.draftsByImageId[sentImageId];
+  } else {
+    state.draftsByImageId[sentImageId] = data.saved;
+  }
+  state.retryOperation = null;
+  els.recoveryPanel.hidden = true;
   const stillUnchanged = state.editSeq === sentEditSeq;
   const stillSameImage = state.filtered[state.currentIndex]?.image_id === sentImageId;
   if (stillUnchanged) {
-    clearLocalDraft(sentSessionId, sentImageId);
+    clearLocalDraft(sentSessionId, sentImageId, state.localId);
     state.dirty = false;
     state.clearedNotSaved = false;
-    state.pendingRequestId = null;
+    state.localId = null;
   }
   uiHooks.updateProgressUI();
 
@@ -58,14 +65,19 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
   }
 
   const assignedTotal = state.images.length;
-  const campaignTotal = state.campaign?.image_count || assignedTotal;
   const doneTotal = countSubmitted(state.savedByImageId);
   const batchDoneMoreAvail =
     isSubmitted &&
     assignedTotal > 0 &&
     doneTotal >= assignedTotal &&
-    assignedTotal < campaignTotal;
+    state.campaign.remaining_unassigned_for_session > 0;
 
+  if (isSubmitted && stillSameImage && stillUnchanged && state.statusFilter === "todo") {
+    const next = state.filtered[state.currentIndex + 1] || state.filtered[state.currentIndex - 1];
+    uiHooks.rebuildQueue(next?.image_id);
+    uiHooks.showBanner(next ? "Confirmed. Showing the next unconfirmed image." : "All assigned images confirmed.", "ok");
+    return;
+  }
   if (!isAuto && isSubmitted && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
     state.currentIndex += 1;
     uiHooks.loadCurrentImage();
@@ -87,54 +99,101 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
   }
 }
 
-async function postAnnotation(ctx, payload, meta, uiHooks) {
+export function showRecovery(ctx, message, conflict) {
   const { state, els } = ctx;
-  const { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId, baseRevision } = meta;
-
-  state.saving = true;
-  if (!isAuto) {
-    els.saveNextBtn.disabled = true;
-    els.saveStayBtn.disabled = true;
+  if (conflict) {
+    state.conflicted = true;
+    ctx.autoSave.cancel();
+    els.saveNextBtn.disabled = els.saveStayBtn.disabled = true;
   }
-  setAutoSaveIndicator(els, isAuto ? "Auto-saving..." : "Saving...", "saving");
+  els.recoveryPanel.hidden = false;
+  els.recoveryMessage.textContent = message;
+  els.downloadEdits.onclick = () => {
+    const payload = buildAnnotationPayload(state, els, "draft");
+    const link = document.createElement("a");
+    link.download = `edits-${payload.image_id}.json`;
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  };
+  els.loadServer.onclick = () => {
+    if (state.saving || !window.confirm("Discard your edits in this tab and reload the saved version?")) return;
+    ctx.autoSave.cancel();
+    clearLocalDraft(state.session.session_id, state.filtered[state.currentIndex].image_id, state.localId);
+    state.dirty = false;
+    window.location.reload();
+  };
+}
 
-  let ok = false;
+function cacheEdits(state, payload) {
+  const ok = saveLocalDraft(payload.session_id, payload.image_id, payload, state.localId);
+  if (ok) state.localId = payload.client_request_id;
+  return ok;
+}
+
+function sendOperation(ctx, operation, uiHooks) {
+  const { state } = ctx;
+  state.activeOperation = operation;
+  state.inFlightSavePromise = postAnnotation(ctx, operation, uiHooks);
+  return state.inFlightSavePromise;
+}
+
+function isCurrentTarget(state, meta) {
+  return state.session?.session_id === meta.sentSessionId &&
+    state.filtered[state.currentIndex]?.image_id === meta.sentImageId;
+}
+
+function handleFailure(ctx, error, operation, uiHooks) {
+  const { state, els } = ctx;
+  const { payload, meta } = operation;
+  const retryable = !error.status || error.status >= 500 || [408, 429].includes(error.status);
+  const local = meta.sentEditSeq === state.editSeq ? payload : buildAnnotationPayload(state, els, "draft");
+  const cached = cacheEdits(state, local);
+  const detail = cached ? "Edits cached in this browser." : "Edits exist only in this tab. Download them before leaving.";
+  state.dirty = true;
+  state.retryOperation = retryable ? operation : null;
+  const conflict = [409, 401, 403].includes(error.status);
+  showRecovery(ctx, `${error.message} ${detail}`, conflict);
+  setAutoSaveIndicator(els, "Save failed", "err");
+  const retry = () => {
+    if (state.retryOperation !== operation || state.saving || !isCurrentTarget(state, meta)) return;
+    ctx.autoSave.cancel();
+    void sendOperation(ctx, operation, uiHooks);
+  };
+  uiHooks.showBanner(error.message, "err", retryable ? retry : null);
+}
+
+async function postAnnotation(ctx, operation, uiHooks) {
+  const { state, els } = ctx;
+  const { payload, meta } = operation;
+  state.saving = true;
+  if (!meta.isAuto) els.saveNextBtn.disabled = els.saveStayBtn.disabled = true;
+  setAutoSaveIndicator(els, meta.isAuto ? "Auto-saving..." : "Saving...", "saving");
   try {
-    const data = await fetchJson("/api/annotations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (state.session?.session_id !== sentSessionId) return false;
-    ok = true;
-    handlePostSuccess(state, els, data, meta, uiHooks);
-  } catch (e) {
-    if (!e.status || e.status >= 500 || e.status === 408 || e.status === 429) {
-      saveLocalDraft(sentSessionId, sentImageId, payload, baseRevision);
-      setAutoSaveIndicator(els, "Offline draft", "err");
-      uiHooks.showBanner(`${e.message} Draft cached in browser.`, "err", () =>
-        executeAnnotationSave(ctx, { advanceNext, isAuto: false }, uiHooks)
-      );
-    } else {
-      state.pendingRequestId = null;
-      setAutoSaveIndicator(els, "Save failed", "err");
-      uiHooks.showBanner(e.message, "err");
+    let data;
+    try {
+      data = await fetchJson("/api/annotations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      if (isCurrentTarget(state, meta)) handleFailure(ctx, error, operation, uiHooks);
+      return false;
     }
+    if (!isCurrentTarget(state, meta)) return false;
+    handlePostSuccess(state, els, data, meta, uiHooks);
+    return true;
   } finally {
     state.saving = false;
+    state.activeOperation = null;
     state.inFlightSavePromise = null;
-    const hasItems = state.filtered.length > 0 && !state.tutorialMode;
-    els.saveNextBtn.disabled = !hasItems;
-    els.saveStayBtn.disabled = !hasItems;
-
-    const sameTarget =
-      state.session?.session_id === sentSessionId && state.filtered[state.currentIndex]?.image_id === sentImageId;
-    if (sameTarget && (state.autosaveQueued || (state.dirty && state.editSeq !== sentEditSeq))) {
-      state.autosaveQueued = false;
+    els.saveNextBtn.disabled = els.saveStayBtn.disabled = !state.photoReady || state.conflicted || state.tutorialMode;
+    if (isCurrentTarget(state, meta) && !state.conflicted && state.dirty &&
+        state.editSeq !== meta.sentEditSeq && !state.retryOperation) {
       ctx.autoSave.schedule(50);
     }
   }
-  return ok;
 }
 
 function checkUnvisitedAxisNudge(state, payload, sentImageId, alreadySubmitted, uiHooks) {
@@ -173,21 +232,24 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const { state, els } = ctx;
   if (state.tutorialMode || state.filtered.length === 0 || !state.session) return false;
 
-  if (!isAuto) {
-    ctx.autoSave.cancel();
-    if (state.inFlightSavePromise) await state.inFlightSavePromise;
-  } else if (state.saving) {
-    state.autosaveQueued = true;
-    return false;
-  }
-
   const item = state.filtered[state.currentIndex];
-  if (!item) return false;
-
+  if (!item || state.conflicted || !state.photoReady) return false;
+  if (state.saving && (isAuto || !state.activeOperation?.meta.isAuto)) return false;
+  ctx.autoSave.cancel();
+  if (state.inFlightSavePromise) await state.inFlightSavePromise;
+  if (state.conflicted || state.saving || state.filtered[state.currentIndex] !== item || !state.photoReady) return false;
+  const retry = state.retryOperation;
+  if (retry && isCurrentTarget(state, retry.meta)) {
+    const ok = await sendOperation(ctx, retry, uiHooks);
+    if (!ok || state.filtered[state.currentIndex] !== item) return ok;
+    if (!state.dirty && (isAuto || !retry.meta.isAuto)) return true;
+    ctx.autoSave.cancel();
+  }
+  if (isAuto && !state.dirty) return true;
   const existing = state.savedByImageId[item.image_id];
   const alreadySubmitted = existing?.status === "submitted";
 
-  if (!isAuto && advanceNext && !state.dirty && alreadySubmitted) {
+  if (!isAuto && advanceNext && !state.dirty && alreadySubmitted && !state.draftsByImageId[item.image_id]) {
     const totalSaved = countSubmitted(state.savedByImageId);
     if (state.currentIndex < state.filtered.length - 1) {
       const prevBlind = item.blind_id;
@@ -199,8 +261,7 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
       );
     } else {
       const assignedTotal = state.images.length;
-      const campaignTotal = state.campaign?.image_count || assignedTotal;
-      if (assignedTotal > 0 && totalSaved >= assignedTotal && assignedTotal < campaignTotal) {
+          if (assignedTotal > 0 && totalSaved >= assignedTotal && state.campaign.remaining_unassigned_for_session > 0) {
         uiHooks.showBanner(
           `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are confirmed.`,
           "ok",
@@ -220,7 +281,6 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const sentEditSeq = state.editSeq;
   const sentSessionId = state.session.session_id;
   const sentImageId = draftCheckPayload.image_id;
-  const baseRevision = existing?.revision || 0;
 
   const prevTab = state.activeTab;
   const tabSwitcher = isAuto ? () => {} : uiHooks.selectTab;
@@ -238,17 +298,9 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
     return false;
   }
 
-  const targetStatus = isAuto ? (alreadySubmitted && !err ? "submitted" : "draft") : "submitted";
-  const payload = { ...draftCheckPayload, status: targetStatus };
-
-  const promise = postAnnotation(
-    ctx,
-    payload,
-    { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId, baseRevision },
-    uiHooks
-  );
-  state.inFlightSavePromise = promise;
-  return promise;
+  const payload = { ...draftCheckPayload, status: isAuto ? "draft" : "submitted" };
+  const meta = { advanceNext, isAuto, sentEditSeq, sentSessionId, sentImageId };
+  return sendOperation(ctx, { payload, meta }, uiHooks);
 }
 
 export function createAutoSaveManager(state, els, runSave) {
@@ -300,13 +352,15 @@ export function createAutoSaveManager(state, els, runSave) {
       window.clearTimeout(timerId);
       timerId = null;
     }
-    const payload = buildAnnotationPayload(state, els, "draft");
-    const baseRev = state.savedByImageId[payload.image_id]?.revision || 0;
-    saveLocalDraft(state.session.session_id, payload.image_id, payload, baseRev);
-    if (!isDemoMode() && typeof navigator.sendBeacon === "function") {
-      const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-      navigator.sendBeacon("/api/annotations", blob);
-    }
+    if (state.conflicted) return;
+    const pending = state.activeOperation || state.retryOperation;
+    const payload = pending?.meta.sentEditSeq === state.editSeq
+      ? pending.payload : buildAnnotationPayload(state, els, "draft");
+    cacheEdits(state, payload);
+    if (pending || !state.photoReady || isDemoMode() || typeof navigator.sendBeacon !== "function") return;
+    state.retryOperation = { payload, meta: { sentEditSeq: state.editSeq, sentImageId: payload.image_id,
+      sentSessionId: payload.session_id, advanceNext: false, isAuto: true } };
+    navigator.sendBeacon("/api/annotations", new Blob([JSON.stringify(payload)], { type: "application/json" }));
   }
 
   return { cancel, schedule, flush, flushBeacon };

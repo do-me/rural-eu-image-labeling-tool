@@ -1,6 +1,6 @@
 // Queue settings modal: live campaign coverage, dynamic batch top-up, and unfinished lease release
 
-import { clearLocalDraft } from "./drafts.js";
+
 import { fetchJson } from "./theme.js";
 
 function formatAllocationSummary(allocation) {
@@ -23,8 +23,7 @@ function renderSettingsSnapshot(state, els, busy = false) {
   const assigned = state.images.length;
   const labeled = countSubmitted(state.savedByImageId);
   const unfinished = Math.max(0, assigned - labeled);
-  const campaignTotal = state.campaign?.image_count || assigned;
-  const remainingAddable = Math.max(0, campaignTotal - assigned);
+  const remainingAddable = state.campaign?.remaining_unassigned_for_session || 0;
 
   els.settingsAssignedVal.textContent = `${assigned.toLocaleString()} ${assigned === 1 ? "image" : "images"}`;
   els.settingsLabeledVal.textContent = `${labeled.toLocaleString()} (${unfinished.toLocaleString()} left)`;
@@ -90,7 +89,7 @@ async function runAllocation(state, els, hooks, payload) {
   state.coverage = res.coverage || state.coverage;
   if (state.campaign) {
     state.campaign.assigned_count = state.images.length;
-    state.campaign.remaining_unassigned_for_session = res.allocation?.remaining_available ?? 0;
+    state.campaign.remaining_unassigned_for_session = res.remaining_unassigned_for_session;
   }
   const firstNewId = res.allocation?.allocated_image_ids?.[0] || null;
   const currentId = state.filtered[state.currentIndex]?.image_id || null;
@@ -106,23 +105,15 @@ async function runAllocation(state, els, hooks, payload) {
 
 async function runReleaseUnfinished(state, els, hooks) {
   const sid = state.session.session_id;
-  const prevIds = state.images.map((im) => im.image_id);
   const res = await fetchJson(
     `/api/sessions/${encodeURIComponent(sid)}/release-unfinished`,
     { method: "POST" }
   );
   state.images = res.images || [];
   state.coverage = res.coverage || state.coverage;
-  const keptIds = new Set(state.images.map((im) => im.image_id));
-  for (const oldId of prevIds) {
-    if (!keptIds.has(oldId)) clearLocalDraft(sid, oldId);
-  }
   if (state.campaign) {
     state.campaign.assigned_count = state.images.length;
-    state.campaign.remaining_unassigned_for_session = Math.max(
-      0,
-      (state.campaign.image_count || 0) - state.images.length
-    );
+    state.campaign.remaining_unassigned_for_session = res.remaining_unassigned_for_session;
   }
   if (state.images.length > 0 && els.statusFilter.value === "todo") {
     els.statusFilter.value = "all";
@@ -200,7 +191,7 @@ export function createQueueSettingsController(state, els, hooks) {
       if (state.campaign) {
         state.campaign.image_count = data.campaign_total;
         state.campaign.assigned_count = state.images.length;
-        state.campaign.remaining_unassigned_for_session = Math.max(0, data.campaign_total - state.images.length);
+        state.campaign.remaining_unassigned_for_session = data.remaining_unassigned_for_session;
       }
       renderSettingsSnapshot(state, els, busy);
     } catch (err) {

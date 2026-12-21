@@ -68,7 +68,8 @@ export function createAppState() {
 const DOM_IDS = [
   "toastRegion", "toastLiveRegion", "classHovercard",
   "entryView", "workspaceView", "entryForm", "entryError",
-  "entryTutorialTopBtn", "entryTutorialBtn", "labelerNameInput", "labelerPasswordInput", "attemptSelect",
+  "entryTutorialTopBtn", "entryTutorialBtn", "labelerNameInput", "labelerPasswordInput",
+  "inviteCodeGroup", "inviteCodeInput", "attemptSelect",
   "recoveryPanel", "recoveryMessage", "downloadEdits", "loadServer",
   "campaignPickerGroup", "entryCampaignSelect", "quotaFieldGroup",
   "initialQuotaInput", "quotaAvailabilityHint", "entryQuotaPresets",

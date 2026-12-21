@@ -7,7 +7,6 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field, SecretStr
 
 from app import db_assignments, db_leases
 from app.config import Settings
@@ -18,8 +17,15 @@ from app.db import (
     public_answer,
 )
 from app.participants import COOKIE, Participants
-from app.recovery import mirror_matches, missing_photos
+from app.recovery import missing_photos
 from app.routes_media import load_exemplars_manifest, register_media_routes
+from app.schemas_labeler import (
+    AnnotationSaveRequest,
+    SessionAllocateRequest,
+    SessionLookupRequest,
+    SessionStartRequest,
+)
+from app.security import enforce_same_origin_for_cookie_mutation
 from app.taxonomy import (
     blind_taxonomy_for_rater,
     extract_taxonomy_rules,
@@ -28,42 +34,9 @@ from app.taxonomy import (
 )
 
 SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
-
-
-class SessionLookupRequest(BaseModel):
-    password: SecretStr
-    campaign_id: str = Field(..., min_length=1, max_length=64)
-    labeler_name: str = Field(..., min_length=1, max_length=64)
-
-
-class SessionStartRequest(SessionLookupRequest):
-    mode: str = Field("continue", pattern="^(continue|fresh)$")
-    session_id: str | None = Field(default=None, max_length=64)
-    requested_count: int | None = Field(default=None, ge=1, le=100_000)
-    all_remaining: bool = False
-
-
-class SessionAllocateRequest(BaseModel):
-    count: int | None = Field(default=None, ge=1, le=100_000)
-    all_remaining: bool = False
-
-
-class AnnotationSaveRequest(BaseModel):
-    session_id: str = Field(..., min_length=8, max_length=64)
-    image_id: str = Field(..., min_length=1, max_length=128)
-    client_request_id: str | None = Field(default=None, max_length=128)
-    status: str = Field(default="submitted", pattern="^(draft|submitted)$")
-    stage0_usability: str = Field(default="", max_length=64)
-    stage0_viewpoint: str | None = Field(default=None, max_length=64)
-    labels: dict[str, Any] = Field(default_factory=dict)
-    dominant_code: str | None = Field(default=None, max_length=32)
-    flagged_uncertain: bool = False
-    unmapped_feature: bool = False
-    historic_or_archival_photo: bool = False
-    notes: str = Field(default="", max_length=600)
-    dominant_tie: bool = False
-    base_revision: int = Field(default=0, ge=0)
-    elapsed_ms: int = Field(default=0, ge=0)
+BLINDED_LICENSE_NOTICE = (
+    "Open-license archive (source, author, and location blinded during coding)"
+)
 
 
 _serialize_taxonomy_rules = serialize_taxonomy_rules
@@ -77,7 +50,7 @@ def _format_queue_images(
         {
             "image_id": im["image_id"],
             "blind_id": im["image_id"][:12],
-            "license_info": im.get("license_info") or "",
+            "license_info": BLINDED_LICENSE_NOTICE,
             "url": f"/api/campaigns/{campaign_id}/images/{quote(im['image_id'], safe='')}",
         }
         for im in images
@@ -110,7 +83,7 @@ def _build_workspace_response(
                     (session_id, db.github.verified),
                 )
             }
-        for answer in saved.values():
+        for answer in (*saved.values(), *drafts.values()):
             if answer["client_request_id"] in pending:
                 answer["verification_pending"] = True
     rules = extract_taxonomy_rules(campaign["taxonomy"])
@@ -158,12 +131,15 @@ def _register_session_routes(
     @router.get("/api/health")
     def health(response: Response) -> dict[str, Any]:
         with db.read_conn() as conn:
-            if not mirror_matches(conn, cfg.journal_path):
-                db.mirror_pending = True
-            missing = missing_photos(conn, cfg.campaigns_dir, db.photos)
             watermark = conn.execute(
                 "SELECT coalesce(max(event_id),0) FROM annotation_events"
             ).fetchone()[0]
+            if not db.check_mirror_cached(conn, watermark):
+                db.mirror_pending = True
+            missing = missing_photos(conn, cfg.campaigns_dir, db.photos, db._state_lock)
+            campaign_count = int(
+                conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0]
+            )
         lag = watermark - db.github.verified if db.github.mode != "off" else 0
         degraded = bool(
             db.quarantined
@@ -177,7 +153,7 @@ def _register_session_routes(
             response.status_code = 503
         return {
             "status": "degraded" if degraded else "ok",
-            "campaigns": db.count_campaigns(),
+            "campaigns": campaign_count,
             "missing_photos": missing,
             "github_mode": db.github.mode,
             "github_pending_events": lag,
@@ -192,13 +168,22 @@ def _register_session_routes(
         return {
             "campaigns": [
                 {k: c[k] for k in fields} for c in db.list_campaigns(active_only=True)
-            ]
+            ],
+            "invite_code_required": bool(cfg.invite_code),
+            "allow_self_registration": cfg.allow_self_registration,
         }
 
 
 def _register_login_routes(router, cfg, db, auth):
     @router.post("/api/sessions/logout")
-    def logout(response: Response):
+    def logout(request: Request, response: Response):
+        enforce_same_origin_for_cookie_mutation(
+            request,
+            cfg.trusted_proxies,
+            cfg.secure_cookies,
+            require_header=cfg.require_participant_origin,
+            check_admin_cookie=False,
+        )
         response.delete_cookie(
             COOKIE,
             path="/api",
@@ -217,7 +202,10 @@ def _register_login_routes(router, cfg, db, auth):
             raise KeyError("Unknown campaign.")
         if not campaign["is_active"]:
             raise CampaignInactiveError("Campaign is archived.")
-        return auth.authenticate(request, req.labeler_name, password, register)
+        invite = getattr(req, "invite_code", "") or ""
+        return auth.authenticate(
+            request, req.labeler_name, password, register, invite_code=invite
+        )
 
     @router.post("/api/sessions/lookup")
     def lookup_session(req: SessionLookupRequest, request: Request) -> dict[str, Any]:
@@ -247,6 +235,14 @@ def _register_login_routes(router, cfg, db, auth):
                 status_code=400,
                 detail=f"requested_count cannot exceed {cfg.max_upload_files:,}.",
             )
+        effective_count = req.requested_count
+        effective_all = req.all_remaining
+        if cfg.max_batch_allocation > 0:
+            if effective_all:
+                effective_all = False
+                effective_count = cfg.max_batch_allocation
+            elif effective_count is not None:
+                effective_count = min(effective_count, cfg.max_batch_allocation)
         try:
             credential = authenticate(req, request, True)
             sess = db.start_or_resume_session(
@@ -254,8 +250,8 @@ def _register_login_routes(router, cfg, db, auth):
                 req.labeler_name,
                 req.mode,
                 session_id=req.session_id,
-                requested_count=req.requested_count,
-                all_remaining=req.all_remaining,
+                requested_count=effective_count,
+                all_remaining=effective_all,
             )
             auth.grant(response, sess["session_id"], credential)
             return {"session": sess}
@@ -323,12 +319,20 @@ def _register_allocation_routes(router, cfg, db, auth):
                 status_code=400,
                 detail=f"count cannot exceed {cfg.max_upload_files:,}.",
             )
+        effective_count = req.count
+        effective_all = req.all_remaining
+        if cfg.max_batch_allocation > 0:
+            if effective_all:
+                effective_all = False
+                effective_count = cfg.max_batch_allocation
+            elif effective_count is not None:
+                effective_count = min(effective_count, cfg.max_batch_allocation)
         try:
             res = db_assignments.allocate_session_images(
                 db,
                 session_id,
-                requested_count=req.count,
-                all_remaining=req.all_remaining,
+                requested_count=effective_count,
+                all_remaining=effective_all,
             )
             sess = db.get_session(session_id)
             queue = db_leases.get_session_queue_images(db, session_id)

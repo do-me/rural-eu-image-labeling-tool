@@ -21,6 +21,7 @@ from PIL import Image, ImageCms, ImageOps
 from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
+from app.upload_manifest import apply_zip_manifest, parse_zip_manifest_bytes
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
@@ -105,7 +106,7 @@ def normalize_photo(raw_bytes: bytes) -> tuple[bytes, int, int]:
             with _display_pixels(source) as pixels:
                 pixels.info.clear()
                 out = io.BytesIO()
-                pixels.save(out, format="PNG", compress_level=2)
+                pixels.save(out, format="PNG", compress_level=6)
                 return out.getvalue(), pixels.width, pixels.height
     except ValueError:
         raise
@@ -169,8 +170,10 @@ def _ingest_zip_file(
     ctx: UploadBatchState,
     settings: Settings,
     cumulative_bytes: int,
-) -> int:
+) -> tuple[int, bool]:
     max_zip_entries = settings.max_upload_files * 5
+    manifest_map: dict[str, dict[str, Any]] = {}
+    start_count = len(ctx.records)
     try:
         with zipfile.ZipFile(tmp_path) as zf:
             entries = zf.infolist()
@@ -184,6 +187,20 @@ def _ingest_zip_file(
                 if norm.startswith("/") or ".." in Path(norm).parts:
                     raise ValueError(f"Unsafe path in ZIP archive: {info.filename}")
                 if "__MACOSX/" in norm or Path(norm).name.startswith("."):
+                    continue
+                leaf_lower = Path(norm).name.lower()
+                if leaf_lower in ("manifest.csv", "manifest.json"):
+                    if info.file_size > 16 * 1024 * 1024:
+                        raise ValueError("ZIP manifest exceeds 16 MB limit.")
+                    with zf.open(info, "r") as zfh:
+                        raw_manifest = zfh.read(16 * 1024 * 1024 + 1)
+                    if len(raw_manifest) > 16 * 1024 * 1024:
+                        raise ValueError("ZIP manifest exceeds 16 MB limit.")
+                    manifest_map.update(
+                        parse_zip_manifest_bytes(
+                            leaf_lower, raw_manifest, sanitize_original_filename
+                        )
+                    )
                     continue
                 if Path(norm).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
                     ctx.skipped.append(f"{norm}: unsupported extension")
@@ -212,18 +229,29 @@ def _ingest_zip_file(
         raise ValueError(
             "Uploaded ZIP archive is invalid, encrypted, or uses an unsupported codec."
         ) from exc
-    return cumulative_bytes
+    apply_zip_manifest(ctx.records[start_count:], manifest_map)
+    has_explicit_irr = any(
+        ("requires_double_annotation" in spec)
+        or ("target_raters" in spec)
+        or ("is_anchor" in spec)
+        for spec in manifest_map.values()
+    )
+    return cumulative_bytes, has_explicit_irr
 
 
 def _mark_irr_anchors(records: list[dict[str, Any]], irr_count: int) -> None:
-    """Evenly flag irr_count images across the campaign for independent double-coding."""
-    total = len(records)
+    """Evenly flag irr_count non-anchor images across the campaign for independent double-coding."""
+    eligible = [r for r in records if not r.get("is_anchor")]
+    total = len(eligible)
     count = min(max(0, int(irr_count)), total)
     if count <= 0:
         return
     for k in range(count):
         idx = int((k * total) / count)
-        records[idx]["requires_double_annotation"] = True
+        eligible[idx]["requires_double_annotation"] = True
+        eligible[idx]["target_raters"] = max(
+            2, int(eligible[idx].get("target_raters") or 1)
+        )
 
 
 def _process_spooled_uploads_sync(
@@ -249,6 +277,7 @@ def _process_spooled_uploads_sync(
         skipped=skipped,
     )
     cumulative_bytes = 0
+    has_manifest_irr = False
 
     try:
         images_dir.mkdir()
@@ -256,9 +285,10 @@ def _process_spooled_uploads_sync(
             spooled, key=lambda x: x[0].casefold()
         ):
             if is_zip:
-                cumulative_bytes = _ingest_zip_file(
+                cumulative_bytes, zip_has_irr = _ingest_zip_file(
                     tmp_path, ctx, settings, cumulative_bytes
                 )
+                has_manifest_irr = has_manifest_irr or zip_has_irr
                 continue
             if len(ctx.records) >= settings.max_upload_files:
                 raise ValueError(
@@ -274,7 +304,8 @@ def _process_spooled_uploads_sync(
 
         if not ctx.records:
             raise ValueError("All uploaded files failed image validation.")
-        _mark_irr_anchors(ctx.records, irr_count)
+        if not has_manifest_irr:
+            _mark_irr_anchors(ctx.records, irr_count)
     except Exception:
         shutil.rmtree(campaign_root, ignore_errors=True)
         raise

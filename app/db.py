@@ -5,14 +5,20 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
-import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from app import db_annotations, db_campaigns, db_sessions, history, recovery
+from app import (
+    db_annotations,
+    db_campaigns,
+    db_maintenance,
+    db_sessions,
+    history,
+    recovery,
+)
 from app.db_schema import (
     SCHEMA_SQL,
     CampaignInactiveError,
@@ -25,6 +31,7 @@ from app.db_schema import (
     utc_now_iso,
 )
 from app.github_sync import GithubSync
+from app.storage_lock import CrossProcessRLock
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +60,13 @@ class Database:
         self.backups_dir = backups_dir
         self.backup_every_n_saves = max(1, backup_every_n_saves)
         self.max_backups = max(1, max_backups)
-        self._write_lock = threading.RLock()
-        self.mirror_pending = True
-        self.backup_pending = False
         self.journal_path.parent.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
+        self._write_lock = CrossProcessRLock(self.db_path.parent / ".writer.lock")
+        self._github_lock = CrossProcessRLock(self.db_path.parent / ".github.lock")
+        self._state_lock = threading.Lock()
+        self.mirror_pending = True
+        self.backup_pending = False
         if (
             self.db_path.is_symlink()
             or not self.db_path.is_file()
@@ -68,19 +77,26 @@ class Database:
             )
         self.checked = {}
         self.photos = {}
-        with self.read_conn() as conn:
+        self._mirror_verified: tuple[Any, int] | None = None
+        with self._write_lock, self.read_conn() as conn:
             history.preflight(conn, self.journal_path, self.backups_dir, self.checked)
         self.quarantined = False
         self.github = GithubSync()
         self._init_schema()
-        self.github.sync(self)
+        try:
+            self.github.sync(self)
+        except OSError as exc:
+            self.github.failed = True
+            logger.warning(
+                "Initial GitHub sync deferred (%s mode): %s", self.github.mode, exc
+            )
         self._snapshot_event, self._snapshot_time, self._snapshot_campaigns = (
             recovery.last_snapshot(self.backups_dir)
         )
         self._snapshot_version = recovery.last_version(self.backups_dir)
         with self.read_conn() as conn:
             recovery.missing_photos(
-                conn, self.db_path.parent / "campaigns", self.photos
+                conn, self.db_path.parent / "campaigns", self.photos, self._state_lock
             )
         self.maintain()
 
@@ -98,58 +114,13 @@ class Database:
             return
         with self._write_lock:
             try:
-                self._maintain_locked(force)
+                db_maintenance.maintain_database_locked(self, force)
             except history.HistoryError:
                 self.quarantined = True
                 raise
             except (OSError, sqlite3.Error):
                 self.backup_pending = True
                 logger.exception("Could not check the ledger, will retry")
-
-    def _maintain_locked(self, force):
-        with self.read_conn() as conn:
-            event = recovery.event_watermark(conn)
-            version = recovery.version(conn)
-            if self.mirror_pending or not recovery.mirror_matches(
-                conn, self.journal_path
-            ):
-                self.mirror_pending = True
-                history.check_journal(conn, self.journal_path)
-                try:
-                    recovery.reconcile_mirror(conn, self.journal_path)
-                    self.mirror_pending = False
-                except OSError:
-                    logger.exception("Journal repair deferred")
-            campaigns = recovery.campaign_ids(conn)
-            if not campaigns:
-                return
-        if (
-            force
-            or self.backup_pending
-            or campaigns != self._snapshot_campaigns
-            or (
-                version != self._snapshot_version
-                and time.time() - self._snapshot_time >= 3600
-            )
-            or recovery.snapshot_due(
-                self._snapshot_event,
-                self._snapshot_time,
-                event,
-                self.backup_every_n_saves,
-            )
-        ):
-            try:
-                self.create_hot_backup()
-            except history.HistoryError:
-                raise
-            except Exception:
-                self.backup_pending = True
-                logger.exception("SQLite snapshot deferred")
-            else:
-                self._snapshot_event, self._snapshot_time = event, time.time()
-                self._snapshot_version = version
-                self._snapshot_campaigns = campaigns
-                self.backup_pending = False
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(
@@ -211,12 +182,29 @@ class Database:
             finally:
                 conn.close()
 
+    def check_mirror_cached(self, conn: sqlite3.Connection, watermark: int) -> bool:
+        """Fast stat-keyed mirror verification that re-scans immediately on any journal change."""
+        sig = history.signature(self.journal_path)
+        key = (sig, watermark)
+        with self._state_lock:
+            if self._mirror_verified == key:
+                return True
+        ok = recovery.mirror_matches(conn, self.journal_path)
+        with self._state_lock:
+            self._mirror_verified = key if ok else None
+        return ok
+
     def create_hot_backup(self, target_path: Path | None = None) -> Path:
         with self._write_lock, self.read_conn() as conn:
             history.preflight(conn, self.journal_path, self.backups_dir, self.checked)
-            return recovery.publish_snapshot(
+            dest = recovery.publish_snapshot(
                 conn, self.backups_dir, self.max_backups, target_path
             )
+            if target_path is None:
+                stamp = history.signature(dest)
+                if stamp is not None:
+                    self.checked[dest] = stamp
+            return dest
 
     def count_events(self, campaign_id: str | None = None) -> int:
         where = "WHERE campaign_id = ?" if campaign_id else ""
@@ -333,11 +321,10 @@ class Database:
             return answers, drafts
 
     def save_annotation(self, *args, **kwargs):
-        with self._write_lock:
-            result = self._commit_annotation(*args, **kwargs)
-            if self.github.mode == "strict":
-                self.github.sync(self)
-            return result
+        result = self._commit_annotation(*args, **kwargs)
+        if self.github.mode == "strict":
+            self.github.sync(self)
+        return result
 
     def _commit_annotation(
         self,
@@ -348,6 +335,22 @@ class Database:
         base_revision: int = 0,
     ) -> dict[str, Any]:
         req_id = (client_request_id or "").strip()[:128] or uuid.uuid4().hex
+
+        with self.read_conn() as rconn:
+            probe_img = rconn.execute(
+                "SELECT ci.campaign_id, ci.stored_relpath, ci.media_sha256, ci.sha256 "
+                "FROM sessions s JOIN campaign_images ci ON ci.campaign_id = s.campaign_id "
+                "JOIN session_assignments sa ON sa.image_id = ci.id AND sa.session_id = s.id "
+                "WHERE s.id = ? AND ci.public_id = ?",
+                (session_id, image_id),
+            ).fetchone()
+        if probe_img is not None:
+            recovery.verify_photo_cached(
+                self.db_path.parent / "campaigns",
+                probe_img,
+                self.photos,
+                self._state_lock,
+            )
 
         with self._write_lock:
             if self.mirror_pending or self.backup_pending:
@@ -373,7 +376,12 @@ class Database:
                 ).fetchone()
                 if img is None:
                     raise KeyError("Image does not belong to this session's campaign.")
-                recovery.verified_photo(self.db_path.parent / "campaigns", img)
+                recovery.verify_photo_cached(
+                    self.db_path.parent / "campaigns",
+                    img,
+                    self.photos,
+                    self._state_lock,
+                )
                 duplicate = db_annotations.check_write(
                     conn, req_id, session_id, img["id"], cleaned, base_revision
                 )
@@ -388,8 +396,15 @@ class Database:
             try:
                 if not self.mirror_pending:
                     append_journal_line(self.journal_path, journal_rec)
+                    with self._state_lock:
+                        self._mirror_verified = (
+                            history.signature(self.journal_path),
+                            event_id,
+                        )
             except OSError:
                 self.mirror_pending = True
+                with self._state_lock:
+                    self._mirror_verified = None
                 logger.exception(
                     "Committed SQLite event %s but NDJSON mirror append failed.",
                     event_id,

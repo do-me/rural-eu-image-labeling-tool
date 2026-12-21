@@ -17,7 +17,8 @@ def _fetch_done_stats(
         SELECT sub.campaign_id,
                COUNT(*) AS covered,
                SUM(CASE WHEN sub.rater_cnt >= 2 THEN 1 ELSE 0 END) AS double_coded,
-               SUM(CASE WHEN sub.rater_cnt >= 2 AND ci.requires_double_annotation != 0 THEN 1 ELSE 0 END) AS irr_completed
+               SUM(CASE WHEN sub.rater_cnt >= 2 AND (ci.requires_double_annotation != 0 OR ci.target_raters >= 2) AND ci.is_anchor = 0 THEN 1 ELSE 0 END) AS irr_completed,
+               SUM(CASE WHEN ci.is_anchor != 0 THEN sub.rater_cnt ELSE 0 END) AS anchor_ratings_done
         FROM (
             SELECT campaign_id, image_id, COUNT(DISTINCT labeler_key) AS rater_cnt
             FROM annotations WHERE campaign_id IN ({placeholders}) AND status = 'submitted'
@@ -33,6 +34,7 @@ def _fetch_done_stats(
             "covered": int(r["covered"]),
             "double_coded": int(r["double_coded"] or 0),
             "irr_completed": int(r["irr_completed"] or 0),
+            "anchor_ratings_done": int(r["anchor_ratings_done"] or 0),
         }
     return out
 
@@ -92,10 +94,15 @@ def compute_campaigns_coverage_map_in_tx(
         ).fetchall()
     }
     totals = {
-        r["campaign_id"]: (int(r["total_images"]), int(r["irr_target_images"]))
+        r["campaign_id"]: (
+            int(r["total_images"]),
+            int(r["irr_target_images"] or 0),
+            int(r["anchor_target_images"] or 0),
+        )
         for r in conn.execute(
             f"SELECT campaign_id, COUNT(*) AS total_images, "
-            f"SUM(CASE WHEN requires_double_annotation != 0 THEN 1 ELSE 0 END) AS irr_target_images "
+            f"SUM(CASE WHEN (requires_double_annotation != 0 OR target_raters >= 2) AND is_anchor = 0 THEN 1 ELSE 0 END) AS irr_target_images, "
+            f"SUM(CASE WHEN is_anchor != 0 THEN 1 ELSE 0 END) AS anchor_target_images "
             f"FROM campaign_images WHERE campaign_id IN ({placeholders}) GROUP BY campaign_id",
             tuple(campaign_ids),
         ).fetchall()
@@ -107,7 +114,7 @@ def compute_campaigns_coverage_map_in_tx(
 
     out: dict[str, dict[str, Any]] = {}
     for cid in campaign_ids:
-        total, irr_target = totals.get(cid, (0, 0))
+        total, irr_target, anchor_target = totals.get(cid, (0, 0, 0))
         ds = done_stats.get(cid, {})
         covered = ds.get("covered", 0)
         leased = len(fresh_uncov[cid])
@@ -123,6 +130,8 @@ def compute_campaigns_coverage_map_in_tx(
             "double_coded_images": ds.get("double_coded", 0),
             "irr_target_images": irr_target,
             "irr_completed_images": ds.get("irr_completed", 0),
+            "anchor_target_images": anchor_target,
+            "anchor_ratings_done": ds.get("anchor_ratings_done", 0),
             "coverage_pct": round((100.0 * covered) / max(total, 1), 1)
             if total
             else 0.0,

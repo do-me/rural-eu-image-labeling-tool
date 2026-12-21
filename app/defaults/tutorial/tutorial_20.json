@@ -8,7 +8,7 @@
       "title": "Rural village lane & vernacular fabric",
       "filename": "TUT_01.jpg",
       "url": "/api/tutorial/images/TUT_01.jpg",
-      "rationale": "Multiple village houses form a Settlement or building cluster (BF01) with clear residential cues (BF03), traditional stone and tile craft (CM01) as a binary label, fenced yards (BF21), a front garden (LC16), a paved village lane (BF07), and hillside broadleaf woodland (LC01).",
+      "rationale": "Multiple village houses form a Settlement or building cluster (BF01) with clear residential cues (BF03), traditional plaster, stone, and tile craft (CM01) as a binary label, fenced yards (BF21), a front garden (LC16), an unpaved village lane (BF07), and hillside broadleaf woodland (LC01).",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -25,7 +25,7 @@
           "BF07": {
             "certainty": "clear",
             "subtypes": [
-              "paved_road"
+              "unpaved_vehicle_track"
             ]
           },
           "BF21": {
@@ -78,7 +78,7 @@
           "LC01": {
             "certainty": "clear",
             "subtypes": [
-              "broadleaf"
+              "mixed"
             ]
           },
           "LC03": {
@@ -425,7 +425,7 @@
       "title": "Renewable energy: wind turbine",
       "filename": "TUT_10.jpg",
       "url": "/api/tutorial/images/TUT_10.jpg",
-      "rationale": "Modern electricity-generating turbine requires Renewable energy equipment (BF18) plus its required subtype (Wind turbine). The hillside grass lacks mowing or grazing proof -> Grassland (use unclear) (LC03).",
+      "rationale": "Modern electricity-generating turbine requires Renewable energy equipment (BF18) plus its required subtype (Wind turbine), rising above a ripening cereal stand in Arable field or cultivated plot (LC05) (subtype: Standing crop) and a foreground roadside tree in Isolated trees, clumps, or roadside tree rows (LC17).",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -437,9 +437,11 @@
               "wind_turbine"
             ]
           },
-          "LC03": {
+          "LC05": {
             "certainty": "clear",
-            "subtypes": []
+            "subtypes": [
+              "standing_crop"
+            ]
           },
           "LC17": {
             "certainty": "clear",
@@ -464,7 +466,7 @@
       "title": "Village bus stop, footpath & settlement street",
       "filename": "TUT_11.jpg",
       "url": "/api/tutorial/images/TUT_11.jpg",
-      "rationale": "Marked glass bus shelter requires Rail infrastructure or public transport stop (BF09) (subtype: Bus or tram stop). Separate the paved motor road (BF07) from the marked cycle or footpath (BF08). Notice Public space, street furniture, or off-site sign (BF19) is marked 'Likely' when bench and bin cues are partially occluded.",
+      "rationale": "Marked glass bus shelter requires Rail infrastructure or public transport stop (BF09) (subtype: Bus or tram stop). Separate the paved road edge (BF07) from the blue-signed pedestrian and cycle path (BF08), code the signed hardware and building-supply warehouse as both Shop, food service, or commercial premises (BF06) and Industrial, processing, or logistics facility (BF12), include visible streetlamps and litter bin as Public space, street furniture, or off-site sign (BF19), plus the open grass strip (LC03) and scattered trees (LC17).",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -477,6 +479,12 @@
           "BF03": {
             "certainty": "clear",
             "subtypes": []
+          },
+          "BF06": {
+            "certainty": "clear",
+            "subtypes": [
+              "workshop_bank_or_other"
+            ]
           },
           "BF07": {
             "certainty": "clear",
@@ -494,9 +502,23 @@
               "bus_or_tram_stop"
             ]
           },
-          "BF19": {
-            "certainty": "probable",
+          "BF12": {
+            "certainty": "clear",
             "subtypes": []
+          },
+          "BF19": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
+          },
+          "LC17": {
+            "certainty": "clear",
+            "subtypes": [
+              "solitary_or_scattered_trees"
+            ]
           }
         },
         "dominant_code": "BF09",
@@ -512,10 +534,10 @@
       "image_id": "TUT_12",
       "blind_id": "TUT_12",
       "seq": 12,
-      "title": "Beach, coastal groynes & active recreation",
+      "title": "Beach, sea, coastal breakwater & active recreation",
       "filename": "TUT_12.jpg",
       "url": "/api/tutorial/images/TUT_12.jpg",
-      "rationale": "Co-code Beach or dune (LC12) together with visible Sea, coast, or estuary (LC11). Wooden coastal groynes belong in Soil or water management works (CM06) (subtype: Dam, weir, or flood defence), and beachgoers in swimming or beach leisure trigger Outdoor sport or cued leisure (AC07).",
+      "rationale": "Co-code Beach or dune (LC12) together with visible Sea, coast, or estuary (LC11). Beachgoers swimming and relaxing trigger Outdoor sport or cued leisure (AC07), rows of thatched beach umbrellas and loungers belong in Accommodation, recreation, or visitor facility (BF15) (subtype: Picnic site, playground, or sport), and the distant rock-armour breakwater is marked Likely under Soil or water management works (CM06) (subtype: Dam, weir, or flood defence).",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -530,7 +552,7 @@
             "subtypes": []
           },
           "CM06": {
-            "certainty": "clear",
+            "certainty": "probable",
             "subtypes": [
               "dam_weir_or_flood_defence"
             ]
@@ -540,7 +562,7 @@
             "subtypes": []
           },
           "BF15": {
-            "certainty": "probable",
+            "certainty": "clear",
             "subtypes": [
               "park_picnic_or_sport"
             ]
@@ -600,10 +622,10 @@
       "image_id": "TUT_14",
       "blind_id": "TUT_14",
       "seq": 14,
-      "title": "Arable cereal crop with field hedgerow",
+      "title": "Arable cereal crop, fence & field hedgerow",
       "filename": "TUT_14.jpg",
       "url": "/api/tutorial/images/TUT_14.jpg",
-      "rationale": "Growing cereal stand requires Arable field (LC05) (subtype: Standing crop). The linear woody hedge visibly bordering the cultivated field qualifies for Field boundary (CM05) (subtype: Field hedgerow or bocage), distinct from the closed broadleaf woodland behind (LC01).",
+      "rationale": "Growing cereal stand requires Arable field or cultivated plot (LC05) (subtype: Standing crop). Code the prominent wooden post fence along the parcel edge as Fence, gate, or built enclosure (BF21), the woody hedge bordering the farmland as Field boundary or planted landscape feature (CM05) (subtype: Field hedgerow or bocage), the adjacent pasture strip as Grassland (use unclear) (LC03), and the closed broadleaf woodland behind (LC01).",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -615,11 +637,19 @@
               "standing_crop"
             ]
           },
+          "BF21": {
+            "certainty": "clear",
+            "subtypes": []
+          },
           "CM05": {
             "certainty": "clear",
             "subtypes": [
               "field_hedge_or_bocage"
             ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
           },
           "LC01": {
             "certainty": "clear",
@@ -725,7 +755,7 @@
       "title": "Stacked timber logs & 'No single dominant'",
       "filename": "TUT_17.jpg",
       "url": "/api/tutorial/images/TUT_17.jpg",
-      "rationale": "Stacked saw-cut logs belong in Harvested timber or cut woodland (CM11) — NOT Primary-sector work (AC01), because no active logging crew or machinery is operating. Because the forest track, woodland, and log stack share visual prominence equally, actively pick 'No single dominant feature' in Summary.",
+      "rationale": "Stacked saw-cut logs belong in Harvested timber or cut woodland (CM11) — NOT Primary-sector work (AC01), because no active logging crew or machinery is operating. The twin concrete wheel strips are Road, vehicle track, parking, or charging (BF07) (subtype: Paved road), broadleaf trees on the left meet straight conifers on the right in Woodland or forest (LC01) (subtype: Mixed), and open meadow shows on the left (LC03). Because the road, woodland, and log stack share visual prominence equally, actively pick 'No single dominant feature' in Summary.",
       "annotation": {
         "status": "submitted",
         "stage0_usability": "PG_OUTDOOR_SCENE",
@@ -738,17 +768,22 @@
           "LC01": {
             "certainty": "clear",
             "subtypes": [
-              "broadleaf"
+              "mixed"
             ]
+          },
+          "LC03": {
+            "certainty": "clear",
+            "subtypes": []
           },
           "BF07": {
             "certainty": "clear",
             "subtypes": [
-              "unpaved_vehicle_track"
+              "paved_road"
             ]
           }
         },
         "dominant_code": null,
+        "dominant_tie": true,
         "flagged_uncertain": false,
         "unmapped_feature": false,
         "historic_or_archival_photo": false,

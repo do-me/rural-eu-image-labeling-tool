@@ -106,7 +106,7 @@ def _resume_existing_session(
             raise KeyError("Unknown attempt for this participant.")
         chosen = existing[0]
     assigned_count = int(chosen["assigned_count"])
-    if req.session_id and chosen["draft_count"]:
+    if chosen["draft_count"]:
         resumed = conn.execute(
             "UPDATE session_assignments SET status='assigned',assigned_at=?,released_at=NULL,allocation_kind='resumed_draft' "
             "WHERE session_id=? AND status='released' AND image_id IN "

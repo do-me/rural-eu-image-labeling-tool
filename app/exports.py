@@ -33,6 +33,8 @@ PARQUET_SCHEMA = pa.schema(
         ("original_filename", pa.string()),
         ("image_seq", pa.int32()),
         ("batch", pa.int32()),
+        ("is_anchor", pa.bool_()),
+        ("license_info", pa.string()),
         ("status", pa.string()),
         ("stage0_usability", pa.string()),
         ("stage0_viewpoint", pa.string()),
@@ -100,6 +102,8 @@ def build_parquet_export_bytes(
         columns["original_filename"].append(str(r.get("original_filename", "")))
         columns["image_seq"].append(int(r.get("image_seq", 0)))
         columns["batch"].append(int(r["batch"]))
+        columns["is_anchor"].append(bool(r.get("is_anchor", False)))
+        columns["license_info"].append(str(r.get("license_info") or ""))
         columns["status"].append(str(r.get("status", "submitted")))
         columns["stage0_usability"].append(str(r["stage0_usability"]))
         columns["stage0_viewpoint"].append(r["stage0_viewpoint"])

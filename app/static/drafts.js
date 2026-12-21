@@ -64,19 +64,37 @@ export function findPendingImage(sessionId, images) {
   const pending = copies.filter((c) => known.has(c.image_id));
   if (copies.length > 1 || copies.length !== pending.length) {
     const dialog = document.createElement("dialog");
-    dialog.textContent = "Multiple, unreadable or unassigned local edits found. Save a copy for review. ";
+    dialog.className = "recovery-dialog";
+    const msg = document.createElement("p");
+    msg.textContent =
+      "Multiple, unreadable, or unassigned local edits were found in this browser. Download a copy for review before discarding.";
+    const actions = document.createElement("div");
+    actions.className = "recovery-actions";
     const link = document.createElement("a");
+    link.className = "btn btn-sm btn-secondary";
     link.download = "recovered-edits.json";
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(copies, null, 2)]));
-    link.textContent = "Download all edits for this attempt";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(copies, null, 2)], { type: "application/json" }));
+    link.textContent = "Download recovered edits";
+    const discard = document.createElement("button");
+    discard.type = "button";
+    discard.className = "btn btn-sm btn-ghost";
+    discard.textContent = "Discard recovered copies";
+    discard.onclick = () => {
+      if (!window.confirm("Remove these recovered local copies from this browser? Saved server labels are untouched.")) return;
+      for (const copy of copies) clearLocalDraft(copy.key);
+      dialog.close();
+    };
     const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn-sm btn-primary";
     close.textContent = "Continue";
     close.onclick = () => dialog.close();
     dialog.onclose = () => {
       URL.revokeObjectURL(link.href);
       dialog.remove();
     };
-    dialog.append(link, close);
+    actions.append(link, discard, close);
+    dialog.append(msg, actions);
     document.body.append(dialog);
     dialog.showModal();
   }
@@ -164,12 +182,12 @@ function validateSelectedSubtypes(payload, state, els, selectTab, expandCard) {
         `Pick a subtype for ${labelStr} in the panel below, then click Confirm & Next.`
       );
     }
-    if (subs.includes("type_unclear") && subs.length > 1) {
+    if ((subs.includes("type_unclear") || subs.includes("role_unclear")) && subs.length > 1) {
       return buildErr(
         code,
         meta,
         axisTab,
-        `${labelStr}: choose 'Unclear / cannot tell' alone or pick specific subtypes.`,
+        `${labelStr}: select the unclear subtype alone or pick specific subtypes.`,
         `Adjust the subtype selection for ${labelStr} below before confirming.`
       );
     }
@@ -289,7 +307,9 @@ export function populateFormFromSource(state, els, source) {
       Boolean(soleCode) &&
       state.dominantCode === soleCode &&
       !state.exclusiveFallbackCodes?.has(soleCode);
-    state.dominantExplicit = Boolean(source.dominant_code || source.dominant_tie) || source.status === "submitted";
+    state.dominantExplicit =
+      Boolean(source.dominant_code || source.dominant_tie) ||
+      (source.status === "submitted" && state.selected.size >= 2);
     state.dominantAutoAssigned = isSingletonDominant;
     if (els.historicArchival) els.historicArchival.checked = Boolean(source.historic_or_archival_photo);
     if (els.flagUncertain) els.flagUncertain.checked = Boolean(source.flagged_uncertain);

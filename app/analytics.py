@@ -36,6 +36,7 @@ def fetch_all_annotations(conn, campaign_id=None, include_drafts=False):
             f"""
             SELECT a.*, s.campaign_id,s.labeler_key,s.labeler_name,s.attempt_no,
                 c.name AS campaign_name,ci.blind_id,ci.public_id,ci.original_filename,ci.batch,ci.seq AS image_seq,
+                ci.is_anchor,ci.license_info,
                 sa.allocation_kind,sa.released_at,ci.sha256 AS source_sha256
             FROM {table} a JOIN sessions s ON s.id=a.session_id
             JOIN campaigns c ON c.id=s.campaign_id JOIN campaign_images ci ON ci.id=a.image_id
@@ -64,8 +65,10 @@ def fetch_all_annotations(conn, campaign_id=None, include_drafts=False):
                 "original_filename",
                 "batch",
                 "image_seq",
+                "license_info",
             ):
                 item[key] = row[key]
+            item["is_anchor"] = bool(row["is_anchor"])
             version, excluded = rules[row["campaign_id"]]
             item["taxonomy_version"] = version
             item["layer1_code_count"] = len(set(item["labels"]) - excluded)
@@ -121,17 +124,24 @@ def _seed_labelers_from_sessions(
     return labeler_agg
 
 
+def _elapsed_stats_sec(elapsed_ms: list[int]) -> tuple[float, float, float]:
+    if not elapsed_ms:
+        return 0.0, 0.0, 0.0
+    ordered = sorted(elapsed_ms)
+    med = round(statistics.median(ordered) / 1000.0, 1)
+    mean = round(statistics.fmean(ordered) / 1000.0, 1)
+    p90_idx = min(len(ordered) - 1, max(0, int(0.9 * (len(ordered) - 1) + 0.5)))
+    p90 = round(ordered[p90_idx] / 1000.0, 1)
+    return med, mean, p90
+
+
 def _finalize_labelers_summary(
     labeler_agg: dict[str, dict[str, Any]], total_images: int
 ) -> list[dict[str, Any]]:
     out = []
     for entry in labeler_agg.values():
         uniq = len(entry["unique_images"])
-        med_s = (
-            round(statistics.median(entry["elapsed_ms"]) / 1000.0, 1)
-            if entry["elapsed_ms"]
-            else 0.0
-        )
+        med_s, mean_s, p90_s = _elapsed_stats_sec(entry["elapsed_ms"])
         out.append(
             {
                 "labeler_key": entry["labeler_key"],
@@ -155,6 +165,8 @@ def _finalize_labelers_summary(
                 ),
                 "attempts": len(entry["attempts"]),
                 "median_sec": med_s,
+                "mean_sec": mean_s,
+                "p90_sec": p90_s,
                 "last_saved_at": entry["last_saved_at"],
                 "last_activity_at": entry["last_activity_at"],
             }
@@ -294,6 +306,13 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
     )
     irr_target_total = sum(int(c["irr_target_images"]) for c in scoped_campaigns)
     irr_done_total = sum(int(c["irr_completed_images"]) for c in scoped_campaigns)
+    anchor_target_total = sum(
+        int(c.get("anchor_target_images", 0)) for c in scoped_campaigns
+    )
+    anchor_done_total = sum(
+        int(c.get("anchor_ratings_done", 0)) for c in scoped_campaigns
+    )
+    med_sec, mean_sec, p90_sec = _elapsed_stats_sec(elapsed)
 
     return {
         "campaign_filter": campaign_id,
@@ -312,14 +331,16 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
             ),
             "irr_target_images": irr_target_total,
             "irr_completed_images": irr_done_total,
+            "anchor_target_images": anchor_target_total,
+            "anchor_ratings_done": anchor_done_total,
             "coverage_pct": round((100.0 * len(image_raters)) / max(total_images, 1), 1)
             if total_images
             else 0.0,
             "unique_labelers": len(labelers_summary),
             "flagged_uncertain": meta["flagged_count"],
-            "median_sec_per_image": round(statistics.median(elapsed) / 1000.0, 1)
-            if elapsed
-            else 0.0,
+            "median_sec_per_image": med_sec,
+            "mean_sec_per_image": mean_sec,
+            "p90_sec_per_image": p90_sec,
             "backup_count": len(backups),
             "backup_every_n_saves": db.backup_every_n_saves,
             "latest_backup": backups[-1].name if backups else None,

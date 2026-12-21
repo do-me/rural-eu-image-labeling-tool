@@ -38,14 +38,34 @@ def photos(conn):
         yield relative, digest
 
 
-def verify_backup(directory: Path) -> None:
+def _file_digest_cached(
+    path: Path, verified_inodes: dict[tuple[int, int, int, int], str] | None
+) -> str:
+    if verified_inodes is None:
+        return checksum(path)
+    st = path.stat()
+    key = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+    digest = verified_inodes.get(key)
+    if digest is None:
+        digest = checksum(path)
+        verified_inodes[key] = digest
+    return digest
+
+
+def verify_backup(
+    directory: Path,
+    verified_inodes: dict[tuple[int, int, int, int], str] | None = None,
+) -> None:
     manifest = json.loads((directory / "checksums.json").read_text())
     hashes = manifest["sha256"]
     if "annotations.sqlite" not in hashes:
         raise ValueError("Missing SQLite checksum")
     for filename, expected in hashes.items():
         path = (directory / filename).resolve()
-        if not path.is_relative_to(directory.resolve()) or checksum(path) != expected:
+        if (
+            not path.is_relative_to(directory.resolve())
+            or _file_digest_cached(path, verified_inodes) != expected
+        ):
             raise ValueError(f"Invalid backup file {filename}")
     with open_snapshot(directory) as conn:
         conn.row_factory = sqlite3.Row
@@ -64,7 +84,12 @@ def verify_backup(directory: Path) -> None:
                 raise ValueError(f"Missing or damaged campaign media {path}")
 
 
-def create_backup(cfg: Settings, directory: Path, previous: Path | None = None) -> None:
+def create_backup(
+    cfg: Settings,
+    directory: Path,
+    previous: Path | None = None,
+    verified_inodes: dict[tuple[int, int, int, int], str] | None = None,
+) -> None:
     directory = directory.resolve()
     exemplars = resolve_exemplars_dir(cfg.exemplars_dir).resolve()
     if directory.is_relative_to(exemplars) or directory.is_relative_to(cfg.data_dir):
@@ -74,9 +99,11 @@ def create_backup(cfg: Settings, directory: Path, previous: Path | None = None) 
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     uri = cfg.db_path.resolve().as_uri() + "?mode=ro"
     with (
-        closing(sqlite3.connect(uri, uri=True)) as src,
-        closing(sqlite3.connect(snapshot_path(directory))) as dst,
+        closing(sqlite3.connect(uri, uri=True, timeout=30.0)) as src,
+        closing(sqlite3.connect(snapshot_path(directory), timeout=30.0)) as dst,
     ):
+        src.execute("PRAGMA busy_timeout = 30000")
+        dst.execute("PRAGMA busy_timeout = 30000")
         src.backup(dst)
         dst.execute("PRAGMA journal_mode=DELETE")
     with open_snapshot(directory) as conn:
@@ -88,14 +115,14 @@ def create_backup(cfg: Settings, directory: Path, previous: Path | None = None) 
             if (
                 previous
                 and (previous / relative).is_file()
-                and checksum(previous / relative) == digest
+                and _file_digest_cached(previous / relative, verified_inodes) == digest
             ):
                 target.hardlink_to(previous / relative)
             else:
                 shutil.copyfile(cfg.data_dir / relative, target)
     shutil.copytree(exemplars, directory / "exemplars")
     hashes = {
-        str(p.relative_to(directory)): checksum(p)
+        str(p.relative_to(directory)): _file_digest_cached(p, verified_inodes)
         for p in directory.rglob("*")
         if p.is_file()
     }
@@ -105,7 +132,7 @@ def create_backup(cfg: Settings, directory: Path, previous: Path | None = None) 
         "sha256": hashes,
     }
     (directory / "checksums.json").write_text(json.dumps(manifest, indent=2))
-    verify_backup(directory)
+    verify_backup(directory, verified_inodes)
 
 
 def main():

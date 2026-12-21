@@ -191,6 +191,8 @@ def enforce_same_origin_for_cookie_mutation(
     request: Request,
     trusted_proxies: frozenset[str] = frozenset(),
     secure_cookies: bool = False,
+    require_header: bool = False,
+    check_admin_cookie: bool = True,
 ) -> None:
     """Fail-closed same-origin verification for cookie-authenticated mutations."""
     fetch_site = request.headers.get("Sec-Fetch-Site", "").strip().lower()
@@ -201,7 +203,9 @@ def enforce_same_origin_for_cookie_mutation(
     referer = request.headers.get("Referer", "").strip()
     source = origin or referer
     if not source:
-        if request.cookies.get(ADMIN_COOKIE_NAME):
+        if require_header or (
+            check_admin_cookie and request.cookies.get(ADMIN_COOKIE_NAME)
+        ):
             raise HTTPException(
                 status_code=403, detail="Missing Origin or Referer header."
             )

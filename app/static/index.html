@@ -63,6 +63,12 @@
                    minlength="4" required aria-describedby="passwordHint">
             <p id="passwordHint" class="field-hint">Use at least 4 characters. New here? Choose a unique name and a password to use each time you return.</p>
           </div>
+          <div id="inviteCodeGroup" class="field-group" hidden>
+            <label for="inviteCodeInput">Team invite code</label>
+            <input id="inviteCodeInput" name="invite_code" type="text" autocomplete="one-time-code"
+                   maxlength="128" aria-describedby="inviteCodeHint">
+            <p id="inviteCodeHint" class="field-hint">Required when registering a new labeler name. Returning labelers can leave this blank.</p>
+          </div>
           <div id="campaignPickerGroup" class="field-group" hidden>
             <label for="entryCampaignSelect">Campaign</label>
             <select id="entryCampaignSelect" name="campaign_id"></select>

@@ -60,6 +60,17 @@ class ImagePrioritiesRequest(BaseModel):
     priorities: dict[str, float] = Field(..., min_length=1)
 
 
+class ImageFlagPatch(BaseModel):
+    priority: float | None = None
+    requires_double_annotation: bool | None = None
+    is_anchor: bool | None = None
+    target_raters: int | None = Field(default=None, ge=1, le=100)
+
+
+class ImageFlagsRequest(BaseModel):
+    flags: dict[str, ImageFlagPatch] = Field(..., min_length=1)
+
+
 def _parse_int_field(raw: Any, default: int, name: str, lo: int, hi: int) -> int:
     text = str(raw if raw is not None else default).strip() or str(default)
     try:
@@ -282,6 +293,27 @@ def _register_lease_routes(
             )
         try:
             res = db_campaigns.update_image_priorities(db, cid, req.priorities)
+            return {"ok": True, "campaign_id": cid, **res}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post(
+        "/api/admin/campaigns/{campaign_id}/flags",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_update_flags(campaign_id: str, req: ImageFlagsRequest) -> dict[str, Any]:
+        cid = validate_optional_campaign_id(campaign_id)
+        if not cid:
+            raise HTTPException(status_code=400, detail="Invalid campaign_id.")
+        payload: dict[str, dict[str, Any]] = {}
+        for key, patch in req.flags.items():
+            if patch.priority is not None and not math.isfinite(float(patch.priority)):
+                raise HTTPException(
+                    status_code=400, detail="Priority values must be finite numbers."
+                )
+            payload[key] = patch.model_dump()
+        try:
+            res = db_campaigns.update_image_flags(db, cid, payload)
             return {"ok": True, "campaign_id": cid, **res}
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc

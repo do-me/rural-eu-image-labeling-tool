@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import secrets
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from app.assignment_ranker import rank_candidates, select_prioritized_ids, slot_digest
 from app.db_schema import CampaignInactiveError, utc_now_iso
 
 if TYPE_CHECKING:
@@ -29,8 +29,8 @@ def _load_campaign_state_in_tx(
         raise KeyError(f"Unknown campaign: {campaign_id}")
 
     images = conn.execute(
-        "SELECT id, seq, requires_double_annotation, priority FROM campaign_images "
-        "WHERE campaign_id = ? ORDER BY seq ASC",
+        "SELECT id, seq, requires_double_annotation, is_anchor, target_raters, priority "
+        "FROM campaign_images WHERE campaign_id = ? ORDER BY seq ASC",
         (campaign_id,),
     ).fetchall()
 
@@ -102,15 +102,23 @@ def compute_campaign_coverage_in_tx(
     double_coded = 0
     irr_target = 0
     irr_completed = 0
+    anchor_target = 0
+    anchor_ratings_done = 0
 
     for im in images:
         iid = im["id"]
         done_n = len(done_raters.get(iid, set()))
         fresh_n = len(fresh_claims.get(iid, set()))
         stale_n = len(stale_claims.get(iid, set()))
-        is_irr = bool(im["requires_double_annotation"])
+        is_anchor = bool(im["is_anchor"])
+        is_irr = (
+            bool(im["requires_double_annotation"]) or int(im["target_raters"] or 1) >= 2
+        ) and not is_anchor
 
-        if is_irr:
+        if is_anchor:
+            anchor_target += 1
+            anchor_ratings_done += done_n
+        elif is_irr:
             irr_target += 1
             if done_n >= 2:
                 irr_completed += 1
@@ -137,6 +145,8 @@ def compute_campaign_coverage_in_tx(
         "double_coded_images": double_coded,
         "irr_target_images": irr_target,
         "irr_completed_images": irr_completed,
+        "anchor_target_images": anchor_target,
+        "anchor_ratings_done": anchor_ratings_done,
         "coverage_pct": round((100.0 * covered) / max(total, 1), 1) if total else 0.0,
         "lease_ttl_hours": int(state["campaign"]["lease_ttl_hours"]),
         "default_batch_size": int(state["campaign"]["default_batch_size"]),
@@ -148,113 +158,49 @@ def get_campaign_coverage(db: Database, campaign_id: str) -> dict[str, Any]:
         return compute_campaign_coverage_in_tx(conn, campaign_id)
 
 
-def _rank_candidates(
-    state: dict[str, Any],
+def _excluded_ids_for_session(
+    conn: sqlite3.Connection,
+    session_id: str,
+    campaign_id: str,
     labeler_key: str,
-    excluded_ids: set[str],
-) -> tuple[
-    list[tuple[Any, ...]],
-    list[tuple[Any, ...]],
-    list[tuple[Any, ...]],
-    list[tuple[Any, ...]],
-    list[tuple[Any, ...]],
-]:
-    done_raters = state["done_raters"]
-    fresh_claims = state["fresh_claims"]
-    stale_claims = state["stale_claims"]
-
-    tier_irr_ready: list[tuple[Any, ...]] = []
-    tier_untouched: list[tuple[Any, ...]] = []
-    tier_irr_other: list[tuple[Any, ...]] = []
-    tier_in_progress: list[tuple[Any, ...]] = []
-    tier_extra: list[tuple[Any, ...]] = []
-
-    for im in state["images"]:
-        iid = im["id"]
-        if iid in excluded_ids:
-            continue
-        seq = int(im["seq"])
-        neg_prio = -float(im["priority"] or 0.0)
-        target = 2 if im["requires_double_annotation"] else 1
-        raters = done_raters.get(iid, set())
-        done_n = len(raters)
-        me_prev = 1 if labeler_key in raters else 0
-        other_fresh_map = {
-            k: v for k, v in fresh_claims.get(iid, {}).items() if k != labeler_key
-        }
-        fresh_other = len(other_fresh_map)
-        stale_other = len(stale_claims.get(iid, set()) - {labeler_key})
-
-        if me_prev == 1:
-            # Same labeler cannot increase distinct-rater coverage; sort behind unseen items
-            tier_extra.append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
-        elif done_n == 0 and fresh_other == 0:
-            tier_untouched.append(
-                (1 if stale_other > 0 else 0, neg_prio, me_prev, seq, iid)
-            )
-        elif target >= 2 and done_n == 1 and fresh_other == 0:
-            tier_irr_ready.append((1 if stale_other > 0 else 0, neg_prio, seq, iid))
-        elif done_n > 0 and (done_n + fresh_other) < target:
-            tier_irr_other.append((me_prev, done_n, neg_prio, seq, iid))
-        elif done_n < target:
-            oldest = min(other_fresh_map.values()) if other_fresh_map else ""
-            tier_in_progress.append(
-                (me_prev, done_n, fresh_other, neg_prio, oldest, seq, iid)
-            )
-        else:
-            tier_extra.append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
-
-    tier_irr_ready.sort()
-    tier_untouched.sort()
-    tier_irr_other.sort()
-    tier_in_progress.sort()
-    tier_extra.sort()
-    return (
-        tier_irr_ready,
-        tier_untouched,
-        tier_irr_other,
-        tier_in_progress,
-        tier_extra,
-    )
-
-
-def _select_prioritized_ids(
-    count: int,
-    tier_irr_ready: list[tuple[Any, ...]],
-    tier_untouched: list[tuple[Any, ...]],
-    tier_irr_other: list[tuple[Any, ...]],
-    tier_in_progress: list[tuple[Any, ...]],
-    tier_extra: list[tuple[Any, ...]],
-) -> tuple[list[str], dict[str, str]]:
-    chosen: list[str] = []
-    kinds: dict[str, str] = {}
-
-    def take(items: list[tuple[Any, ...]], limit: int, bucket: str) -> int:
-        taken = 0
-        for row in items[: max(0, limit)]:
-            chosen.append(str(row[-1]))
-            kinds[chosen[-1]] = bucket
-            taken += 1
-        return taken
-
-    # Interleave up to 20% connected IRR anchor images before filling untouched pool
-    irr_first_cap = (
-        min(len(tier_irr_ready), max(1, count // 5))
-        if (tier_irr_ready and tier_untouched)
-        else len(tier_irr_ready)
-    )
-    irr_used = take(tier_irr_ready, min(count, irr_first_cap), "irr_overlap")
-    take(tier_untouched, count - len(chosen), "untouched")
-    if len(chosen) < count and irr_used < len(tier_irr_ready):
-        take(tier_irr_ready[irr_used:], count - len(chosen), "irr_overlap")
-    if len(chosen) < count:
-        take(tier_irr_other, count - len(chosen), "irr_overlap")
-    if len(chosen) < count:
-        take(tier_in_progress, count - len(chosen), "shared_in_progress")
-    if len(chosen) < count:
-        take(tier_extra, count - len(chosen), "extra_overlap")
-
-    return chosen, kinds
+    allow_overlap: bool,
+) -> set[str]:
+    excluded = {
+        r["image_id"]
+        for r in conn.execute(
+            "SELECT image_id FROM session_assignments "
+            "WHERE session_id = ? AND status IN ('assigned', 'completed')",
+            (session_id,),
+        ).fetchall()
+    }
+    for r in conn.execute(
+        "SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'",
+        (session_id,),
+    ).fetchall():
+        excluded.add(r["image_id"])
+    # Always exclude active leases held by this same labeler in other sessions of the campaign
+    for r in conn.execute(
+        "SELECT sa.image_id FROM session_assignments sa "
+        "JOIN sessions s ON s.id = sa.session_id "
+        "WHERE sa.campaign_id = ? AND s.labeler_key = ? AND sa.status = 'assigned'",
+        (campaign_id, labeler_key),
+    ).fetchall():
+        excluded.add(r["image_id"])
+    if not allow_overlap:
+        for r in conn.execute(
+            "SELECT image_id FROM annotations "
+            "WHERE campaign_id = ? AND labeler_key = ? AND status = 'submitted'",
+            (campaign_id, labeler_key),
+        ).fetchall():
+            excluded.add(r["image_id"])
+        for r in conn.execute(
+            "SELECT sa.image_id FROM session_assignments sa "
+            "JOIN sessions s ON s.id = sa.session_id "
+            "WHERE sa.campaign_id = ? AND s.labeler_key = ? AND sa.status = 'completed'",
+            (campaign_id, labeler_key),
+        ).fetchall():
+            excluded.add(r["image_id"])
+    return excluded
 
 
 def allocate_images_for_session_in_tx(
@@ -275,24 +221,24 @@ def allocate_images_for_session_in_tx(
             "This campaign is archived and no longer accepts allocations."
         )
 
-    existing_rows = conn.execute(
-        "SELECT image_id, status FROM session_assignments WHERE session_id = ?",
-        (session_id,),
-    ).fetchall()
-    excluded = {
-        r["image_id"] for r in existing_rows if r["status"] in ("assigned", "completed")
-    }
-    for r in conn.execute(
-        "SELECT image_id FROM annotations WHERE session_id = ? AND status = 'submitted'",
-        (session_id,),
-    ).fetchall():
-        excluded.add(r["image_id"])
+    allow_overlap = bool(state["campaign"]["allow_overlap"])
+    excluded = _excluded_ids_for_session(
+        conn, session_id, sess["campaign_id"], sess["labeler_key"], allow_overlap
+    )
+    session_assigned_before = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM session_assignments "
+            "WHERE session_id = ? AND status IN ('assigned', 'completed')",
+            (session_id,),
+        ).fetchone()[0]
+    )
 
     count = max(1, int(requested_count))
-    tiers = _rank_candidates(state, sess["labeler_key"], excluded)
-    if not state["campaign"]["allow_overlap"]:
-        tiers = (*tiers[:3], [], [])
-    chosen_ids, kinds = _select_prioritized_ids(count, *tiers)
+    buckets = rank_candidates(state, sess["labeler_key"], excluded)
+    if not allow_overlap:
+        buckets["in_progress"] = []
+        buckets["extra"] = []
+    chosen_ids, kinds = select_prioritized_ids(count, buckets)
 
     now = utc_now_iso()
     if chosen_ids:
@@ -307,7 +253,8 @@ def allocate_images_for_session_in_tx(
                 if iid in state["stale_claims"]
             ],
         )
-        secrets.SystemRandom().shuffle(chosen_ids)
+        # Deterministically interleave anchors and benchmark images across slot_order.
+        chosen_ids.sort(key=lambda iid: slot_digest(sess["labeler_key"], iid))
         next_slot = (
             int(
                 conn.execute(
@@ -345,14 +292,15 @@ def allocate_images_for_session_in_tx(
             (sess["campaign_id"],),
         )
     }
-    total_assigned = len(excluded) + len(chosen_ids)
+    total_assigned = session_assigned_before + len(chosen_ids)
     campaign_total = len(state["images"])
+    total_eligible = sum(len(v) for v in buckets.values())
     return {
         "allocated_count": len(chosen_ids),
         "allocated_image_ids": [public_ids[i] for i in chosen_ids],
         "total_assigned": total_assigned,
         "campaign_total": campaign_total,
-        "remaining_available": sum(len(t) for t in tiers) - len(chosen_ids),
+        "remaining_available": max(0, total_eligible - len(chosen_ids)),
     }
 
 
@@ -388,14 +336,24 @@ def allocate_session_images(
 def available_count(db: Database, session: dict, queue: list[dict]) -> int:
     with db.read_conn() as conn:
         state = _load_campaign_state_in_tx(conn, session["campaign_id"])
-        if state["campaign"]["allow_overlap"]:
-            return max(0, len(state["images"]) - len(queue))
-        excluded = {
-            r[0]
-            for r in conn.execute(
-                "SELECT image_id FROM session_assignments WHERE session_id=? AND status!='released'",
-                (session["id"],),
+        allow_overlap = bool(state["campaign"]["allow_overlap"])
+        excluded = _excluded_ids_for_session(
+            conn,
+            session["id"],
+            session["campaign_id"],
+            session["labeler_key"],
+            allow_overlap=allow_overlap,
+        )
+        if allow_overlap:
+            return max(0, len(state["images"]) - len(excluded))
+        buckets = rank_candidates(state, session["labeler_key"], excluded)
+        return sum(
+            len(buckets[k])
+            for k in (
+                "anchors",
+                "irr_ready",
+                "untouched_single",
+                "untouched_irr",
+                "irr_other",
             )
-        }
-        tiers = _rank_candidates(state, session["labeler_key"], excluded)
-        return sum(len(t) for t in tiers[:3])
+        )

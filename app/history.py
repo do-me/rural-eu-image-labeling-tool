@@ -7,6 +7,19 @@ from contextlib import closing
 from itertools import zip_longest
 
 from app.recovery import event_record, ledger
+from app.taxonomy import extract_taxonomy_rules
+
+
+def _taxonomy_identity(raw_json: str) -> dict:
+    """Compare structural taxonomy identity (version, gates, viewpoints, codes, subtypes)."""
+    taxonomy = json.loads(raw_json)
+    rules = extract_taxonomy_rules(taxonomy)
+    return {
+        "version": str(taxonomy.get("version") or ""),
+        "valid_gates": sorted(rules["valid_gates"]),
+        "valid_vps": sorted(rules["valid_vps"]),
+        "valid_codes": {k: sorted(v) for k, v in sorted(rules["valid_codes"].items())},
+    }
 
 
 class HistoryError(RuntimeError):
@@ -49,7 +62,7 @@ def check_campaigns(conn, old, path):
         if (
             not current
             or current[0] != created
-            or json.loads(current[1]) != json.loads(taxonomy)
+            or _taxonomy_identity(current[1]) != _taxonomy_identity(taxonomy)
             or manifest(old, cid) != manifest(conn, cid)
         ):
             raise HistoryError(f"Campaign identity differs from {path}")
@@ -68,9 +81,27 @@ def check_snapshot(conn, path):
                 raise HistoryError(f"History differs from {path}")
 
 
+def _verify_journal_batch(conn, batch: list[dict], path) -> None:
+    if not batch:
+        return
+    ids = [entry["event_id"] for entry in batch]
+    placeholders = ",".join("?" for _ in ids)
+    rows = {
+        row["event_id"]: event_record(row)
+        for row in conn.execute(
+            f"SELECT * FROM annotation_events WHERE event_id IN ({placeholders})",
+            tuple(ids),
+        )
+    }
+    for entry in batch:
+        if rows.get(entry["event_id"]) != entry:
+            raise HistoryError(f"Conflicting journal {path}")
+
+
 def check_journal(conn, path):
     if not path.exists():
         return
+    batch: list[dict] = []
     with path.open("rb") as stream:
         for line in stream:
             try:
@@ -79,11 +110,11 @@ def check_journal(conn, path):
                 continue
             if not isinstance(entry, dict) or "event_id" not in entry:
                 continue
-            row = conn.execute(
-                "SELECT * FROM annotation_events WHERE event_id=?", (entry["event_id"],)
-            ).fetchone()
-            if not row or event_record(row) != entry:
-                raise HistoryError(f"Conflicting journal {path}")
+            batch.append(entry)
+            if len(batch) >= 500:
+                _verify_journal_batch(conn, batch, path)
+                batch.clear()
+    _verify_journal_batch(conn, batch, path)
 
 
 def signature(path):

@@ -87,6 +87,15 @@ def _collect_image_records(manifest, images_src_dir, dest_images_dir, campaign_i
                 "requires_double_annotation": bool(
                     item.get("requires_double_annotation", False)
                 ),
+                "is_anchor": bool(item.get("is_anchor", False)),
+                "target_raters": int(
+                    item.get(
+                        "target_raters",
+                        2 if item.get("requires_double_annotation", False) else 1,
+                    )
+                ),
+                "priority": float(item.get("priority", 0.0)),
+                "license_info": str(item.get("license_info") or "")[:240],
                 "sha256": digest,
                 "media_sha256": hashlib.sha256(content).hexdigest(),
                 "width": width,
@@ -154,6 +163,8 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional explicit taxonomy JSON path (defaults to bundled v3.2.4 taxonomy)",
     )
+    parser.add_argument("--batch-size", type=int, default=50)
+    parser.add_argument("--lease-ttl-hours", type=int, default=24)
     parser.add_argument(
         "--allow-legacy-taxonomy",
         action="store_true",
@@ -224,7 +235,13 @@ def main() -> None:
                 f"No valid images found under {images_src_dir}; aborting seed."
             )
         db.create_campaign(
-            args.campaign_id, args.campaign_name, args.description, taxonomy, records
+            args.campaign_id,
+            args.campaign_name,
+            args.description,
+            taxonomy,
+            records,
+            default_batch_size=args.batch_size,
+            lease_ttl_hours=args.lease_ttl_hours,
         )
     except BaseException:
         if db.get_campaign(args.campaign_id) is None:

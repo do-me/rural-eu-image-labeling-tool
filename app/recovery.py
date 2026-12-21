@@ -126,8 +126,11 @@ def snapshot_due(last_event, last_time, now_event, interval):
 
 
 def verified_photo(root, row):
-    target = (root / row["campaign_id"] / "images" / row["stored_relpath"]).resolve()
-    if not target.is_relative_to(root.resolve()):
+    images_dir = (root / row["campaign_id"] / "images").resolve()
+    if not images_dir.is_relative_to(root.resolve()):
+        raise OSError("Invalid campaign photo directory")
+    target = (images_dir / row["stored_relpath"]).resolve()
+    if not target.is_relative_to(images_dir):
         raise OSError("Invalid photo path")
     data = target.read_bytes()
     if hashlib.sha256(data).hexdigest() != (row["media_sha256"] or row["sha256"]):
@@ -135,7 +138,31 @@ def verified_photo(root, row):
     return data
 
 
-def missing_photos(conn, root, cache):
+def verify_photo_cached(root, row, cache, lock=None):
+    """Verify photo integrity using a locked stat-signature cache to avoid re-hashing unchanged files."""
+    from app.history import signature
+
+    path = root / row["campaign_id"] / "images" / row["stored_relpath"]
+    expected = row["media_sha256"] or row["sha256"]
+    sig = signature(path)
+    key = (sig, expected)
+    if sig:
+        if lock is not None:
+            with lock:
+                if cache.get(path) == key:
+                    return
+        elif cache.get(path) == key:
+            return
+    verified_photo(root, row)
+    if sig:
+        if lock is not None:
+            with lock:
+                cache[path] = key
+        else:
+            cache[path] = key
+
+
+def missing_photos(conn, root, cache, lock=None):
     from app.history import signature
 
     missing = 0
@@ -144,10 +171,22 @@ def missing_photos(conn, root, cache):
     ):
         try:
             path = root / row["campaign_id"] / "images" / row["stored_relpath"]
-            key = (signature(path), row["media_sha256"] or row["sha256"])
-            if not key[0] or cache.get(path) != key:
+            sig = signature(path)
+            key = (sig, row["media_sha256"] or row["sha256"])
+            hit = False
+            if sig:
+                if lock is not None:
+                    with lock:
+                        hit = cache.get(path) == key
+                else:
+                    hit = cache.get(path) == key
+            if not hit:
                 verified_photo(root, row)
-                cache[path] = key
+                if lock is not None:
+                    with lock:
+                        cache[path] = key
+                else:
+                    cache[path] = key
         except OSError:
             missing += 1
     return missing

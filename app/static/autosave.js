@@ -48,6 +48,8 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
     state.dirty = false;
     state.clearedNotSaved = false;
     state.localId = null;
+    state.storageBlocked = false;
+    els.layer1ScrollArea.inert = false;
   }
   uiHooks.updateProgressUI();
   if (!stillUnchanged) return;
@@ -111,7 +113,12 @@ export function showRecovery(ctx, message, conflict) {
   els.recoveryPanel.hidden = false;
   els.recoveryMessage.textContent = message;
   els.downloadEdits.onclick = () => {
-    const payload = { ...buildAnnotationPayload(state, els, "draft"), pending: state.operations };
+    const item = state.filtered[state.currentIndex];
+    const lastOp = state.operations.at(-1)?.payload;
+    const basePayload = item
+      ? buildAnnotationPayload(state, els, lastOp?.status || "draft")
+      : lastOp || { session_id: state.session?.session_id || "", image_id: "unknown" };
+    const payload = { ...basePayload, pending: state.operations };
     const link = document.createElement("a");
     link.download = `edits-${payload.image_id}.json`;
     link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
@@ -131,11 +138,12 @@ export function showRecovery(ctx, message, conflict) {
 export function checkpoint(ctx) {
   const { state, els } = ctx;
   state.storageBlocked = !persistEdits(state, els);
-  els.layer1ScrollArea.inert = state.storageBlocked;
-  if (!state.storageBlocked) return true;
-  showRecovery(ctx, "Storage unavailable. Edits exist only in this tab. Download before leaving.", false);
-  setAutoSaveIndicator(els, "Local save failed", "err");
-  ctx.toast.show("Free browser storage and retry.", "err", () => void ctx.autoSave.flush());
+  if (!state.storageBlocked) {
+    els.layer1ScrollArea.inert = false;
+    return true;
+  }
+  showRecovery(ctx, "Storage unavailable. Trying to save directly to the server; download a backup if saving fails.", false);
+  setAutoSaveIndicator(els, "Local cache unavailable", "err");
   return false;
 }
 
@@ -165,14 +173,24 @@ async function sendFirst(ctx, uiHooks) {
     });
     verifyReceipt(data, payload);
   } catch (error) {
+    const authExpired = error.status === 401;
     const retryable = !error.status || error.status >= 500 || [408, 429].includes(error.status);
-    const detail = state.storageBlocked ? "Download your latest changes." : "Edits cached in this browser.";
-    showRecovery(ctx, `${error.message} ${detail}`, !retryable);
-    setAutoSaveIndicator(els, "Save failed", "err");
+    const detail = authExpired
+      ? "Your session expired. Sign in again to resume and submit your cached edits."
+      : state.storageBlocked
+        ? "Download your latest changes."
+        : "Edits cached in this browser.";
+    showRecovery(ctx, `${error.message} ${detail}`, !retryable && !authExpired);
+    if (state.storageBlocked) els.layer1ScrollArea.inert = true;
+    setAutoSaveIndicator(els, authExpired ? "Sign in required" : "Save failed", "err");
     const retry = () => {
       if (state.operations[0] === operation) void ctx.autoSave.flush();
     };
-    uiHooks.showBanner(error.message, "err", retryable ? retry : null);
+    uiHooks.showBanner(
+      authExpired ? "Session expired. Your edits remain cached locally; sign in again to submit." : error.message,
+      "err",
+      retryable ? retry : null
+    );
     if (retryable) ctx.autoSave.retry();
     return false;
   }
@@ -262,7 +280,7 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   state.dirty = true;
   state.clearedNotSaved = false;
   ctx.autoSave.cancel();
-  if (!checkpoint(ctx)) return false;
+  checkpoint(ctx);
   if (!state.inFlightSavePromise) state.inFlightSavePromise = drain(ctx, uiHooks);
   return state.inFlightSavePromise;
 }

@@ -32,7 +32,7 @@ function formatDemoQueueImages(bundle, assignedIds) {
       slot_order: idx + 1,
       blind_id: im.blind_id,
       batch: im.batch || 1,
-      license_info: im.license_info || "",
+      license_info: "Open-license archive (source, author, and location blinded during coding)",
       url: resolveAssetUrl(im.url),
     });
   });
@@ -317,6 +317,9 @@ const grantKey = "rl_demo_grant";
 async function demoLogin(bundle, body, register) {
   const { key } = normalizeLabelerName(body.labeler_name);
   if (Array.from(body.password || "").length < 4) throw httpError(400, "Use at least four characters.");
+  if (!window.crypto?.subtle) {
+    throw httpError(500, "Secure context (HTTPS or localhost) is required for browser preview sign-in.");
+  }
   const name = "user:" + key;
   const prior = loadDemoStore(bundle).passwords?.[name];
   const salt = prior?.salt || makeHexId();
@@ -361,7 +364,11 @@ export async function handleDemoRequest(url, options = {}) {
         id: c.id, name: c.name, default_batch_size: c.default_batch_size,
         image_count: bundle.demo_images.length,
       }));
-    return { campaigns };
+    return {
+      campaigns,
+      invite_code_required: false,
+      allow_self_registration: true,
+    };
   }
   if (pathname === "/api/tutorial" && method === "GET") {
     return {

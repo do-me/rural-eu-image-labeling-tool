@@ -49,6 +49,17 @@ def env_int(name: str, default: int, minimum: int = 1) -> int:
         return default
 
 
+def env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 def _env_set(name: str) -> frozenset[str]:
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -93,6 +104,10 @@ class Settings:
     max_upload_image_bytes: int
     max_upload_zip_bytes: int
     max_upload_files: int
+    allow_self_registration: bool = True
+    invite_code: str = ""
+    max_batch_allocation: int = 0
+    require_participant_origin: bool = False
 
     @classmethod
     def from_env(cls, data_dir_override: Path | None = None) -> Settings:
@@ -137,7 +152,7 @@ class Settings:
             admin_token=admin_token,
             admin_token_generated=generated,
             session_secret=session_secret,
-            secure_cookies=os.environ.get("LABELER_SECURE_COOKIES", "0").strip() == "1",
+            secure_cookies=env_bool("LABELER_SECURE_COOKIES", False),
             trusted_proxies=_env_set("LABELER_TRUSTED_PROXIES"),
             backup_every_n_saves=env_int("LABELER_BACKUP_EVERY_N_SAVES", 25, minimum=1),
             max_backups=env_int("LABELER_MAX_BACKUPS", 20, minimum=1),
@@ -148,4 +163,10 @@ class Settings:
                 "LABELER_MAX_UPLOAD_ZIP_BYTES", 1024 * 1024 * 1024
             ),
             max_upload_files=env_int("LABELER_MAX_UPLOAD_FILES", 10_000),
+            allow_self_registration=env_bool("LABELER_ALLOW_SELF_REGISTRATION", True),
+            invite_code=os.environ.get("LABELER_INVITE_CODE", "").strip(),
+            max_batch_allocation=env_int("LABELER_MAX_BATCH_ALLOCATION", 0, minimum=0),
+            require_participant_origin=env_bool(
+                "LABELER_REQUIRE_PARTICIPANT_ORIGIN", False
+            ),
         )

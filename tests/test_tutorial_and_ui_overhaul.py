@@ -128,7 +128,7 @@ def test_taxonomy_readability_zero_unresolved_and_exclusive_validation() -> None
         "stage0_viewpoint": "VP_GROUND",
         "labels": {
             "OR03a": {"certainty": "clear", "subtypes": ["sheep_or_goats"]},
-            "OR03b": {"certainty": "clear", "subtypes": ["pet_or_companion"]},
+            "OR03b": {"certainty": "clear", "subtypes": ["companion_or_riding_cued"]},
         },
         "dominant_code": "OR03a",
     }
@@ -262,8 +262,11 @@ def test_campaign_image_license_info_round_trip(tmp_path: Path) -> None:
     assert ws.status_code == 200
     imgs = ws.json()["images"]
     assert len(imgs) == 1
+    assert "Wikimedia" not in imgs[0]["license_info"]
+    assert "blinded" in imgs[0]["license_info"].lower()
+    stored = db.get_campaign_images("lic-test")
     assert (
-        imgs[0]["license_info"]
+        stored[0]["license_info"]
         == "CC BY-SA 4.0 (Wikimedia Commons; author blinded during coding)"
     )
 

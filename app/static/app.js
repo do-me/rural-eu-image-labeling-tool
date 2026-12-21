@@ -27,6 +27,7 @@ import {
 } from "./url_state.js";
 import { createWorkspaceController } from "./workspace.js";
 import { syncDisplayDensity } from "./workspace_events.js";
+import { clearAllPhotoObjectUrls } from "./workspace_nav.js";
 import { bindDialogLightDismiss, createZoomController } from "./zoom.js";
 
 const state = createAppState();
@@ -83,6 +84,7 @@ function showEntryView() {
   state.expandedCardCode = null;
   state.tabBeforeSearch = null;
   photoStage.setEnabled(false);
+  clearAllPhotoObjectUrls();
   els.activePhoto.removeAttribute("src");
   if (els.activePhotoLicense) {
     els.activePhotoLicense.textContent = "";

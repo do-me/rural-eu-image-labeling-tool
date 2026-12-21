@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS campaign_images (
     stored_relpath TEXT NOT NULL,
     batch INTEGER NOT NULL DEFAULT 1,
     requires_double_annotation INTEGER NOT NULL DEFAULT 0,
+    is_anchor INTEGER NOT NULL DEFAULT 0,
+    target_raters INTEGER NOT NULL DEFAULT 1,
     priority REAL NOT NULL DEFAULT 0.0,
     license_info TEXT NOT NULL DEFAULT '',
     sha256 TEXT NOT NULL,
@@ -138,11 +140,14 @@ CREATE INDEX IF NOT EXISTS idx_events_campaign_created ON annotation_events (cam
 """
 
 
-def migrate_schema(conn: sqlite3.Connection) -> None:
-    """Idempotently add columns and backfill assignment rows for pre-existing databases."""
-    cols = {
-        row["name"] for row in conn.execute("PRAGMA table_info(campaigns)").fetchall()
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {
+        row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
     }
+
+
+def _migrate_table_columns(conn: sqlite3.Connection) -> set[str]:
+    cols = _table_columns(conn, "campaigns")
     if "allow_overlap" not in cols:
         conn.execute(
             "ALTER TABLE campaigns ADD COLUMN allow_overlap INTEGER NOT NULL DEFAULT 0"
@@ -155,9 +160,7 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE campaigns ADD COLUMN lease_ttl_hours INTEGER NOT NULL DEFAULT 72"
         )
-    ann_cols = {
-        row["name"] for row in conn.execute("PRAGMA table_info(annotations)").fetchall()
-    }
+    ann_cols = _table_columns(conn, "annotations")
     if "status" not in ann_cols:
         conn.execute(
             "ALTER TABLE annotations ADD COLUMN status TEXT NOT NULL DEFAULT 'submitted'"
@@ -170,29 +173,34 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE annotations ADD COLUMN historic_or_archival_photo INTEGER NOT NULL DEFAULT 0"
         )
-    img_cols = {
-        row["name"]
-        for row in conn.execute("PRAGMA table_info(campaign_images)").fetchall()
-    }
-    if "priority" not in img_cols:
+    img_cols = _table_columns(conn, "campaign_images")
+    for col, ddl in (
+        ("priority", "REAL NOT NULL DEFAULT 0.0"),
+        ("license_info", "TEXT NOT NULL DEFAULT ''"),
+        ("is_anchor", "INTEGER NOT NULL DEFAULT 0"),
+        ("public_id", "TEXT"),
+        ("media_sha256", "TEXT"),
+    ):
+        if col not in img_cols:
+            conn.execute(f"ALTER TABLE campaign_images ADD COLUMN {col} {ddl}")
+    if "target_raters" not in img_cols:
         conn.execute(
-            "ALTER TABLE campaign_images ADD COLUMN priority REAL NOT NULL DEFAULT 0.0"
+            "ALTER TABLE campaign_images ADD COLUMN target_raters INTEGER NOT NULL DEFAULT 1"
         )
-    if "license_info" not in img_cols:
         conn.execute(
-            "ALTER TABLE campaign_images ADD COLUMN license_info TEXT NOT NULL DEFAULT ''"
+            "UPDATE campaign_images SET target_raters = 2 "
+            "WHERE requires_double_annotation != 0 AND target_raters < 2"
         )
-    assignment_cols = {
-        row["name"] for row in conn.execute("PRAGMA table_info(session_assignments)")
-    }
-    if "allocation_kind" not in assignment_cols:
+    if "allocation_kind" not in _table_columns(conn, "session_assignments"):
         conn.execute(
             "ALTER TABLE session_assignments ADD COLUMN allocation_kind TEXT NOT NULL DEFAULT 'legacy'"
         )
-    if "public_id" not in img_cols:
-        conn.execute("ALTER TABLE campaign_images ADD COLUMN public_id TEXT")
-    if "media_sha256" not in img_cols:
-        conn.execute("ALTER TABLE campaign_images ADD COLUMN media_sha256 TEXT")
+    return ann_cols
+
+
+def migrate_schema(conn: sqlite3.Connection) -> None:
+    """Idempotently add columns and backfill assignment rows for pre-existing databases."""
+    ann_cols = _migrate_table_columns(conn)
     conn.execute(
         "UPDATE campaign_images SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL"
     )
@@ -215,7 +223,6 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE TRIGGER IF NOT EXISTS require_current_writer BEFORE INSERT ON annotation_events BEGIN SELECT labeler_writer_v2(); END"
     )
-    # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(
         """
         INSERT INTO session_assignments (

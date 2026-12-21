@@ -152,6 +152,44 @@ export function jumpToClassCode(ctx, code, expandIfSubtypes, refreshTaxonomyView
   });
 }
 
+let activePhotoObjectUrl = null;
+let preloadedPhoto = { url: null, objectUrl: null, controller: null };
+
+function clearPreloadedPhoto() {
+  if (preloadedPhoto.controller) preloadedPhoto.controller.abort();
+  if (preloadedPhoto.objectUrl) URL.revokeObjectURL(preloadedPhoto.objectUrl);
+  preloadedPhoto = { url: null, objectUrl: null, controller: null };
+}
+
+export function clearAllPhotoObjectUrls() {
+  clearPreloadedPhoto();
+  if (activePhotoObjectUrl) {
+    URL.revokeObjectURL(activePhotoObjectUrl);
+    activePhotoObjectUrl = null;
+  }
+}
+
+function preloadNextPhoto(nextUrl) {
+  if (!nextUrl || preloadedPhoto.url === nextUrl) return;
+  clearPreloadedPhoto();
+  if (!nextUrl.startsWith("/api/")) {
+    const img = new Image();
+    img.src = nextUrl;
+    return;
+  }
+  const controller = new AbortController();
+  preloadedPhoto = { url: nextUrl, objectUrl: null, controller };
+  fetch(nextUrl, { credentials: "same-origin", signal: controller.signal })
+    .then((resp) => (resp.ok ? resp.blob() : null))
+    .then((blob) => {
+      if (!blob || preloadedPhoto.url !== nextUrl) return;
+      preloadedPhoto.objectUrl = URL.createObjectURL(blob);
+    })
+    .catch((err) => {
+      if (err?.name !== "AbortError") clearPreloadedPhoto();
+    });
+}
+
 function requestPhoto(ctx, item) {
   const { state, els } = ctx;
   const sequence = ++state.photoSequence;
@@ -162,7 +200,17 @@ function requestPhoto(ctx, item) {
   els.retryPhoto.hidden = true;
   els.activePhoto.style.maxInlineSize = "";
   els.activePhoto.style.maxBlockSize = "";
-  els.activePhoto.src = item.url;
+  if (activePhotoObjectUrl) {
+    URL.revokeObjectURL(activePhotoObjectUrl);
+    activePhotoObjectUrl = null;
+  }
+  if (preloadedPhoto.url === item.url && preloadedPhoto.objectUrl) {
+    activePhotoObjectUrl = preloadedPhoto.objectUrl;
+    preloadedPhoto = { url: null, objectUrl: null, controller: null };
+    els.activePhoto.src = activePhotoObjectUrl;
+  } else {
+    els.activePhoto.src = item.url;
+  }
   els.activePhoto.decode().then(() => {
     if (!current()) return;
     state.photoReady = true;
@@ -283,10 +331,8 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   selectTab(state, els, safeTab, false);
 
   const nextItem = state.filtered[state.currentIndex + 1];
-  if (nextItem) {
-    const preload = new Image();
-    preload.src = nextItem.url;
-  }
+  if (nextItem) preloadNextPhoto(nextItem.url);
+  else clearPreloadedPhoto();
   showSaveState(ctx, isTutorial, useDraft, saved);
 }
 

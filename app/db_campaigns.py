@@ -12,6 +12,16 @@ if TYPE_CHECKING:
     from app.db import Database
 
 
+def _normalize_image_flags(im: dict[str, Any]) -> tuple[int, int, int]:
+    """Return synchronized (requires_double_annotation, is_anchor, target_raters)."""
+    is_anchor = 1 if im.get("is_anchor") else 0
+    raw_target = max(1, min(100, int(im.get("target_raters") or 1)))
+    if is_anchor:
+        return 0, 1, raw_target
+    req_dbl = 1 if (im.get("requires_double_annotation") or raw_target >= 2) else 0
+    return req_dbl, 0, max(2 if req_dbl else 1, raw_target)
+
+
 def create_campaign(
     db: Database,
     campaign_id: str,
@@ -42,11 +52,13 @@ def create_campaign(
                 allow_overlap,
             ),
         )
-        conn.executemany(
-            "INSERT INTO campaign_images (id, campaign_id, seq, blind_id, original_filename, "
-            "stored_relpath, batch, requires_double_annotation, priority, license_info, sha256, width, height, created_at, public_id, media_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?)",
-            [
+        normalized_rows = []
+        irr_count = 0
+        for im in images:
+            req_dbl, is_anchor, target = _normalize_image_flags(im)
+            if req_dbl and not is_anchor:
+                irr_count += 1
+            normalized_rows.append(
                 (
                     im["id"],
                     campaign_id,
@@ -55,7 +67,9 @@ def create_campaign(
                     im["original_filename"],
                     im["stored_relpath"],
                     int(im.get("batch", 1)),
-                    1 if im.get("requires_double_annotation") else 0,
+                    req_dbl,
+                    is_anchor,
+                    target,
                     float(im.get("priority", 0.0)),
                     str(im.get("license_info") or "")[:240],
                     im["sha256"],
@@ -64,17 +78,21 @@ def create_campaign(
                     now,
                     im.get("media_sha256"),
                 )
-                for im in images
-            ],
+            )
+        conn.executemany(
+            "INSERT INTO campaign_images (id, campaign_id, seq, blind_id, original_filename, "
+            "stored_relpath, batch, requires_double_annotation, is_anchor, target_raters, "
+            "priority, license_info, sha256, width, height, created_at, public_id, media_sha256) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))), ?)",
+            normalized_rows,
         )
     return {
         "id": campaign_id,
         "name": name,
         "description": description,
         "image_count": len(images),
-        "irr_image_count": sum(
-            1 for im in images if im.get("requires_double_annotation")
-        ),
+        "irr_image_count": irr_count,
+        "anchor_image_count": sum(1 for im in images if im.get("is_anchor")),
         "default_batch_size": batch_size,
         "lease_ttl_hours": ttl_hours,
         "is_active": True,
@@ -126,6 +144,8 @@ def list_campaigns_in_conn(conn: Any, active_only: bool = True) -> list[dict[str
                 "reclaimable_stale_leases": cov["reclaimable_stale_leases"],
                 "irr_target_images": cov["irr_target_images"],
                 "irr_completed_images": cov["irr_completed_images"],
+                "anchor_target_images": cov["anchor_target_images"],
+                "anchor_ratings_done": cov["anchor_ratings_done"],
                 "coverage_pct": cov["coverage_pct"],
             }
         )
@@ -193,7 +213,8 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
     with db.read_conn() as conn:
         rows = conn.execute(
             "SELECT id, public_id, seq, blind_id, original_filename, stored_relpath, batch, "
-            "requires_double_annotation, priority, license_info, width, height FROM campaign_images "
+            "requires_double_annotation, is_anchor, target_raters, priority, license_info, "
+            "width, height FROM campaign_images "
             "WHERE campaign_id = ? ORDER BY seq ASC",
             (campaign_id,),
         ).fetchall()
@@ -207,6 +228,8 @@ def get_campaign_images(db: Database, campaign_id: str) -> list[dict[str, Any]]:
             "stored_relpath": r["stored_relpath"],
             "batch": int(r["batch"]),
             "requires_double_annotation": bool(r["requires_double_annotation"]),
+            "is_anchor": bool(r["is_anchor"]),
+            "target_raters": int(r["target_raters"]),
             "priority": float(r["priority"]),
             "license_info": str(r["license_info"] or ""),
             "width": int(r["width"]),
@@ -227,13 +250,15 @@ def update_image_priorities(
         if exists is None:
             raise KeyError(f"Unknown campaign: {campaign_id}")
         rows = conn.execute(
-            "SELECT id, blind_id, original_filename FROM campaign_images WHERE campaign_id = ?",
+            "SELECT id, public_id, blind_id, original_filename FROM campaign_images WHERE campaign_id = ?",
             (campaign_id,),
         ).fetchall()
         lookup: dict[str, str] = {}
         for r in rows:
             iid = str(r["id"])
             lookup[iid] = iid
+            if r["public_id"]:
+                lookup[str(r["public_id"])] = iid
             lookup[str(r["blind_id"])] = iid
             lookup[str(r["original_filename"])] = iid
         updates: list[tuple[float, str, str]] = []
@@ -250,6 +275,82 @@ def update_image_priorities(
         if updates:
             conn.executemany(
                 "UPDATE campaign_images SET priority = ? WHERE campaign_id = ? AND id = ?",
+                updates,
+            )
+    return {"updated_count": len(matched_ids), "unmatched_count": unmatched}
+
+
+def update_image_flags(
+    db: Database, campaign_id: str, flags: dict[str, dict[str, Any]]
+) -> dict[str, int]:
+    """Update priority, requires_double_annotation, is_anchor, and target_raters by image key."""
+    with db.write_tx() as conn:
+        if (
+            conn.execute(
+                "SELECT 1 FROM campaigns WHERE id = ?", (campaign_id,)
+            ).fetchone()
+            is None
+        ):
+            raise KeyError(f"Unknown campaign: {campaign_id}")
+        rows = conn.execute(
+            "SELECT id, public_id, blind_id, original_filename, priority, requires_double_annotation, "
+            "is_anchor, target_raters FROM campaign_images WHERE campaign_id = ?",
+            (campaign_id,),
+        ).fetchall()
+        lookup: dict[str, Any] = {}
+        for r in rows:
+            lookup[str(r["id"])] = r
+            if r["public_id"]:
+                lookup[str(r["public_id"])] = r
+            lookup[str(r["blind_id"])] = r
+            lookup[str(r["original_filename"])] = r
+        updates: list[tuple[float, int, int, int, str, str]] = []
+        matched_ids: set[str] = set()
+        unmatched = 0
+        for key, spec in flags.items():
+            row = lookup.get(str(key).strip())
+            if row is None:
+                unmatched += 1
+                continue
+            prio = (
+                max(-1_000_000.0, min(1_000_000.0, float(spec["priority"])))
+                if spec.get("priority") is not None
+                else float(row["priority"])
+            )
+            raw_dbl = spec.get("requires_double_annotation")
+            raw_anchor = spec.get("is_anchor")
+            anchor = (
+                int(row["is_anchor"])
+                if raw_anchor is None
+                else (1 if raw_anchor else 0)
+            )
+            raw_target = spec.get("target_raters")
+            if raw_target is not None:
+                target = max(1, min(100, int(raw_target)))
+            elif raw_dbl is False and not anchor:
+                target = 1
+            else:
+                target = max(1, int(row["target_raters"]))
+            if anchor:
+                req_dbl = 0
+            elif raw_dbl is not None:
+                req_dbl = 1 if raw_dbl else 0
+                if req_dbl and target < 2:
+                    target = 2
+            elif raw_target is not None:
+                req_dbl = 1 if target >= 2 else 0
+            else:
+                req_dbl = (
+                    1 if (int(row["requires_double_annotation"]) or target >= 2) else 0
+                )
+                if req_dbl and target < 2:
+                    target = 2
+            updates.append((prio, req_dbl, anchor, target, campaign_id, str(row["id"])))
+            matched_ids.add(str(row["id"]))
+        if updates:
+            conn.executemany(
+                "UPDATE campaign_images SET priority = ?, requires_double_annotation = ?, "
+                "is_anchor = ?, target_raters = ? WHERE campaign_id = ? AND id = ?",
                 updates,
             )
     return {"updated_count": len(matched_ids), "unmatched_count": unmatched}

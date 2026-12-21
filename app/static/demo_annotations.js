@@ -1,5 +1,13 @@
 import { httpError, makeHexId, nowIso, saveDemoStore, validateDemoAnnotationPayload } from "./demo_store.js";
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 export function countSubmittedInSession(sess) {
   return Object.values(sess.annotations || {}).filter((a) => a?.status === "submitted").length;
 }
@@ -24,7 +32,7 @@ export function handleSaveAnnotation(store, bundle, body) {
   if (priorEv) {
     if (priorEv.session_id !== sess.session_id || priorEv.image_id !== img.image_id ||
         priorEv.revision !== base + 1 || priorEv.revision !== revision ||
-        JSON.stringify(priorEv.payload) !== JSON.stringify(cleaned)) {
+        canonicalJson(priorEv.payload) !== canonicalJson(cleaned)) {
       throw httpError(409, "client_request_id already used for a different session or image.");
     }
     return {
@@ -46,7 +54,7 @@ export function handleSaveAnnotation(store, bundle, body) {
     ...cleaned,
     client_request_id: reqId,
     revision: (prev?.revision || 0) + 1,
-    created_at: prev?.created_at || now,
+    created_at: cleaned.status === "draft" ? now : (confirmed?.created_at || now),
     updated_at: now,
   };
 

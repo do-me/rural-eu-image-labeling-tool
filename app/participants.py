@@ -12,7 +12,12 @@ from fastapi import HTTPException, Request, Response
 from app.config import Settings
 from app.db import Database
 from app.db_schema import normalize_labeler_name
-from app.security import SESSION_TTL_SECONDS, LoginRateLimiter, get_client_ip
+from app.security import (
+    SESSION_TTL_SECONDS,
+    LoginRateLimiter,
+    enforce_same_origin_for_cookie_mutation,
+    get_client_ip,
+)
 
 COOKIE = "rl_participant"
 ROUNDS = 600_000
@@ -33,13 +38,20 @@ class Participants:
         self.db = db
         self.cfg = cfg
         self.limiter = LoginRateLimiter()
+        self.ip_limiter = LoginRateLimiter(max_attempts=30, window_seconds=300)
 
     def authenticate(
-        self, request: Request, name: str, password: str, register: bool
+        self,
+        request: Request,
+        name: str,
+        password: str,
+        register: bool,
+        invite_code: str = "",
     ) -> str:
         key, _ = normalize_labeler_name(name)
         client = get_client_ip(request, self.cfg.trusted_proxies)
         throttle = f"{client}:{key}"
+        self.ip_limiter.check_allowed(client)
         self.limiter.check_allowed(throttle)
         with self.db.read_conn() as conn:
             record = conn.execute(
@@ -48,6 +60,21 @@ class Participants:
         if record is None:
             if not register:
                 return ""
+            if not self.cfg.allow_self_registration:
+                self.ip_limiter.record_failure(client)
+                raise HTTPException(
+                    403,
+                    "Self-registration is disabled. Ask the administrator to create your account.",
+                )
+            if self.cfg.invite_code and not hmac.compare_digest(
+                invite_code.strip().encode("utf-8"),
+                self.cfg.invite_code.encode("utf-8"),
+            ):
+                self.ip_limiter.record_failure(client)
+                raise HTTPException(
+                    403,
+                    "A valid team invite code is required to register a new labeler name.",
+                )
             encoded = password_record(password)
             with self.db.write_tx() as conn:
                 conn.execute(
@@ -67,6 +94,7 @@ class Participants:
             stored, password_record(password, stored.split(".")[0])
         ):
             self.limiter.record_failure(throttle)
+            self.ip_limiter.record_failure(client)
             raise HTTPException(
                 401,
                 "Incorrect password for this name. New labelers should choose a distinct name.",
@@ -92,6 +120,14 @@ class Participants:
         )
 
     def require(self, request: Request, session_id: str | None = None) -> str:
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            enforce_same_origin_for_cookie_mutation(
+                request,
+                self.cfg.trusted_proxies,
+                self.cfg.secure_cookies,
+                require_header=self.cfg.require_participant_origin,
+                check_admin_cookie=False,
+            )
         value = request.cookies.get(COOKIE, "")
         sid, _, tail = value.partition(".")
         expiry, _, signature = tail.partition(".")

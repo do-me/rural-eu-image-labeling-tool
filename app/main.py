@@ -23,7 +23,7 @@ from app.security import LoginRateLimiter
 logger = logging.getLogger(__name__)
 
 CSP_HEADER = (
-    "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
     "script-src 'self'; object-src 'none'; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'self'"
 )

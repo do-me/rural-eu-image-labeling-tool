@@ -37,9 +37,10 @@ def rotate(cfg, root, expected, retain=24):
         ),
         reverse=True,
     )
+    verified_inodes: dict[tuple[int, int, int, int], str] = {}
     previous = bundles[0] if bundles else None
     if previous:
-        verify_backup(previous)
+        verify_backup(previous, verified_inodes)
     if shutil.disk_usage(root).free < max(
         100 * 1024**2, 2 * cfg.db_path.stat().st_size
     ):
@@ -47,14 +48,14 @@ def rotate(cfg, root, expected, retain=24):
     number = int(previous.name.split("-")[1]) + 1 if previous else 1
     with TemporaryDirectory(dir=root, prefix=".partial-") as staging:
         temp = Path(staging) / "bundle"
-        create_backup(cfg, temp, previous)
+        create_backup(cfg, temp, previous, verified_inodes)
         manifest = json.loads((temp / "checksums.json").read_text())
         if sorted(expected) != manifest["campaign_ids"]:
             raise ValueError("Backup campaign IDs differ from expected deployment")
         with open_snapshot(temp) as conn:
             conn.row_factory = sqlite3.Row
             for prior in bundles:
-                verify_backup(prior)
+                verify_backup(prior, verified_inodes)
                 allowed = set(
                     json.loads((prior / "checksums.json").read_text())["sha256"]
                 ) | {"checksums.json"}
@@ -74,7 +75,7 @@ def rotate(cfg, root, expected, retain=24):
         dest = root / f"labeler-{number:012}"
         temp.rename(dest)
     fsync_dir(root)
-    verify_backup(dest)
+    verify_backup(dest, verified_inodes)
     for old in bundles[retain - 1 :]:
         shutil.rmtree(old)
     return dest, manifest["event_watermark"]

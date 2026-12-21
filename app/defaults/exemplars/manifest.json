@@ -489,11 +489,11 @@
     "CM08:tree_damage_or_dieback": {
       "filename": "CM08_tree_damage_or_dieback.jpg",
       "source": "Wikimedia Commons",
-      "license": "CC BY 2.0",
-      "artist": "pfatterüberalles",
+      "license": "CC BY-SA 4.0",
+      "artist": "Tigerente",
       "caption": "Windthrow or tree dieback",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Shooting_post_in_a_forest_destroyed_by_a_fallen_tree_after_storm,_Pfatter,_Bavaria_2013-06-26.jpg",
-      "commons_title": "File:Shooting post in a forest destroyed by a fallen tree after storm, Pfatter, Bavaria 2013-06-26.jpg"
+      "page_url": "https://commons.wikimedia.org/wiki/File:Totholz_Seespitz_20220605.jpg",
+      "commons_title": "File:Totholz Seespitz 20220605.jpg"
     },
     "OR02:bird": {
       "filename": "OR02_bird.jpg",
@@ -723,11 +723,11 @@
     "CM08:soil_erosion_or_slump": {
       "filename": "CM08_soil_erosion_or_slump.jpg",
       "source": "Wikimedia Commons",
-      "license": "CC0",
-      "artist": "AnRo0002",
-      "caption": "Soil erosion or landslide",
-      "page_url": "https://commons.wikimedia.org/wiki/File:20240520Saarhochwasser13.jpg",
-      "commons_title": "File:20240520Saarhochwasser13.jpg"
+      "license": "CC BY 3.0",
+      "artist": "Joeb07",
+      "caption": "Soil erosion or slope slump",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Eilenburg_2011_Erdrutsch8.jpg",
+      "commons_title": "File:Eilenburg 2011 Erdrutsch8.jpg"
     },
     "OR02:mammal": {
       "filename": "OR02_mammal.jpg",
@@ -1101,7 +1101,7 @@
       "filename": "LC13_01.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 3.0",
-      "artist": "This Photo was taken by Wolfgang Moroder.  \n\nFeel free to use my photos, but ple",
+      "artist": "Wolfgang Moroder",
       "caption": "Mountain relief or exposed rock",
       "page_url": "https://commons.wikimedia.org/wiki/File:Barn_on_Mastl%C3%A9_mountain_Gherd%C3%ABina.jpg",
       "commons_title": "File:Barn on Mastlé mountain Gherdëina.jpg"
@@ -1139,7 +1139,7 @@
       "filename": "LC14_02.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
-      "artist": "This work taken by Bar Harel. If you want to reuse it outside Wikimedia Foundati",
+      "artist": "Bar Harel",
       "caption": "Snow, ice, or glacier",
       "page_url": "https://commons.wikimedia.org/wiki/File:A_house_in_rush_of_day.jpg",
       "commons_title": "File:A house in rush of day.jpg"
@@ -1314,9 +1314,9 @@
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
       "artist": "Flodur63",
-      "caption": "Isolated dwelling or farmstead",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Altenmarkt_a_d_Alz,_TS_-_Forst_Nr_1_v_S.jpg",
-      "commons_title": "File:Altenmarkt a d Alz, TS - Forst Nr 1 v S.jpg"
+      "caption": "Isolated farmhouse surrounded by pasture",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Altusried_-_Walkenberg_Nr_12_v_N_050421_-_02.jpg",
+      "commons_title": "File:Altusried - Walkenberg Nr 12 v N 050421 - 02.jpg"
     },
     {
       "filename": "BF02_03.jpg",
@@ -1446,6 +1446,15 @@
   ],
   "BF07": [
     {
+      "filename": "BF07_paved_road.jpg",
+      "source": "Rural EU Archive (panoramax)",
+      "license": "CC-BY / Open Archive",
+      "artist": "panoramax",
+      "caption": "Paved road",
+      "page_url": "",
+      "commons_title": "SIM2_0751"
+    },
+    {
       "filename": "BF07_unpaved_vehicle_track.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 2.0 de",
@@ -1462,15 +1471,6 @@
       "caption": "Parking area",
       "page_url": "",
       "commons_title": "SIM2_0068"
-    },
-    {
-      "filename": "BF07_ev_charging.jpg",
-      "source": "Wikimedia Commons",
-      "license": "CC BY 4.0",
-      "artist": "Julian Herzog (Website)",
-      "caption": "EV charging point",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Car2Go_Charging_Station_Stuttgart_2013_01.jpg",
-      "commons_title": "File:Car2Go Charging Station Stuttgart 2013 01.jpg"
     }
   ],
   "BF08": [
@@ -1504,6 +1504,15 @@
   ],
   "BF09": [
     {
+      "filename": "BF09_bus_or_tram_stop.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY 3.0",
+      "artist": "Granpar",
+      "caption": "Bus or tram stop",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Bus_stop_Mettelheim.jpg",
+      "commons_title": "File:Bus stop Mettelheim.jpg"
+    },
+    {
       "filename": "BF09_rail_track_only.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
@@ -1520,15 +1529,6 @@
       "caption": "Train station or platform",
       "page_url": "https://commons.wikimedia.org/wiki/File:Platform_at_Helsinki_Central_railway_station_on_a_January_evening.jpg",
       "commons_title": "File:Platform at Helsinki Central railway station on a January evening.jpg"
-    },
-    {
-      "filename": "BF09_passenger_ferry_terminal.jpg",
-      "source": "Wikimedia Commons",
-      "license": "CC BY-SA 3.0",
-      "artist": "Tor-Egil Farestveit",
-      "caption": "Ferry terminal",
-      "page_url": "https://commons.wikimedia.org/wiki/File:MF_Stavangerfjord.jpg",
-      "commons_title": "File:MF Stavangerfjord.jpg"
     }
   ],
   "BF10": [
@@ -1707,6 +1707,15 @@
   ],
   "BF15": [
     {
+      "filename": "BF15_signage_or_waymark.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "artist": "Ramsch",
+      "caption": "Trail waymark or visitor board",
+      "page_url": "https://commons.wikimedia.org/wiki/File:20240819_162706_Am_Marienbr%C3%BCnneken.jpg",
+      "commons_title": "File:20240819 162706 Am Marienbrünneken.jpg"
+    },
+    {
       "filename": "BF15_lodging_or_camping.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
@@ -1723,15 +1732,6 @@
       "caption": "Picnic site, playground, or sport",
       "page_url": "https://commons.wikimedia.org/wiki/File:Aussichtsturm_Lassan_.jpg",
       "commons_title": "File:Aussichtsturm Lassan .jpg"
-    },
-    {
-      "filename": "BF15_cableway_ski_or_refuge.jpg",
-      "source": "Wikimedia Commons",
-      "license": "CC BY-SA 3.0",
-      "artist": "Irrelevantish",
-      "caption": "Cableway, ski lift, or refuge",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Kreischberg_panorama.jpg",
-      "commons_title": "File:Kreischberg panorama.jpg"
     }
   ],
   "BF16": [
@@ -1970,11 +1970,11 @@
     {
       "filename": "AC06_01.jpg",
       "source": "Wikimedia Commons",
-      "license": "Public domain",
-      "artist": "Wikimedia Commons",
-      "caption": "Vehicle in active traffic",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Dominion_Atlantic_Railway_9059_Train_2,_Dayliner,_at_Winsor_Jct.,_Nova_Scotia_on_CN_tracks,_Nova_Scotia_on_September_5,_1970_(22264633259).jpg",
-      "commons_title": "File:Dominion Atlantic Railway 9059 Train 2, Dayliner, at Winsor Jct., Nova Scotia on CN tracks, Nova Scotia on September 5, 1970 (22264633259).jpg"
+      "license": "CC BY 2.0",
+      "artist": "Spanish Coches",
+      "caption": "Active vehicle traffic in travel lane",
+      "page_url": "https://commons.wikimedia.org/wiki/File:1979_Renault_5_(5794315180).jpg",
+      "commons_title": "File:1979 Renault 5 (5794315180).jpg"
     },
     {
       "filename": "AC06_02.jpg",
@@ -2238,6 +2238,15 @@
       "commons_title": "File:Aran Islands - stone walls on Inishmore, Co. Galway (2014).jpg"
     },
     {
+      "filename": "CM05_field_hedge_or_bocage.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA 2.0",
+      "artist": "JThomas",
+      "caption": "Field hedgerow / bocage",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_Field_-_geograph.org.uk_-_1284020.jpg",
+      "commons_title": "File:Hedgerow and Field - geograph.org.uk - 1284020.jpg"
+    },
+    {
       "filename": "CM05_field_tree_row_or_agroforestry.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
@@ -2245,15 +2254,6 @@
       "caption": "Field tree row / agroforestry",
       "page_url": "https://commons.wikimedia.org/wiki/File:Young_three-row_windbreak_in_an_Illinois_field.jpg",
       "commons_title": "File:Young three-row windbreak in an Illinois field.jpg"
-    },
-    {
-      "filename": "CM05_grass_margin_or_riparian_buffer.jpg",
-      "source": "Wikimedia Commons",
-      "license": "CC BY-SA 2.0",
-      "artist": "Hugh Venables",
-      "caption": "Field margin / stream buffer",
-      "page_url": "https://commons.wikimedia.org/wiki/File:Hedgerow_and_field_-_geograph.org.uk_-_949141.jpg",
-      "commons_title": "File:Hedgerow and field - geograph.org.uk - 949141.jpg"
     }
   ],
   "CM06": [
@@ -2308,10 +2308,10 @@
       "filename": "CM07_extra1.jpg",
       "source": "Wikimedia Commons",
       "license": "CC BY-SA 4.0",
-      "artist": "Moreau.henri",
-      "caption": "Conservation sign or habitat structure",
-      "page_url": "https://commons.wikimedia.org/wiki/File:438_Plouharnel.jpg",
-      "commons_title": "File:438 Plouharnel.jpg"
+      "artist": "Falkmart",
+      "caption": "Wildlife hide, nest box, and reserve board",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Beobachtungsturm_im_Naturschutzgebiet_Rieselfelder_Windel.JPG",
+      "commons_title": "File:Beobachtungsturm im Naturschutzgebiet Rieselfelder Windel.JPG"
     }
   ],
   "CM08": [
@@ -2631,15 +2631,21 @@
       },
       {
         "filename": "S0_PG_PORTRAIT_SELFIE_02.jpg",
-        "source": "Rural EU Archive (flickr)",
-        "license": "CC-BY-SA-2.0",
-        "caption": "Portrait / selfie: people foreground portrait"
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 4.0",
+        "artist": "VGrigas (WMF)",
+        "caption": "Portrait / selfie: tight head-and-shoulders portrait",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Laurel_Ptak_Closeup_(cropped).jpg",
+        "commons_title": "File:Laurel Ptak Closeup (cropped).jpg"
       },
       {
         "filename": "S0_PG_PORTRAIT_SELFIE_03.jpg",
-        "source": "Rural EU Archive (flickr)",
-        "license": "CC-BY-SA-2.0",
-        "caption": "Portrait / selfie: social group close-up"
+        "source": "Wikimedia Commons",
+        "license": "Public domain",
+        "artist": "NASA/Robert Hines",
+        "caption": "Portrait / selfie: posed group filling frame",
+        "page_url": "https://commons.wikimedia.org/wiki/File:2017_class_of_NASA_astronauts_selfie_in_August_2019.jpg",
+        "commons_title": "File:2017 class of NASA astronauts selfie in August 2019.jpg"
       }
     ],
     "PG_NON_PHOTO_GRAPHIC": [
@@ -2665,9 +2671,12 @@
     "PG_UNUSABLE_TECHNICAL": [
       {
         "filename": "S0_PG_UNUSABLE_TECHNICAL.jpg",
-        "source": "Rural EU Archive",
-        "license": "CC-BY / Open Archive",
-        "caption": "Unusable: severe motion blur"
+        "source": "Wikimedia Commons",
+        "license": "CC0",
+        "artist": "freestocks.org",
+        "caption": "Unusable: severely defocused and glare-washed image",
+        "page_url": "https://commons.wikimedia.org/wiki/File:Defocused_tree_bokeh_(29160681043).jpg",
+        "commons_title": "File:Defocused tree bokeh (29160681043).jpg"
       },
       {
         "filename": "S0_PG_UNUSABLE_TECHNICAL_02.jpg",
@@ -2763,9 +2772,12 @@
       },
       {
         "filename": "S0_VP_AERIAL_03.jpg",
-        "source": "Rural EU Archive (flickr)",
-        "license": "CC-BY-2.0",
-        "caption": "Aerial / drone: river valley & village"
+        "source": "Wikimedia Commons",
+        "license": "CC BY-SA 4.0",
+        "artist": "0x010C",
+        "caption": "Aerial view: European agricultural patchwork & villages",
+        "page_url": "https://commons.wikimedia.org/wiki/File:2016-08_Paris_Montreal_flight_04.jpg",
+        "commons_title": "File:2016-08 Paris Montreal flight 04.jpg"
       }
     ],
     "VP_WATERBORNE": [

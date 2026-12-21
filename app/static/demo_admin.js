@@ -10,12 +10,18 @@ import {
 
 const MAX_ELAPSED_STAT_MS = 600_000;
 
-function medianSeconds(msList) {
-  if (!msList.length) return 0;
+function elapsedStatsSeconds(msList) {
+  if (!msList.length) return { median: 0, mean: 0, p90: 0 };
   const sorted = [...msList].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   const med = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  return Number((med / 1000).toFixed(1));
+  const mean = sorted.reduce((acc, v) => acc + v, 0) / sorted.length;
+  const p90Idx = Math.min(sorted.length - 1, Math.max(0, Math.round(0.9 * (sorted.length - 1))));
+  return {
+    median: Number((med / 1000).toFixed(1)),
+    mean: Number((mean / 1000).toFixed(1)),
+    p90: Number((sorted[p90Idx] / 1000).toFixed(1)),
+  };
 }
 
 function collectRows(store, bundle, campaignFilter, includeDrafts = false) {
@@ -106,22 +112,50 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
     }
   }
   return [...byKey.values()]
-    .map((e) => ({
-      labeler_key: e.labeler_key,
-      labeler_name: e.labeler_name,
-      labels_saved: e.labels_saved,
-      unique_images: e.unique_images.size,
-      assigned_images: e.assigned.size,
-      unfinished_images: e.unfinished.size,
-      unfinished_sessions: e.unfinished_sessions.size,
-      completion_pct: Number((100 * e.labels_saved / Math.max(1, e.assigned.size)).toFixed(1)),
-      campaign_coverage_pct: Math.min(100, Number(((100 * e.unique_images.size) / Math.max(totalImages, 1)).toFixed(1))),
-      attempts: e.attempts.size,
-      median_sec: medianSeconds(e.elapsed_ms),
-      last_saved_at: e.last_saved_at,
-      last_activity_at: e.last_activity_at,
-    }))
+    .map((e) => {
+      const stats = elapsedStatsSeconds(e.elapsed_ms);
+      return {
+        labeler_key: e.labeler_key,
+        labeler_name: e.labeler_name,
+        labels_saved: e.labels_saved,
+        unique_images: e.unique_images.size,
+        assigned_images: e.assigned.size,
+        unfinished_images: e.unfinished.size,
+        unfinished_sessions: e.unfinished_sessions.size,
+        completion_pct: Math.min(100, Number((100 * e.labels_saved / Math.max(1, e.assigned.size)).toFixed(1))),
+        campaign_coverage_pct: Math.min(100, Number(((100 * e.unique_images.size) / Math.max(totalImages, 1)).toFixed(1))),
+        attempts: e.attempts.size,
+        median_sec: stats.median,
+        mean_sec: stats.mean,
+        p90_sec: stats.p90,
+        last_saved_at: e.last_saved_at,
+        last_activity_at: e.last_activity_at,
+      };
+    })
     .sort((a, b) => b.labels_saved - a.labels_saved || b.assigned_images - a.assigned_images);
+}
+
+function aggregateDemoRows(rows, bundle) {
+  const stage0Map = new Map();
+  const featureMap = new Map();
+  const dailyMap = new Map();
+  const elapsed = [];
+  let flagged = 0;
+
+  for (const r of rows) {
+    if (r.stage0_usability) {
+      stage0Map.set(r.stage0_usability, (stage0Map.get(r.stage0_usability) || 0) + 1);
+    }
+    for (const code of Object.keys(r.labels || {})) {
+      if (bundle.taxonomy_rules.exclusive_fallback_codes.includes(code)) continue;
+      featureMap.set(code, (featureMap.get(code) || 0) + 1);
+    }
+    const day = (r.updated_at || "").slice(0, 10);
+    if (day) dailyMap.set(day, (dailyMap.get(day) || 0) + 1);
+    if (r.elapsed_ms > 0 && r.elapsed_ms <= MAX_ELAPSED_STAT_MS) elapsed.push(r.elapsed_ms);
+    if (r.flagged_uncertain) flagged += 1;
+  }
+  return { stage0Map, featureMap, dailyMap, elapsed, flagged };
 }
 
 function buildAdminStats(store, bundle, campaignFilter) {
@@ -150,32 +184,14 @@ function buildAdminStats(store, bundle, campaignFilter) {
     ? store.events.filter((e) => e.campaign_id === campaignFilter)
     : store.events;
 
-  const stage0Map = new Map();
-  const featureMap = new Map();
-  const dailyMap = new Map();
-  const elapsed = [];
-  let flagged = 0;
-
-  for (const r of rows) {
-    if (r.stage0_usability) {
-      stage0Map.set(r.stage0_usability, (stage0Map.get(r.stage0_usability) || 0) + 1);
-    }
-    for (const code of Object.keys(r.labels || {})) {
-      if (bundle.taxonomy_rules.exclusive_fallback_codes.includes(code)) continue;
-      featureMap.set(code, (featureMap.get(code) || 0) + 1);
-    }
-    const day = (r.updated_at || "").slice(0, 10);
-    if (day) dailyMap.set(day, (dailyMap.get(day) || 0) + 1);
-    if (r.elapsed_ms > 0 && r.elapsed_ms <= MAX_ELAPSED_STAT_MS) elapsed.push(r.elapsed_ms);
-    if (r.flagged_uncertain) flagged += 1;
-  }
-
+  const { stage0Map, featureMap, dailyMap, elapsed, flagged } = aggregateDemoRows(rows, bundle);
   const totalImages = scopedCampaigns.reduce((acc, c) => acc + c.image_count, 0);
   const covered = scopedCampaigns.reduce((acc, c) => acc + c.covered_images, 0);
   const untouched = scopedCampaigns.reduce((acc, c) => acc + c.untouched_images, 0);
   const leased = scopedCampaigns.reduce((acc, c) => acc + c.leased_in_progress, 0);
   const doubleCoded = scopedCampaigns.reduce((acc, c) => acc + c.double_coded_images, 0);
   const labelers = buildLabelersSummary(store, totalImages, campaignFilter);
+  const globalElapsed = elapsedStatsSeconds(elapsed);
 
   return {
     summary: {
@@ -189,9 +205,13 @@ function buildAdminStats(store, bundle, campaignFilter) {
       double_coded_images: doubleCoded,
       irr_target_images: 0,
       irr_completed_images: 0,
+      anchor_target_images: 0,
+      anchor_ratings_done: 0,
       unique_labelers: labelers.length,
-      campaign_count: scopedCampaigns.length,
-      median_sec_per_image: medianSeconds(elapsed),
+      campaign_count: allCampaigns.length,
+      median_sec_per_image: globalElapsed.median,
+      mean_sec_per_image: globalElapsed.mean,
+      p90_sec_per_image: globalElapsed.p90,
       flagged_uncertain: flagged,
       backup_count: 0,
       latest_backup: "Browser preview (localStorage)",

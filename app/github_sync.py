@@ -17,11 +17,14 @@ logger = logging.getLogger(__name__)
 BATCH = re.compile(r"results/(\d{12})-(\d{12})\.jsonl")
 
 
-def records(conn):
+def records(conn, after_event_id: int = 0):
     sql = """SELECT e.*,ci.public_id,ci.sha256 AS original_sha256,ci.media_sha256
            FROM annotation_events e LEFT JOIN campaign_images ci ON ci.id=e.image_id
+           WHERE e.event_id > ?
            ORDER BY e.event_id"""
-    for expected, row in enumerate(conn.execute(sql), 1):
+    for expected, row in enumerate(
+        conn.execute(sql, (after_event_id,)), after_event_id + 1
+    ):
         if row["event_id"] != expected or not row["public_id"]:
             raise HistoryError("Missing event or image in label history")
         yield (
@@ -42,10 +45,10 @@ def blob_id(data):
     ).hexdigest()
 
 
-def verify_prefix(tree, stream):
+def verify_prefix(tree, conn, cached_batches=None):
     if tree["truncated"]:
         raise HistoryError("Incomplete GitHub tree")
-    last = 0
+    result_items = []
     for item in sorted(tree["tree"], key=lambda entry: entry["path"]):
         path = item["path"]
         if not path.startswith("results/"):
@@ -54,12 +57,37 @@ def verify_prefix(tree, stream):
         if not match or item["mode"] != "100644":
             raise HistoryError("Unexpected GitHub results entry")
         start, end = map(int, match.groups())
+        result_items.append((path, start, end, item["sha"]))
+
+    last = 0
+    stream = None
+    stream_pos = 0
+    for path, start, end, remote_sha in result_items:
         if start != last + 1 or not 1 <= end - last <= 100:
             raise HistoryError("Discontinuous GitHub results")
+        if cached_batches is not None and cached_batches.get(path) == (
+            start,
+            end,
+            remote_sha,
+        ):
+            last = end
+            continue
+        if stream is None or stream_pos != last:
+            stream = records(conn, after_event_id=last)
+            stream_pos = last
         rows = list(islice(stream, end - last))
-        if len(rows) != end - last or blob_id(b"".join(rows)) != item["sha"]:
+        stream_pos += len(rows)
+        if len(rows) != end - last or blob_id(b"".join(rows)) != remote_sha:
             raise HistoryError("GitHub results ahead of or inconsistent with SQLite")
+        if cached_batches is not None:
+            cached_batches[path] = (start, end, remote_sha)
         last = end
+
+    if cached_batches is not None:
+        remote_paths = {path for path, _, _, _ in result_items}
+        for stale in list(cached_batches):
+            if stale not in remote_paths:
+                raise HistoryError("Previously verified GitHub results are missing")
     return last
 
 
@@ -74,6 +102,7 @@ class GithubSync:
         self.lock = threading.Lock()
         self.verified = 0
         self.failed = False
+        self._verified_batches: dict[str, tuple[int, int, str]] = {}
         if self.mode == "off" and not any((self.token, self.repo, self.repo_id)):
             return
         if (
@@ -140,19 +169,20 @@ class GithubSync:
     def sync(self, db):
         if self.mode == "off":
             return
-        with self.lock, db.read_conn() as conn:
+        with self.lock, db._github_lock, db.read_conn() as conn:
             conn.execute("BEGIN")
             try:
                 self.check_private()
-                stream = records(conn)
                 tree = "/git/trees/main?recursive=1"
-                remote = verify_prefix(self.request(tree), stream)
+                remote = verify_prefix(self.request(tree), conn, self._verified_batches)
                 if remote < self.verified:
                     raise HistoryError("Previously verified GitHub results are missing")
                 target = event_watermark(conn)
                 if remote < target:
-                    self.upload(stream, remote)
-                    remote = verify_prefix(self.request(tree), records(conn))
+                    self.upload(records(conn, after_event_id=remote), remote)
+                    remote = verify_prefix(
+                        self.request(tree), conn, self._verified_batches
+                    )
                 if remote != target:
                     raise OSError("GitHub upload has not been verified")
                 self.verified = remote

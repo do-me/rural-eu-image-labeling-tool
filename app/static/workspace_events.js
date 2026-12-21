@@ -181,7 +181,10 @@ function bindFormAndTaxonomyControls(state, els, actions) {
     if (state.saving || state.tutorialMode || state.conflicted || state.operations.length) return;
     const item = state.filtered[state.currentIndex];
     if (state.dirty && !window.confirm("Discard your unsaved edits and clear this form?")) return;
-    if (item && state.session) clearLocalDraft(state.localId);
+    if (item && state.session) {
+      clearLocalDraft(state.localId);
+      state.localId = null;
+    }
     state.selected.clear();
     state.expandedCardCode = null;
     state.dominantCode = "";

@@ -67,6 +67,7 @@ async function beginSession(els, hooks, params) {
       campaign_id: campaignId,
       labeler_name: labelerName,
       password: els.labelerPasswordInput.value,
+      invite_code: (els.inviteCodeInput?.value || "").trim(),
       mode,
       session_id: sessionId,
       all_remaining: Boolean(allRemaining),
@@ -80,6 +81,7 @@ async function beginSession(els, hooks, params) {
       body: JSON.stringify(body),
     });
     els.labelerPasswordInput.value = "";
+    if (els.inviteCodeInput) els.inviteCodeInput.value = "";
     storageSet("session", "rl_active_session_id", data.session.session_id);
     storageSet("local", "rl_last_labeler_name", data.session.labeler_name);
     await hooks.loadWorkspace(data.session.session_id, mode === "continue");
@@ -125,7 +127,7 @@ async function submitEntryLookup(state, els, hooks, e) {
       state.pendingLookup = { ...data, requestedCount };
       els.returnPromptSummary.textContent = `Welcome back, ${data.labeler_name}. Your newest attempt is selected.`;
       els.attemptSelect.replaceChildren(...data.sessions.map((session) =>
-        new Option(`#${session.attempt_no} · ${session.labeled_count} confirmed · ${session.draft_count} drafts · ${session.unfinished_count} remaining`, session.session_id)
+        new Option(`#${session.attempt_no} - ${session.labeled_count} confirmed, ${session.draft_count} drafts, ${session.unfinished_count} remaining`, session.session_id)
       ));
       els.freshQuotaInput.max = String(Math.max(1, data.total_images));
       els.freshQuotaInput.value = String(Math.min(requestedCount, data.total_images));
@@ -221,6 +223,7 @@ export function createEntryController(state, els, hooks) {
         els.entryCampaignSelect.appendChild(opt);
       }
       els.campaignPickerGroup.hidden = state.campaigns.length <= 1;
+      if (els.inviteCodeGroup) els.inviteCodeGroup.hidden = !data.invite_code_required;
       els.entrySubmitBtn.disabled = state.campaigns.length === 0;
       syncEntryQuotaControls(state, els);
       showEntryError(

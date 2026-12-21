@@ -3,7 +3,14 @@
 import { storageSet } from "./theme.js";
 
 export const DEMO_STORE_KEY = "rl_demo_store_v1";
-const LABELER_NAME_RE = /^[\p{L}\p{N} ._-]{1,64}$/u;
+const LABELER_NAME_RE = /^[\p{L}\p{N}_ .\-@'()]{1,64}$/u;
+const UNCLEAR_SUBTYPES = new Set(["type_unclear", "role_unclear"]);
+const BOOLEAN_FLAGS = [
+  "dominant_tie",
+  "flagged_uncertain",
+  "unmapped_feature",
+  "historic_or_archival_photo",
+];
 
 let bundlePromise = null;
 let memoryStore = null;
@@ -284,15 +291,29 @@ function validateDemoLabels(rawLabels, usability, isDraft, lookup) {
     if (allowedSubset && !allowedSubset.has(code)) {
       throw httpError(400, `${name} is locked for this Stage 0 scene gate.`);
     }
-    const details = val && typeof val === "object" ? val : {};
-    const cert = details.certainty === "probable" ? "probable" : "clear";
-    const rawSubs = Array.isArray(details.subtypes) ? details.subtypes : [];
-    const subtypes = [...new Set(rawSubs.map((s) => String(s).trim()).filter((s) => meta.subtypes.has(s)))].sort();
+    if (!val || typeof val !== "object" || Array.isArray(val)) {
+      throw httpError(400, `Invalid label entry for ${name}.`);
+    }
+    const rawCert = val.certainty === undefined ? "clear" : val.certainty;
+    if (typeof rawCert !== "string" || !["clear", "probable"].includes(rawCert.trim())) {
+      throw httpError(400, `Invalid certainty for ${name}.`);
+    }
+    const cert = rawCert.trim();
+    const rawSubs = val.subtypes === undefined || val.subtypes === null ? [] : val.subtypes;
+    if (!Array.isArray(rawSubs) || rawSubs.some((s) => typeof s !== "string" || !s.trim())) {
+      throw httpError(400, `Invalid subtypes list for ${name}.`);
+    }
+    const normalizedSubs = [...new Set(rawSubs.map((s) => s.trim()))].sort();
+    const unknownSubs = normalizedSubs.filter((s) => !meta.subtypes.has(s));
+    if (unknownSubs.length > 0) {
+      throw httpError(400, `Unknown subtype(s) for ${name}: ${unknownSubs.join(", ")}.`);
+    }
+    const subtypes = normalizedSubs;
     if (!isDraft && requiredSubs.has(code) && subtypes.length === 0) {
       throw httpError(400, `${name} requires selecting at least one subtype.`);
     }
-    if (!isDraft && subtypes.includes("type_unclear") && subtypes.length > 1) {
-      throw httpError(400, `${name}: select 'Unclear / cannot tell' alone or choose specific subtypes.`);
+    if (!isDraft && subtypes.some((s) => UNCLEAR_SUBTYPES.has(s)) && subtypes.length > 1) {
+      throw httpError(400, `${name}: select the unclear subtype alone or choose specific subtypes.`);
     }
     if (!isDraft && exclusiveSubs.has(code) && subtypes.length > 1) {
       throw httpError(400, `${name}: select at most one subtype.`);
@@ -321,8 +342,20 @@ function validateDemoLabels(rawLabels, usability, isDraft, lookup) {
 export function validateDemoAnnotationPayload(body, bundle) {
   const lookup = buildTaxonomyLookup(bundle);
   const { validUsability, validViewpoint, rules } = lookup;
-  const status = body.status === "draft" ? "draft" : "submitted";
+  const rawStatus = body.status === undefined || body.status === null || body.status === "" ? "submitted" : String(body.status).trim().toLowerCase();
+  if (rawStatus !== "draft" && rawStatus !== "submitted") {
+    throw httpError(400, "Annotation status must be 'draft' or 'submitted'.");
+  }
+  const status = rawStatus;
   const isDraft = status === "draft";
+  for (const flag of BOOLEAN_FLAGS) {
+    if (body[flag] !== undefined && typeof body[flag] !== "boolean") {
+      throw httpError(400, `Field '${flag}' must be a boolean.`);
+    }
+  }
+  if (body.labels !== undefined && body.labels !== null && (typeof body.labels !== "object" || Array.isArray(body.labels))) {
+    throw httpError(400, "Labels must be a JSON object.");
+  }
   const usability = String(body.stage0_usability || "").trim();
   if (usability && !validUsability.has(usability)) {
     throw httpError(400, `Invalid stage0_usability: ${usability}`);
@@ -340,6 +373,12 @@ export function validateDemoAnnotationPayload(body, bundle) {
     throw httpError(400, `Invalid stage0_viewpoint: ${viewpoint}`);
   }
   if (nonOutdoor.has(usability)) {
+    if (!isDraft && body.labels && Object.keys(body.labels).length > 0) {
+      throw httpError(400, "Layer 1 features cannot be submitted for non-outdoor frames.");
+    }
+    if (!isDraft && body.dominant_code) {
+      throw httpError(400, "Dominant feature is not allowed for non-outdoor frames.");
+    }
     return {
       status,
       stage0_usability: usability,
@@ -362,6 +401,7 @@ export function validateDemoAnnotationPayload(body, bundle) {
     throw httpError(400, "Select at least one visible feature before submitting.");
   }
   let dominant = body.dominant_code ? String(body.dominant_code).trim() : null;
+  if ((rules.exclusive_fallback_codes || []).includes(dominant)) dominant = null;
   if (dominant && !(dominant in labels)) {
     if (!isDraft) throw httpError(400, "dominant_code must be one of the selected features.");
     dominant = null;
@@ -371,7 +411,6 @@ export function validateDemoAnnotationPayload(body, bundle) {
   if ((tie && dominant) || (!isDraft && multiple && !dominant && !tie)) {
     throw httpError(400, "Choose one dominant feature or indicate a tie.");
   }
-  if (rules.exclusive_fallback_codes.includes(dominant)) dominant = null;
   return {
     status,
     dominant_tie: tie,

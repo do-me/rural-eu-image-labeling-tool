@@ -86,8 +86,17 @@ def check_write(conn, req_id, sid, iid, cleaned, base_revision):
     draft = conn.execute(
         "SELECT * FROM annotation_drafts WHERE session_id=? AND image_id=?", keys
     ).fetchone()
-    latest = draft or current
-    revision = latest["revision"] if latest else 0
+    revision = max((row["revision"] for row in (draft, current) if row), default=0)
+    recorded = conn.execute(
+        "SELECT max(revision) FROM annotation_events WHERE session_id=? AND image_id=?",
+        keys,
+    ).fetchone()[0]
+    if (recorded is not None and revision != recorded) or (
+        draft and current and draft["revision"] <= current["revision"]
+    ):
+        raise RequestIdConflictError(
+            "Inconsistent revision history. Contact the administrator."
+        )
     event = conn.execute(
         "SELECT * FROM annotation_events WHERE client_request_id=?", (req_id,)
     ).fetchone()

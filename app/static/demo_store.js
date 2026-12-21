@@ -1,6 +1,6 @@
 // Multi-tab synced browser store, coverage analytics, and taxonomy payload validation for demo mode.
 
-import { storageGet, storageSet } from "./theme.js";
+import { storageSet } from "./theme.js";
 
 export const DEMO_STORE_KEY = "rl_demo_store_v1";
 const LABELER_NAME_RE = /^[\p{L}\p{N} ._-]{1,64}$/u;
@@ -130,18 +130,42 @@ function parseStoredSnapshot(raw) {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.version === 1 && parsed.campaigns && parsed.sessions) return parsed;
+    if (parsed && parsed.version === 1 && parsed.campaigns && parsed.sessions && Array.isArray(parsed.events) && Number.isInteger(parsed.next_event_id)) return parsed;
   } catch {
     return null;
   }
   return null;
 }
 
+function recoverSnapshot(raw) {
+  if (!document.getElementById("recoverDemo")) {
+    const dialog = document.createElement("dialog");
+    dialog.id = "recoverDemo";
+    dialog.textContent = "The preview data could not be read. Save the original before resetting. ";
+    const download = document.createElement("a");
+    download.download = "preview-recovery.json";
+    download.href = URL.createObjectURL(new Blob([raw]));
+    download.textContent = "Download original";
+    const reset = document.createElement("button");
+    reset.textContent = "Reset preview";
+    reset.onclick = () => {
+      if (!confirm("Permanently discard the unreadable preview data?")) return;
+      if (localStorage.getItem(DEMO_STORE_KEY) === raw) localStorage.removeItem(DEMO_STORE_KEY);
+      window.location.reload();
+    };
+    dialog.append(download, reset);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+  throw httpError(409, "Unreadable preview. Original data preserved.");
+}
+
 export function loadDemoStore(bundle) {
   bindStorageSync();
-  const raw = storageGet("local", DEMO_STORE_KEY);
-  if (raw && raw !== lastPersistedRaw) {
+  const raw = localStorage.getItem(DEMO_STORE_KEY);
+  if (raw !== null && raw !== lastPersistedRaw) {
     const parsed = parseStoredSnapshot(raw);
+    if (!parsed) return recoverSnapshot(raw);
     if (parsed) {
       for (const session of Object.values(parsed.sessions)) {
         session.drafts ||= {};
@@ -169,6 +193,11 @@ export function loadDemoStore(bundle) {
 }
 
 export function saveDemoStore(store) {
+  if (localStorage.getItem(DEMO_STORE_KEY) !== lastPersistedRaw) {
+    memoryStore = null;
+    lastPersistedRaw = null;
+    throw httpError(409, "Preview changed in another tab. Reload before continuing.");
+  }
   memoryStore = store;
   const serialized = JSON.stringify(store);
   if (storageSet("local", DEMO_STORE_KEY, serialized)) {

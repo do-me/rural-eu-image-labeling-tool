@@ -9,7 +9,8 @@ from contextlib import closing
 from pathlib import Path
 
 from app.config import Settings
-from app.recovery import event_watermark
+from app.history import check_answers
+from app.recovery import campaign_ids, event_watermark
 from app.tutorial import resolve_exemplars_dir
 
 
@@ -47,8 +48,15 @@ def verify_backup(directory: Path) -> None:
         if not path.is_relative_to(directory.resolve()) or checksum(path) != expected:
             raise ValueError(f"Invalid backup file {filename}")
     with open_snapshot(directory) as conn:
+        conn.row_factory = sqlite3.Row
+        check_answers(conn)
         if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ValueError("SQLite integrity check failed")
+        if (
+            "campaign_ids" in manifest
+            and sorted(campaign_ids(conn)) != manifest["campaign_ids"]
+        ):
+            raise ValueError("Unexpected campaign identity")
         if event_watermark(conn) != manifest["event_watermark"]:
             raise ValueError("Ledger watermark does not match backup")
         for path, digest in photos(conn):
@@ -56,7 +64,7 @@ def verify_backup(directory: Path) -> None:
                 raise ValueError(f"Missing or damaged campaign media {path}")
 
 
-def create_backup(cfg: Settings, directory: Path) -> None:
+def create_backup(cfg: Settings, directory: Path, previous: Path | None = None) -> None:
     directory = directory.resolve()
     exemplars = resolve_exemplars_dir(cfg.exemplars_dir).resolve()
     if directory.is_relative_to(exemplars) or directory.is_relative_to(cfg.data_dir):
@@ -72,18 +80,30 @@ def create_backup(cfg: Settings, directory: Path) -> None:
         src.backup(dst)
         dst.execute("PRAGMA journal_mode=DELETE")
     with open_snapshot(directory) as conn:
+        campaigns = sorted(campaign_ids(conn))
         watermark = event_watermark(conn)
-        for relative, _ in photos(conn):
+        for relative, digest in photos(conn):
             target = directory / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(cfg.data_dir / relative, target)
+            if (
+                previous
+                and (previous / relative).is_file()
+                and checksum(previous / relative) == digest
+            ):
+                target.hardlink_to(previous / relative)
+            else:
+                shutil.copyfile(cfg.data_dir / relative, target)
     shutil.copytree(exemplars, directory / "exemplars")
     hashes = {
         str(p.relative_to(directory)): checksum(p)
         for p in directory.rglob("*")
         if p.is_file()
     }
-    manifest = {"event_watermark": watermark, "sha256": hashes}
+    manifest = {
+        "campaign_ids": campaigns,
+        "event_watermark": watermark,
+        "sha256": hashes,
+    }
     (directory / "checksums.json").write_text(json.dumps(manifest, indent=2))
     verify_backup(directory)
 

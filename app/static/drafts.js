@@ -10,30 +10,102 @@ function generateRequestId() {
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function draftKey(sessionId, imageId) {
+function prefix(sessionId, imageId) {
   return `rl_draft:${sessionId}:${imageId}`;
 }
 
-export function saveLocalDraft(sessionId, imageId, payload, previousId) {
-  const existing = loadLocalDraft(sessionId, imageId);
-  if (existing && existing.client_request_id !== previousId) return false;
-  const stamped = { ...payload, draft_saved_at: new Date().toISOString() };
-  return storageSet("local", draftKey(sessionId, imageId), JSON.stringify(stamped));
+function validCopy(value, sessionId, imageId) {
+  function valid(payload) {
+    return payload?.session_id === sessionId && payload.image_id === imageId &&
+      typeof payload.client_request_id === "string" && payload.client_request_id.length > 0 &&
+      ["draft", "submitted"].includes(payload.status) &&
+      Number.isSafeInteger(payload.base_revision) && payload.base_revision >= 0 &&
+      payload.labels && typeof payload.labels === "object" &&
+      Object.values(payload.labels).every((label) => Array.isArray(label?.subtypes));
+  }
+  if (!valid(value)) return false;
+  if (value.pending === undefined) return true;
+  return Array.isArray(value.pending) && Number.isSafeInteger(value.seq) &&
+    value.pending.every((op) => Number.isSafeInteger(op?.seq) && op.seq >= 0 &&
+      op.seq <= value.seq && valid(op.payload));
 }
 
-export function loadLocalDraft(sessionId, imageId) {
-  const raw = storageGet("local", draftKey(sessionId, imageId));
-  if (!raw) return null;
+function copiesFor(sessionId, imageId = "") {
+  const name = prefix(sessionId, imageId);
   try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
+    return Object.keys(localStorage)
+      .filter((k) => imageId ? k === name || k.startsWith(name + ":") : k.startsWith(name))
+      .map((key) => {
+        const raw = localStorage.getItem(key);
+        try {
+          const value = JSON.parse(raw);
+          if (validCopy(value, sessionId, key.split(":")[2])) {
+            return { ...value, key };
+          }
+        } catch (error) {
+          console.warn("Unreadable local edits", error);
+        }
+        return { key, unreadable: true, raw };
+      });
+  } catch (error) {
+    console.warn("Could not read local edits", error);
+    return [];
   }
 }
 
-export function clearLocalDraft(sessionId, imageId, requestId) {
-  if (!requestId || loadLocalDraft(sessionId, imageId)?.client_request_id !== requestId) return;
-  storageRemove("local", draftKey(sessionId, imageId));
+export function loadLocalDraft(sessionId, imageId) {
+  return copiesFor(sessionId, imageId).filter((copy) => !copy.unreadable)
+    .sort((a, b) => String(b.draft_saved_at).localeCompare(a.draft_saved_at))[0] || null;
+}
+
+export function findPendingImage(sessionId, images) {
+  const copies = copiesFor(sessionId);
+  const known = new Set(images.map((item) => item.image_id));
+  const pending = copies.filter((c) => known.has(c.image_id));
+  if (copies.length > 1 || copies.length !== pending.length) {
+    const dialog = document.createElement("dialog");
+    dialog.textContent = "Multiple, unreadable or unassigned local edits found. Save a copy for review. ";
+    const link = document.createElement("a");
+    link.download = "recovered-edits.json";
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(copies, null, 2)]));
+    link.textContent = "Download all edits for this attempt";
+    const close = document.createElement("button");
+    close.textContent = "Continue";
+    close.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      URL.revokeObjectURL(link.href);
+      dialog.remove();
+    };
+    dialog.append(link, close);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+  return pending[0]?.image_id;
+}
+
+export function clearLocalDraft(key) {
+  if (key) storageRemove("local", key);
+}
+
+export function persistEdits(state, els) {
+  const pending = state.operations;
+  const last = pending.at(-1);
+  const latest = last?.seq === state.editSeq ? last.payload : buildAnnotationPayload(state, els, "draft");
+  const key = `${prefix(latest.session_id, latest.image_id)}:${generateRequestId()}`;
+  const raw = JSON.stringify({ ...latest, conflict: state.conflicted, pending, seq: state.editSeq, draft_saved_at: new Date().toISOString() });
+  if (!storageSet("local", key, raw) || storageGet("local", key) !== raw) return false;
+  clearLocalDraft(state.localId);
+  state.localId = key;
+  return true;
+}
+
+export function restoreOperations(state, draft) {
+  state.localId = draft?.key || null;
+  state.editSeq = draft?.seq || 0;
+  if (!draft) return [];
+  if (draft.pending) return draft.pending;
+  const { key: _key, draft_saved_at: _date, ...payload } = draft;
+  return payload.client_request_id ? [{ payload, seq: 0 }] : [];
 }
 
 export function buildAnnotationPayload(state, els, status = "submitted") {

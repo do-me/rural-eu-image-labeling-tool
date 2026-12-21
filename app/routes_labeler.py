@@ -18,7 +18,7 @@ from app.db import (
     public_answer,
 )
 from app.participants import COOKIE, Participants
-from app.recovery import missing_photos
+from app.recovery import mirror_matches, missing_photos
 from app.routes_media import load_exemplars_manifest, register_media_routes
 from app.taxonomy import (
     blind_taxonomy_for_rater,
@@ -101,6 +101,18 @@ def _build_workspace_response(
     images = db_leases.get_session_queue_images(db, session_id)
     coverage = db_assignments.get_campaign_coverage(db, campaign["id"])
     saved, drafts = db.session_answers(session_id)
+    if db.github.mode == "strict":
+        with db.read_conn() as conn:
+            pending = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT client_request_id FROM annotation_events WHERE session_id=? AND event_id>?",
+                    (session_id, db.github.verified),
+                )
+            }
+        for answer in saved.values():
+            if answer["client_request_id"] in pending:
+                answer["verification_pending"] = True
     rules = extract_taxonomy_rules(campaign["taxonomy"])
     first_unlabeled = max(0, len(images) - 1)
     for idx, item in enumerate(images):
@@ -146,14 +158,30 @@ def _register_session_routes(
     @router.get("/api/health")
     def health(response: Response) -> dict[str, Any]:
         with db.read_conn() as conn:
-            missing = missing_photos(conn, cfg.campaigns_dir)
-        degraded = bool(missing or db.mirror_pending or db.backup_pending)
+            if not mirror_matches(conn, cfg.journal_path):
+                db.mirror_pending = True
+            missing = missing_photos(conn, cfg.campaigns_dir, db.photos)
+            watermark = conn.execute(
+                "SELECT coalesce(max(event_id),0) FROM annotation_events"
+            ).fetchone()[0]
+        lag = watermark - db.github.verified if db.github.mode != "off" else 0
+        degraded = bool(
+            db.quarantined
+            or db.github.failed
+            or (lag and db.github.mode == "strict")
+            or missing
+            or db.mirror_pending
+            or db.backup_pending
+        )
         if degraded:
             response.status_code = 503
         return {
             "status": "degraded" if degraded else "ok",
             "campaigns": db.count_campaigns(),
             "missing_photos": missing,
+            "github_mode": db.github.mode,
+            "github_pending_events": lag,
+            "quarantined": db.quarantined,
             "mirror_pending": db.mirror_pending,
             "backup_pending": db.backup_pending,
         }
@@ -376,9 +404,9 @@ def _register_annotation_routes(
                 req.base_revision,
             )
             result["saved"] = public_answer(
-                result["saved"], req.image_id, req.client_request_id
+                result["saved"], req.image_id, result.pop("request_id")
             )
-            return {"ok": True, **result}
+            return {"ok": True, "session_id": req.session_id, **result}
         except RequestIdConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except CampaignInactiveError as exc:

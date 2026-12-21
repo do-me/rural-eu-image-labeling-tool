@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from app.config import Settings
 from app.db import Database
 from app.participants import Participants
+from app.recovery import verified_photo
 from app.taxonomy import (
     blind_taxonomy_for_rater,
     extract_taxonomy_rules,
@@ -59,7 +60,7 @@ def register_media_routes(
         sid = auth.require(request)
         with db.read_conn() as conn:
             rec = conn.execute(
-                "SELECT ci.stored_relpath,ci.media_sha256,c.is_active FROM campaign_images ci "
+                "SELECT ci.campaign_id,ci.sha256,ci.stored_relpath,ci.media_sha256,c.is_active FROM campaign_images ci "
                 "JOIN campaigns c ON c.id=ci.campaign_id JOIN session_assignments sa ON sa.image_id=ci.id "
                 "WHERE c.id=? AND ci.public_id=? AND sa.session_id=? AND sa.status!='released'",
                 (campaign_id, image_id, sid),
@@ -72,13 +73,21 @@ def register_media_routes(
         target = (base_dir / rec["stored_relpath"]).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Image file missing on disk.")
+        try:
+            content = verified_photo(cfg.campaigns_dir, rec)
+        except OSError as exc:
+            raise HTTPException(503, "Photo integrity check failed.") from exc
         if not rec["media_sha256"]:
             try:
-                content, _, _ = normalize_photo(target.read_bytes())
+                content, _, _ = normalize_photo(content)
             except ValueError as exc:
                 raise HTTPException(422, "Image failed validation.") from exc
             return Response(content, media_type="image/png")
-        return FileResponse(target, headers={"Cache-Control": "private, no-store"})
+        return Response(
+            content,
+            media_type="image/png",
+            headers={"Cache-Control": "private, no-store"},
+        )
 
     @router.get("/exemplars/{filename}")
     def serve_exemplar(filename: str) -> FileResponse:

@@ -1,0 +1,175 @@
+"""Refuse automatic repair when surviving evidence contradicts the primary."""
+
+import json
+import re
+import sqlite3
+from contextlib import closing
+from itertools import zip_longest
+
+from app.recovery import event_record, ledger
+
+
+class HistoryError(RuntimeError):
+    """Stop the writer and reconcile the original copies offline."""
+
+
+def snapshots(directory):
+    return sorted(
+        p
+        for p in directory.iterdir()
+        if re.fullmatch(r"annotations_\d{8}_\d{6}_\d{6}\.sqlite", p.name)
+        and not p.is_symlink()
+    )
+
+
+def check_campaigns(conn, old, path):
+    columns = ["id", "blind_id", "seq", "sha256", "stored_relpath"]
+    for column in ("media_sha256", "public_id"):
+        if all(
+            column in {r[1] for r in db.execute("PRAGMA table_info(campaign_images)")}
+            for db in (conn, old)
+        ):
+            columns.append(column)
+
+    def manifest(db, cid):
+        return [
+            tuple(row)
+            for row in db.execute(
+                f"SELECT {','.join(columns)} FROM campaign_images WHERE campaign_id=? ORDER BY id",
+                (cid,),
+            )
+        ]
+
+    for cid, created, taxonomy in old.execute(
+        "SELECT id,created_at,taxonomy_json FROM campaigns"
+    ):
+        current = conn.execute(
+            "SELECT created_at,taxonomy_json FROM campaigns WHERE id=?", (cid,)
+        ).fetchone()
+        if (
+            not current
+            or current[0] != created
+            or json.loads(current[1]) != json.loads(taxonomy)
+            or manifest(old, cid) != manifest(conn, cid)
+        ):
+            raise HistoryError(f"Campaign identity differs from {path}")
+
+
+def check_snapshot(conn, path):
+    with closing(
+        sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as old:
+        old.row_factory = sqlite3.Row
+        check_campaigns(conn, old, path)
+        for prior, current in zip_longest(ledger(old), ledger(conn)):
+            if prior is None:
+                break
+            if prior != current:
+                raise HistoryError(f"History differs from {path}")
+
+
+def check_journal(conn, path):
+    if not path.exists():
+        return
+    with path.open("rb") as stream:
+        for line in stream:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(entry, dict) or "event_id" not in entry:
+                continue
+            row = conn.execute(
+                "SELECT * FROM annotation_events WHERE event_id=?", (entry["event_id"],)
+            ).fetchone()
+            if not row or event_record(row) != entry:
+                raise HistoryError(f"Conflicting journal {path}")
+
+
+def signature(path):
+    try:
+        info = path.stat()
+        return (
+            info.st_dev,
+            info.st_ino,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+        )
+    except FileNotFoundError:
+        return None
+
+
+def preflight(conn, journal, directory, checked=None):
+    tables = {
+        row[0]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+    if not {"campaigns", "campaign_images", "sessions", "annotations"} <= tables:
+        raise HistoryError("Missing or incomplete labeler database")
+    copies = snapshots(directory)
+    journals = [journal, *journal.parent.glob(journal.name + ".*.previous")]
+    if "annotation_events" not in tables:
+        if copies or any(p.exists() for p in journals):
+            raise HistoryError("Missing ledger alongside recovery files")
+        return
+    if conn.execute(
+        "SELECT 1 FROM annotation_events GROUP BY session_id,image_id,revision HAVING count(*)>1 LIMIT 1"
+    ).fetchone():
+        raise HistoryError("Duplicate revisions in annotation history")
+    for path in journals + copies:
+        stamp = signature(path)
+        if checked is not None and stamp and checked.get(path) == stamp:
+            continue
+        if path in journals:
+            check_journal(conn, path)
+        else:
+            check_snapshot(conn, path)
+        if checked is not None:
+            checked[path] = stamp
+
+
+def check_answers(conn):
+    from app.db_schema import build_event_payload, row_to_annotation
+
+    if conn.execute("PRAGMA foreign_key_check").fetchone():
+        raise HistoryError("Missing foreign key in label data")
+    for table in ("annotations", "annotation_events", "annotation_drafts"):
+        scope = "s.campaign_id!=i.campaign_id"
+        if table != "annotation_drafts":
+            scope += " OR a.campaign_id!=s.campaign_id OR a.blind_id!=i.blind_id OR a.attempt_no!=s.attempt_no OR a.labeler_key!=s.labeler_key"
+        mismatch = conn.execute(f"""SELECT 1 FROM {table} a
+            LEFT JOIN sessions s ON a.session_id=s.id
+            LEFT JOIN campaign_images i ON a.image_id=i.id
+            LEFT JOIN campaigns c ON c.id=s.campaign_id
+            WHERE s.id IS NULL OR i.id IS NULL OR c.id IS NULL OR {scope} LIMIT 1""").fetchone()
+        if mismatch:
+            raise HistoryError("Missing or inconsistent campaign, session or image")
+    rows = conn.execute("""WITH latest AS (
+      SELECT session_id,image_id,max(revision) AS revision,
+             max(CASE WHEN action IN ('create','update') THEN revision END) AS submitted
+      FROM annotation_events GROUP BY session_id,image_id)
+      SELECT e.* FROM latest l JOIN annotation_events e USING(session_id,image_id)
+      WHERE e.revision=l.submitted OR e.revision=l.revision""")
+    for event in rows:
+        draft = event["action"] == "draft"
+        table = "annotation_drafts" if draft else "annotations"
+        row = conn.execute(
+            f"SELECT * FROM {table} WHERE session_id=? AND image_id=?",
+            (event["session_id"], event["image_id"]),
+        ).fetchone()
+        if not row or event["revision"] != row["revision"]:
+            raise HistoryError("Missing or stale current answer")
+        actual = (
+            json.loads(row["payload_json"])
+            if draft
+            else build_event_payload(row_to_annotation(row))
+        )
+        expected = json.loads(event["payload_json"])
+        # Confirmed elapsed time tracks the first submission, not each later edit.
+        if any(
+            actual.get(k) != v
+            for k, v in expected.items()
+            if k != "elapsed_ms" or draft
+        ):
+            raise HistoryError("Answer differs from the event ledger")

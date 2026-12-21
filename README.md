@@ -37,7 +37,7 @@ Protected by `LABELER_ADMIN_TOKEN` when self-hosted (pre-populated in the static
 - **Late work.** Previously assigned images can still be submitted from an open tab after release. Explicitly resuming an old attempt restores its released drafts. These cases may overlap with reassigned work. Admin exports carry `allocation_kind` and `released_at` for review. A never-assigned image is rejected.
 - **Blind photographs.** Raters see random public identifiers. Uploads and seeds are decoded, oriented and saved as metadata-free PNGs. Budget for larger files. The admin export retains source filename, SHA-256, internal and public IDs. Older campaigns are normalized when served. Check image pixels, campaign descriptions and license text for identifying content before publication and retain source originals separately.
 - **Human-ergonomics hardened (`Taxonomy v3.2.4` default):** Bundles [`app/defaults/taxonomy_v3_2_4.json`](app/defaults/taxonomy_v3_2_4.json) (`62` Layer-1 classes + `QA00` safety valve, `8` required subtype parents, `91` subtypes, Stage-0 `historic_or_archival_photo` flag, optional viewpoint on `PG_OUTDOOR_CLOSEUP`), `237` visually verified open-licensed European exemplar photos across Stage 0, Layer 1, and subtypes, and a `20`-image read-only **Tutorial Mode** (`/api/tutorial`). Organizes the workspace into **Tab 0: Scene & View**, **Tabs 1–5: Feature Axes**, **All**, and **Summary** with Dominant Feature radios, scene flags, and `QA00`, plus URL query-string state persistence across reloads.
-- **Always-on auto-save and manual confirm:** Every labeler action fires a coalesced single-flight draft save to SQLite (with local offline draft caching and `sendBeacon` on tab close). Explicit **Confirm** and **Confirm & Next** (`Ctrl/Cmd+Enter`) validate all `v3.2.4` rules and finalize completion.
+- **Always-on auto-save and manual confirm:** The browser checkpoints edits locally and sends coalesced drafts to SQLite. Each confirmation waits in an ordered queue until a matching receipt arrives. Explicit **Confirm** and **Confirm & Next** (`Ctrl/Cmd+Enter`) validate all `v3.2.4` rules and finalize completion.
 - **Single-file SQLite WAL:** Runs in one Python process (`workers=1`) with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=FULL`, `PRAGMA busy_timeout=30000`, `PRAGMA foreign_keys=ON`, and serialized `BEGIN IMMEDIATE` write transactions.
 - **Durability.** SQLite is authoritative. Each accepted operation appends to `annotation_events`. The fsynced NDJSON mirror is checked at startup, repaired from SQLite after failures, and any mismatched file is preserved for review. Rolling snapshots cover SQLite only. See the off-host procedure below.
 - **Minimal dependencies and strict security:** FastAPI + SQLite + vanilla ES modules (no database daemon, no JS bundler, no external CDN). Strict CSP (`default-src 'self'`, zero `'unsafe-inline'`), signed `HttpOnly` `SameSite=Strict` admin cookie, constant-time token comparison, fail-closed `Origin`/`Sec-Fetch-Site` CSRF checks (with trusted `X-Forwarded-Host` support), and per-IP failed-login rate limiting.
@@ -49,6 +49,7 @@ Protected by `LABELER_ADMIN_TOKEN` when self-hosted (pre-populated in the static
 
 ```bash
 cp .env.example .env
+uv run python -m scripts.initialize_storage  # once, new installations only
 uv run python -m app.main
 ```
 
@@ -58,6 +59,8 @@ uv run python -m app.main
 ### Signing in and upgrading
 
 Each participant should use one unique name across campaigns. The first session registers that name with a password of at least four characters. Case and whitespace variants of the name refer to the same person. The password has no composition rules. A signed HttpOnly cookie grants one attempt at a time in a browser profile. Use **Switch user** on shared machines and separate profiles for simultaneous raters. Use HTTPS and set `LABELER_SECURE_COOKIES=1` on the server. This is lightweight protection for a trusted group. It cannot stop one person registering several names.
+
+Never run initialization as part of service startup. Use one server worker. Never downgrade a migrated database in place or run mixed versions. A writer guard rejects incompatible event inserts. If startup reports missing data, duplicate revisions, divergent history or inconsistent current answers, stop all writers. Preserve SQLite with its WAL and SHM, journals including previous copies, snapshots, media, GitHub history and any browser downloads. Reconcile offline against a copy, then test the restored version before restarting. Never remove evidence to bypass the checks.
 
 Before upgrading, have raters finish saves, close old tabs, stop the service and copy the complete data directory and any external exemplars to protected storage. Keep that copy for rollback. The first startup migrates drafts and restores a preceding submitted revision where the event history records one. Review historical edits with the raters. Earlier valid-looking autosaves cannot be distinguished reliably from deliberate confirmations. Resolve old browser-only drafts before switching to the new public IDs.
 
@@ -148,6 +151,8 @@ rsync -avz --progress \
 
 ### 4. Seed the campaign into SQLite
 
+For an empty installation only, run `sudo -u labeler .venv/bin/python -m scripts.initialize_storage` from the repository root before seeding.
+
 ```bash
 sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   /opt/rural-eu-image-labeling-tool/scripts/seed_eu27_campaign.py \
@@ -206,14 +211,48 @@ server {
 curl -fsS http://127.0.0.1:8765/api/health
 ```
 
-Monitor `/api/health` for HTTP 503 on missing photos or pending mirror and backup repairs. A local hot snapshot runs on campaign creation, every `LABELER_BACKUP_EVERY_N_SAVES` committed events (default 25), or after one hour with a minute polling interval. The event watermark survives restarts. A local disk failure can lose **all work since the last verified off-host copy**.
+Local storage works on its own. **Only a verified independent copy can preserve labels after total host loss.** Check `/api/health` for HTTP 503 on media mismatch, quarantine, sync failure or pending local repairs. Alert on increasing `github_pending_events`, low free space and stale backups. Each new campaign, every `LABELER_BACKUP_EVERY_N_SAVES` events (default 25) and an hour of outstanding changes trigger a local SQLite snapshot. The service checks once per minute. Idle time alone does not rotate copies. Only request-owned temporary uploads are removed. Check interrupted staging files manually with the service stopped.
 
-Run the following from the repository root with the service environment. Choose a new, private destination outside the application data directory. Schedule the job at least hourly for a one-hour recovery target and alert if the most recent verified remote copy gets older. Also run it after imports and credential changes.
+#### Browser recovery
+
+Use a private OS profile per reviewer with persistent site storage. Edits and pending requests contain study data. Avoid private browsing, clearing site data and sharing profiles. Browser storage can be denied, evicted or lost with the device. If a local write fails, keep the tab open, download the edits and restore storage before retrying. An explicit discard removes the current copy. A browser crash before storage accepts an edit can lose that edit. The static preview is for demonstration only.
+
+Pending requests retry in order while the workspace is open, on reconnect and on resuming the same attempt in the same profile. A receipt must match the request, session, image, revision and status and include an event ID. A later edit stays separate from a pending confirmation. A conflicting revision requires review. Download all offered copies, including those for released images, and reconcile with the administrator. The client cannot retry while closed or signed out.
+
+#### Optional automatic sync of label results to GitHub
+
+Leave all `LABELER_GITHUB_*` settings empty to disable uploads. To enable them, create a **dedicated private** GitHub repository with a README on `main`. Keep it private, disable Actions and third-party integrations there, restrict collaborators and prohibit branch deletion and force pushes. Use a single deployment per repository. Only enable after approving storage of reviewer names, session and image identifiers, photo digests, notes, drafts and confirmed answers there. Git history retains previous values. The uploader excludes passwords, password hashes, cookies, photographs and crosswalks.
+
+Create a fine-grained token scoped to that repository alone with Contents read/write and metadata read. Obtain the numeric ID with `gh api repos/OWNER/REPOSITORY --jq .id`. Configure the service environment or protected `.env`, then restart.
+
+```env
+LABELER_GITHUB_REPO=OWNER/REPOSITORY
+LABELER_GITHUB_REPO_ID=12345678
+LABELER_GITHUB_TOKEN=REPLACE_WITH_SCOPED_TOKEN
+LABELER_GITHUB_MODE=strict
+```
+
+- **strict** is the default when configured. SQLite commits first. The server verifies the private repository ID and compares remote Git blob IDs with the local ledger before returning a successful save, including on duplicate retries. During an outage the committed row may appear in exports and progress while verification is pending. The workspace marks pending answers. Startup requires GitHub access. Each save holds the writer lock during several GitHub requests. Latency and API limits can delay collection. Test the expected workload first.
+- **background** acknowledges local commits immediately and checks GitHub at startup and roughly every minute. Outages leave a backlog in SQLite. Host loss can lose all unverified work. A conflicting remote history stops writes in either mode.
+
+Verify `github_mode` and zero pending events after a test confirmation. Clone the private repo on a separate machine and check the matching request ID in `results/*.jsonl`. Files contain ordered, contiguous event ranges. The [GitHub Contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents) creates new batches. The [Git trees API](https://docs.github.com/en/rest/git/trees#get-a-tree) verifies the remote history. The app refuses incomplete trees. Monitor repository size, rate limits and token expiry. This is a label archive. Keep complete backups for accounts, assignments, taxonomy and media.
+
+After a host loss, preserve a clone of the archive and restore the latest full bundle offline. Compare every shared event, image hash and participant attempt before restarting. Recover later answers from the ordered JSON lines by session and image, retaining the latest submitted revision and any later draft separately. Reconcile later sessions and assignments manually with the administrator. The app deliberately refuses to overwrite a newer archive. No automatic import runs on startup.
+
+#### Optional complete bundles
+
+Run from the repository root with the service environment. Mount a dedicated, private backup directory outside the data tree, preferably on another host. Confirm the mount before each scheduled run. The job verifies the files at the destination, compares prior histories and all expected campaign IDs, reuses unchanged photographs via hard links and keeps 24 verified bundles by default. Schedule one job at a time at least hourly and after imports and credential changes. Repeat `--campaign` for every campaign including archived ones. Alert on any failure, an unexpected printed watermark, low space or stale last success. Keep separate immutable copies against administrative mistakes or shared storage failure. Never edit linked files in place.
 
 ```bash
-bundle="/private/backup-root/labeler-$(date -u +%Y%m%dT%H%M%SZ)"
-uv run --frozen python -m scripts.backup_campaigns "$bundle" &&
-  rsync -a "$bundle" backup-host:/private/labeler/
+mountpoint -q /private/backup-root &&
+  uv run --frozen python -m scripts.rotate_backups /private/backup-root --campaign eu27-rural-v324 --retain 24
+```
+
+For Compose run the job against the service volume. Give UID 10001 access to the backup mount. A host CLI using a different data directory can back up the wrong study.
+
+```bash
+mountpoint -q /private/backup-root &&
+  docker compose run --rm -v /private/backup-root:/backup labeler python -m scripts.rotate_backups /backup --campaign eu27-rural-v324
 ```
 
 The bundle includes a consistent SQLite snapshot, all referenced campaign photos, the active exemplars and SHA-256 checksums. Protect it like the live database, including password hashes. Store configuration, keys and private crosswalks separately. The downloadable SQLite snapshot alone cannot serve photographs.
@@ -225,7 +264,9 @@ On a clean restore host, run `uv run --frozen python -m scripts.backup_campaigns
 ```bash
 cp .env.example .env
 # Set LABELER_ADMIN_TOKEN in .env
-docker compose up -d --build
+docker compose build
+docker compose run --rm labeler python -m scripts.initialize_storage  # only on a new volume
+docker compose up -d
 ```
 
 ## Running tests

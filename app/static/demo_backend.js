@@ -385,7 +385,7 @@ export async function handleDemoRequest(url, options = {}) {
   if (pathname === "/api/annotations" && method === "POST") {
     const body = parseJsonBody(options);
     checkDemoSession(body.session_id);
-    return handleSaveAnnotation(store, bundle, body);
+    return { ...handleSaveAnnotation(store, bundle, body), session_id: body.session_id };
   }
   const sessMatch = pathname.match(
     /^\/api\/sessions\/([^/]+)\/(workspace|queue-status|allocate|release-unfinished)$/

@@ -1,3 +1,5 @@
+import hashlib
+import os
 import socket
 import subprocess
 import threading
@@ -13,11 +15,17 @@ from app.config import Settings
 from app.main import create_app
 from app.taxonomy import load_default_taxonomy
 from scripts.build_demo_site import build_demo_site
+from scripts.initialize_storage import initialize
 
 
 def run():
+    for name in ("REPO", "TOKEN", "MODE", "REPO_ID"):
+        os.environ["LABELER_GITHUB_" + name] = ""
+    os.environ["LABELER_SECURE_COOKIES"] = "0"
+    os.environ["LABELER_EXEMPLARS_DIR"] = ""
     with TemporaryDirectory() as root:
         s = Settings.from_env(Path(root))
+        initialize(s)
         app = create_app(s)
         preview = Path(root) / "preview"
         build_demo_site(preview)
@@ -36,7 +44,7 @@ def run():
                     blind_id=f"test{i}",
                     stored_relpath=file.name,
                     original_filename=file.name,
-                    sha256="test",
+                    sha256=hashlib.sha256(file.read_bytes()).hexdigest(),
                 )
             )
         db.create_campaign(

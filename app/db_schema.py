@@ -25,6 +25,8 @@ class CampaignInactiveError(PermissionError):
 
 
 SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS storage_generation (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL);
+INSERT OR IGNORE INTO storage_generation VALUES(1,0);
 CREATE TABLE IF NOT EXISTS participants (
     labeler_key TEXT PRIMARY KEY, credential TEXT
 );
@@ -208,7 +210,10 @@ def migrate_schema(conn: sqlite3.Connection) -> None:
         "INSERT OR IGNORE INTO participants(labeler_key) SELECT DISTINCT labeler_key FROM sessions"
     )
     conn.execute(
-        "CREATE INDEX IF NOT EXISTS idx_event_revision ON annotation_events(session_id,image_id,revision)"
+        "CREATE UNIQUE INDEX IF NOT EXISTS unique_event_revision ON annotation_events(session_id,image_id,revision)"
+    )
+    conn.execute(
+        "CREATE TRIGGER IF NOT EXISTS require_current_writer BEFORE INSERT ON annotation_events BEGIN SELECT labeler_writer_v2(); END"
     )
     # Backfill or repair assignment rows for submitted annotations missing completed status
     conn.execute(
@@ -307,15 +312,9 @@ def write_all_fd(fd: int, data: bytes) -> None:
 
 
 def fsync_dir(dir_path: Path) -> None:
-    """Best-effort directory fsync so newly created or replaced files survive power loss."""
-    try:
-        dir_fd = os.open(dir_path, os.O_RDONLY)
-    except OSError:
-        return
+    dir_fd = os.open(dir_path, os.O_RDONLY)
     try:
         os.fsync(dir_fd)
-    except OSError as exc:
-        logger.debug("Directory fsync unsupported on %s: %s", dir_path, exc)
     finally:
         os.close(dir_fd)
 

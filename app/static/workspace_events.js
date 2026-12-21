@@ -178,9 +178,10 @@ function bindFormAndTaxonomyControls(state, els, actions) {
   });
 
   els.resetBtn.addEventListener("click", () => {
-    if (state.saving || state.tutorialMode || state.conflicted || state.retryOperation) return;
+    if (state.saving || state.tutorialMode || state.conflicted || state.operations.length) return;
     const item = state.filtered[state.currentIndex];
-    if (item && state.session) clearLocalDraft(state.session.session_id, item.image_id, state.localId);
+    if (state.dirty && !window.confirm("Discard your unsaved edits and clear this form?")) return;
+    if (item && state.session) clearLocalDraft(state.localId);
     state.selected.clear();
     state.expandedCardCode = null;
     state.dominantCode = "";
@@ -322,7 +323,7 @@ function bindGlobalShortcuts(state, els, photoStage, actions) {
 
   document.addEventListener("keydown", (e) => {
     if (
-      isImeEvent(e) ||
+      isImeEvent(e) || els.workspaceView.inert || state.storageBlocked ||
       els.workspaceView.hidden ||
       els.lightboxDialog.open ||
       els.rulesDialog.open ||
@@ -333,12 +334,8 @@ function bindGlobalShortcuts(state, els, photoStage, actions) {
     handleGlobalKeydown(e, state, els, photoStage, actions);
   });
 
-  window.addEventListener("pagehide", () => {
-    if (!els.workspaceView.hidden && !state.tutorialMode) actions.flushBeacon();
-  });
   window.addEventListener("beforeunload", (e) => {
-    if (state.dirty && !els.workspaceView.hidden && !state.tutorialMode) {
-      actions.flushBeacon();
+    if ((state.dirty || state.saving || state.operations.length) && !els.workspaceView.hidden && !state.tutorialMode) {
       e.preventDefault();
       e.returnValue = "";
     }

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import UploadFile
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
@@ -60,6 +60,28 @@ def sanitize_original_filename(raw_name: str) -> str:
     return f"{clean_stem[:max_stem]}{ext or '.jpg'}"
 
 
+def _display_pixels(source):
+    profile = source.info.get("icc_profile")
+    if source.mode == "I;16":
+        if profile or source.has_transparency_data:
+            raise ValueError(
+                "Convert profiled or transparent 16-bit grayscale to sRGB before uploading."
+            )
+        return source.copy()
+    mode = "RGBA" if source.has_transparency_data else "RGB"
+    if not profile:
+        return source.convert(mode)
+    try:
+        embedded = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        if source.mode == "P":
+            source = source.convert(mode)
+        return ImageCms.profileToProfile(
+            source, embedded, ImageCms.createProfile("sRGB"), outputMode=mode
+        )
+    except (ImageCms.PyCMSError, OSError, ValueError) as exc:
+        raise ValueError("Could not convert embedded color profile to sRGB.") from exc
+
+
 def normalize_photo(raw_bytes: bytes) -> tuple[bytes, int, int]:
     """Decode bounded stills, orient pixels and write a lossless, metadata-free copy."""
     try:
@@ -79,8 +101,7 @@ def normalize_photo(raw_bytes: bytes) -> tuple[bytes, int, int]:
                 raise ValueError("Use a still photo.")
             source.load()
             ImageOps.exif_transpose(source, in_place=True)
-            mode = "RGBA" if source.has_transparency_data else "RGB"
-            with source.convert(mode) as pixels:
+            with _display_pixels(source) as pixels:
                 pixels.info.clear()
                 out = io.BytesIO()
                 pixels.save(out, format="PNG", compress_level=2)
@@ -161,6 +182,7 @@ def _ingest_zip_file(
                 if "__MACOSX/" in norm or Path(norm).name.startswith("."):
                     continue
                 if Path(norm).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+                    ctx.skipped.append(f"{norm}: unsupported extension")
                     continue
                 if len(ctx.records) >= settings.max_upload_files:
                     raise ValueError(

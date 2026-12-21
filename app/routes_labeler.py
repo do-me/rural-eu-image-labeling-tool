@@ -230,8 +230,6 @@ def _register_login_routes(router, cfg, db, auth):
                 all_remaining=req.all_remaining,
             )
             auth.grant(response, sess["session_id"], credential)
-            if sess["allocation"]:
-                sess["allocation"].pop("breakdown")
             return {"session": sess}
         except CampaignInactiveError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -307,7 +305,6 @@ def _register_allocation_routes(router, cfg, db, auth):
             sess = db.get_session(session_id)
             queue = db_leases.get_session_queue_images(db, session_id)
             cid = sess["campaign_id"] if sess else ""
-            res["allocation"].pop("breakdown")
             return {
                 "ok": True,
                 "remaining_unassigned_for_session": db_assignments.available_count(

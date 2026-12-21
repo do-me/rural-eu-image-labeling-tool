@@ -36,6 +36,9 @@ def validate_manifest(manifest, images_src_dir, campaign_id):
         raise ValueError("Expected a non-empty image manifest.")
     ids, files = set(), set()
     for entry in manifest:
+        batch = entry.get("batch", 1)
+        if type(batch) is not int or not 1 <= batch <= 2147483647:
+            raise ValueError(f"Invalid manifest batch {batch!r}")
         fname = entry["filename"]
         blind_id = entry["blind_id"]
         if (
@@ -127,12 +130,15 @@ def _copy_exemplars(exemplars_src: Path, exemplars_dst: Path) -> None:
             link_or_copy(src_file, exemplars_dst / src_file.name)
 
 
-def main() -> None:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Seed an existing blind annotation package into SQLite."
     )
     parser.add_argument(
         "--pkg-dir", required=True, help="Path to benchmark_annotation_pkg directory"
+    )
+    parser.add_argument(
+        "--expected-count", type=int, help="Require exactly this many manifest rows"
     )
     parser.add_argument("--data-dir", default=None, help="Override LABELER_DATA_DIR")
     parser.add_argument("--campaign-id", default="eu27-rural-v324")
@@ -150,7 +156,11 @@ def main() -> None:
         action="store_true",
         help="Allow seeding a taxonomy version other than 3.2.4*",
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
 
     if not CAMPAIGN_ID_RE.fullmatch(args.campaign_id):
         raise SystemExit(
@@ -189,6 +199,10 @@ def main() -> None:
         raise ValueError("Refusing to seed a symlinked directory")
     dest_images_dir = (campaign_root / "images").resolve()
     validate_manifest(manifest, images_src_dir, args.campaign_id)
+    if args.expected_count is not None and args.expected_count != len(manifest):
+        raise ValueError(
+            f"Expected {args.expected_count} images, found {len(manifest)} in manifest"
+        )
     if db.get_campaign(args.campaign_id):
         verify_existing(
             db, args.campaign_id, manifest, images_src_dir, taxonomy, dest_images_dir

@@ -152,6 +152,7 @@ rsync -avz --progress \
 sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   /opt/rural-eu-image-labeling-tool/scripts/seed_eu27_campaign.py \
   --pkg-dir /tmp/benchmark_annotation_pkg \
+  --expected-count 2000 \
   --campaign-id eu27-rural-v324 \
   --campaign-name "EU-27 Rural Benchmark v3.2.4" \
   --description "Stratified 2,000-image EU-27 blind rural benchmark"

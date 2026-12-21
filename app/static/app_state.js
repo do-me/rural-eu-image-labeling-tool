@@ -54,7 +54,7 @@ export function createAppState() {
     dirty: false,
     clearedNotSaved: false,
     editSeq: 0,
-    autosaveQueued: false,
+    activeOperation: null,
     inFlightSavePromise: null,
     statusFilter: "all",
     draftsByImageId: {},

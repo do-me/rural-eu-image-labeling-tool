@@ -81,7 +81,7 @@ function syncExportLinks() {
   const targets = [
     [els.exportJsonLink, `/api/admin/export/json${scope}`],
     [els.exportParquetLink, `/api/admin/export/parquet${scope}`],
-    [els.exportEventsLink, `/api/admin/export/events.ndjson${scope}`],
+    [els.exportEventsLink, `/api/admin/export/events.ndjson${q}`],
   ];
   for (const link of els.campaignsTableBody.querySelectorAll("a[data-base-href]")) {
     targets.push([link, link.dataset.baseHref + (scope === q ? "" : "&include_drafts=true")]);

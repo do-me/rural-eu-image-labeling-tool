@@ -3,6 +3,7 @@
 import io
 import json
 import shutil
+import sqlite3
 import sys
 import zipfile
 
@@ -12,11 +13,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import db as database
-from app import db_campaigns, routes_admin
+from app import db_campaigns, recovery, routes_admin
 from app.config import Settings
 from app.exports import build_json_export_bytes, stream_events
 from app.main import create_app
 from app.recovery import last_snapshot, mirror_matches
+from app.uploads import normalize_photo
 from scripts import seed_eu27_campaign
 from scripts.backup_campaigns import create_backup, verify_backup
 from scripts.build_demo_site import build_demo_site
@@ -312,12 +314,10 @@ def test_ingestion_and_build_ownership(setup, monkeypatch, tmp_path):
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr("a.png", photo())
         archive.writestr("b.png", photo(exif=True))
-    assert (
-        upload(client, ("images.zip", data.getvalue())).json()["campaign"][
-            "image_count"
-        ]
-        == 2
-    )
+        archive.writestr("c.tiff", b"unsupported")
+    result = upload(client, ("images.zip", data.getvalue())).json()
+    assert result["skipped_count"] == 1 and result["skipped"][0].startswith("c.tiff")
+    assert result["campaign"]["image_count"] == 2
     assert (
         upload(
             client, ("good.png", photo()), ("broken.jpg", photo("JPEG")[:-30])
@@ -350,9 +350,109 @@ def test_manifest_atomicity_and_rerun(tmp_path, monkeypatch):
         seed_eu27_campaign.main()
     assert not list((data / "campaigns").iterdir())
     (images / "1.png").write_bytes(photo(exif=True))
+    sys.argv.extend(["--expected-count", "3"])
+    with pytest.raises(ValueError, match="Expected 3"):
+        seed_eu27_campaign.main()
+    sys.argv[-1] = "2"
     seed_eu27_campaign.main()
     seed_eu27_campaign.main()
     assert len(list((data / "campaigns").rglob("*.png"))) == 2
     (images / "1.png").write_bytes(photo())
     with pytest.raises(ValueError, match="differs"):
         seed_eu27_campaign.main()
+
+
+def test_preserve_high_bit_depth_png():
+    source = Image.new("I;16", (64, 64))
+    values = [0, 256, 4096, 32768, 65535]
+    for x, value in enumerate(values):
+        source.putpixel((x, 0), value)
+    encoded = io.BytesIO()
+    source.save(encoded, format="PNG")
+    normalized, _, _ = normalize_photo(encoded.getvalue())
+    with Image.open(io.BytesIO(normalized)) as output:
+        assert [output.getpixel((x, 0)) for x in range(len(values))] == values
+
+
+def test_snapshot_retries_and_restart_after_failed_publication(setup, monkeypatch):
+    client, cfg, login = setup
+    db = client.app.state.db
+
+    def transient(*args):
+        raise sqlite3.OperationalError("simulated transient failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery, "event_watermark", transient)
+        db.maintain()
+        assert db.backup_pending
+    db.maintain()
+    assert not db.backup_pending
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "create_hot_backup", transient)
+        second = upload(client, ("second.png", photo())).json()["campaign"]["id"]
+        assert db.backup_pending
+    assert last_snapshot(cfg.backups_dir)[2] == {login["campaign_id"]}
+    create_app(cfg)
+    assert last_snapshot(cfg.backups_dir)[2] == {login["campaign_id"], second}
+
+
+def test_migration_of_draft_over_confirmed_answer(setup):
+    client, cfg, login = setup
+    sid = start(client, login)
+    payload = label(client, sid)
+    assert client.post("/api/annotations", json=payload).status_code == 200
+    assert (
+        client.post(
+            "/api/annotations",
+            json={**payload, "base_revision": 1, "status": "draft", "notes": "revisit"},
+        ).status_code
+        == 200
+    )
+    with client.app.state.db.write_tx() as conn:
+        conn.execute("DELETE FROM annotation_drafts")
+        conn.execute("UPDATE annotations SET status='draft',revision=2,notes='revisit'")
+    for _ in range(2):
+        with TestClient(create_app(cfg)) as migrated:
+            assert start(migrated, login) == sid
+            data = workspace(migrated, sid)
+            answer = data["annotations"][payload["image_id"]]
+            draft = data["drafts"][payload["image_id"]]
+            assert (answer["revision"], answer["notes"]) == (1, "")
+            assert (draft["revision"], draft["notes"]) == (2, "revisit")
+            assert migrated.app.state.db.count_events() == 2
+
+
+def test_stale_reassignment_does_not_revive_previous_lease(setup):
+    client, _, login = setup
+    sid = start(client, login, 3)
+    stale = label(client, sid)
+    with client.app.state.db.write_tx() as conn:
+        conn.execute(
+            "UPDATE sessions SET last_activity_at='2020-01-01' WHERE id=?", (sid,)
+        )
+    bob = start(client, {**login, "labeler_name": "Bob"}, 3)
+    assert len(workspace(client, bob)["images"]) == 3
+    assert start(client, login, 3) == sid
+    assert not workspace(client, sid)["images"]
+    assert client.post("/api/annotations", json=stale).status_code == 200
+    row = client.get("/api/admin/export/json", headers=ADMIN).json()["annotations"][0]
+    assert row["released_at"] and row["allocation_kind"] == "untouched"
+
+
+def test_nullable_exclusions_in_another_campaign(setup):
+    client, _, login = setup
+    sid = start(client, login)
+    assert client.post("/api/annotations", json=label(client, sid)).status_code == 200
+    other = upload(client, ("other.png", photo())).json()["campaign"]["id"]
+    with client.app.state.db.write_tx() as conn:
+        conn.execute(
+            "UPDATE campaigns SET taxonomy_json=json_set(taxonomy_json,'$.research_metadata.excluded_from_feature_counts',null) WHERE id=?",
+            (other,),
+        )
+    for suffix in ("", "?campaign_id=" + login["campaign_id"]):
+        for endpoint in ("stats", "export/json", "export/parquet"):
+            res = client.get("/api/admin/" + endpoint + suffix, headers=ADMIN)
+            assert res.status_code == 200
+        assert pq.read_table(io.BytesIO(res.content))["labeler_key"].to_pylist() == [
+            "ava"
+        ]

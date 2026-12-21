@@ -240,8 +240,8 @@ function handleWorkspace(store, bundle, sid) {
     taxonomy_rules: bundle.taxonomy_rules,
     exemplars: bundle.exemplars,
     images,
-    annotations: saved,
-    drafts: sess.drafts || {},
+    annotations: { ...saved },
+    drafts: { ...sess.drafts },
     first_unlabeled_index: firstUnlabeled,
   };
 }

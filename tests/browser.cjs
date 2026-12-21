@@ -51,12 +51,13 @@ async function verifyDraft(page) {
   assert.deepEqual(after.drafts, {});
 }
 
-async function retryTest(page, droppedReply) {
+async function retryTest(page, droppedReply, truncated = false) {
   const sent = [];
   await page.route(api, async (route) => {
     sent.push(route.request().postDataJSON());
     if (sent.length !== 1) return route.continue();
     if (droppedReply) await route.fetch();
+    if (truncated) return route.fulfill({ status: 200, contentType: "application/json", body: "{" });
     return route.abort();
   });
   await gate(page);
@@ -105,6 +106,70 @@ async function verifyConflict(page) {
   assert.match((await download).suggestedFilename(), /edits-.*json/);
 }
 
+async function delayFirstRequest(page) {
+  let release;
+  const paused = new Promise((resolve) => { release = resolve; });
+  await page.route(api, async (route) => {
+    await paused;
+    await route.continue();
+  }, { times: 1 });
+  return release;
+}
+
+async function confirmDuringAutosave(page) {
+  const release = await delayFirstRequest(page);
+  const started = page.waitForRequest(api);
+  await gate(page);
+  await started;
+  await page.click("#saveStayBtn");
+  await gate(page, "PG_PORTRAIT_SELFIE");
+  const latest = page.waitForResponse((response) =>
+    response.url().endsWith("/api/annotations") && response.request().postDataJSON().stage0_usability === "PG_PORTRAIT_SELFIE");
+  release();
+  assert.equal((await latest).request().postDataJSON().status, "draft");
+  assert.deepEqual((await readState(page)).annotations, {});
+}
+
+async function navigateDuringSave(page) {
+  await page.selectOption("#statusFilter", "todo");
+  await gate(page);
+  await page.waitForSelector("#savedBadge.badge-accent");
+  const release = await delayFirstRequest(page);
+  const started = page.waitForRequest(api);
+  await page.click("#saveStayBtn");
+  await started;
+  await page.click("#nextBtn");
+  release();
+  await page.waitForFunction(() => document.querySelector("#positionLabel").textContent.includes("#1 / 2"));
+  await page.waitForSelector("#saveStayBtn:enabled");
+  assert.equal(Object.keys((await readState(page)).annotations).length, 1);
+}
+
+async function verifyPreview(page) {
+  await gate(page);
+  await page.waitForSelector("#savedBadge.badge-accent");
+  const rows = await page.evaluate(async () => {
+    const { buildDemoExportFile } = await import("./static/demo_admin.js");
+    const results = [];
+    for (const suffix of ["", "?include_drafts=true"]) {
+      const file = await buildDemoExportFile("/api/admin/export/json" + suffix);
+      results.push(JSON.parse(file.content).annotations.map((a) => a.status));
+    }
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException("Quota", "QuotaExceededError"); };
+    window.restoreStorage = () => { Storage.prototype.setItem = original; };
+    return results;
+  });
+  assert.equal(rows[0].includes("draft"), false);
+  assert.equal(rows[1].length, rows[0].length + 1);
+  await page.click("#saveStayBtn");
+  await page.waitForSelector("#recoveryPanel:visible");
+  assert.deepEqual((await readState(page)).annotations, {});
+  await page.evaluate(() => window.restoreStorage());
+  await page.click(".toast-action-btn");
+  await page.waitForSelector("#savedBadge.badge-ok");
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
   async function entry(name, url, init) {
@@ -120,6 +185,10 @@ async function run() {
     await verifyDraft(await entry("Preview", base + "/preview/"));
     await retryTest(await entry("Blocked"), false);
     await retryTest(await entry("Dropped"), true);
+    await retryTest(await entry("Truncated"), true, true);
+    await confirmDuringAutosave(await entry("LateEdit"));
+    await navigateDuringSave(await entry("Navigation"));
+    await verifyPreview(await entry("ReviewPreview", base + "/preview/"));
     await verifyConflict(await entry("Concurrent"));
     await verifyTie(await entry("Tie"));
     const offline = await entry("Offline");

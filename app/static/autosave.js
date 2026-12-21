@@ -72,10 +72,11 @@ function handlePostSuccess(state, els, data, meta, uiHooks) {
     doneTotal >= assignedTotal &&
     state.campaign.remaining_unassigned_for_session > 0;
 
-  if (isSubmitted && stillSameImage && stillUnchanged && state.statusFilter === "todo") {
+  if (state.savedByImageId[sentImageId] && stillSameImage && stillUnchanged && state.statusFilter === "todo") {
     const next = state.filtered[state.currentIndex + 1] || state.filtered[state.currentIndex - 1];
     uiHooks.rebuildQueue(next?.image_id);
-    uiHooks.showBanner(next ? "Confirmed. Showing the next unconfirmed image." : "All assigned images confirmed.", "ok");
+    const message = next ? "Confirmed. Showing the next unconfirmed image." : "All assigned images confirmed.";
+    uiHooks.showBanner(isSubmitted ? message : "Later edits saved separately as a draft. Open All to review them.", "ok");
     return;
   }
   if (!isAuto && isSubmitted && advanceNext && stillUnchanged && stillSameImage && state.currentIndex < state.filtered.length - 1) {
@@ -177,6 +178,10 @@ async function postAnnotation(ctx, operation, uiHooks) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (!data?.saved || data.saved.status !== payload.status ||
+          data.saved.image_id !== payload.image_id || data.saved.revision !== payload.base_revision + 1) {
+        throw new Error("Incomplete save receipt. Retry to check the stored version.");
+      }
     } catch (error) {
       if (isCurrentTarget(state, meta)) handleFailure(ctx, error, operation, uiHooks);
       return false;
@@ -235,13 +240,21 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
   const item = state.filtered[state.currentIndex];
   if (!item || state.conflicted || !state.photoReady) return false;
   if (state.saving && (isAuto || !state.activeOperation?.meta.isAuto)) return false;
+  const clickedRevision = state.editSeq;
+  const changedSinceClick = () => {
+    if (isAuto || state.editSeq === clickedRevision) return false;
+    uiHooks.showBanner("Your changes are still a draft. Review them and confirm again.", "info");
+    return true;
+  };
   ctx.autoSave.cancel();
   if (state.inFlightSavePromise) await state.inFlightSavePromise;
   if (state.conflicted || state.saving || state.filtered[state.currentIndex] !== item || !state.photoReady) return false;
+  if (changedSinceClick()) return false;
   const retry = state.retryOperation;
   if (retry && isCurrentTarget(state, retry.meta)) {
     const ok = await sendOperation(ctx, retry, uiHooks);
     if (!ok || state.filtered[state.currentIndex] !== item) return ok;
+    if (changedSinceClick()) return false;
     if (!state.dirty && (isAuto || !retry.meta.isAuto)) return true;
     ctx.autoSave.cancel();
   }
@@ -261,7 +274,7 @@ export async function executeAnnotationSave(ctx, options, uiHooks) {
       );
     } else {
       const assignedTotal = state.images.length;
-          if (assignedTotal > 0 && totalSaved >= assignedTotal && state.campaign.remaining_unassigned_for_session > 0) {
+      if (assignedTotal > 0 && totalSaved >= assignedTotal && state.campaign.remaining_unassigned_for_session > 0) {
         uiHooks.showBanner(
           `Batch complete! All ${assignedTotal.toLocaleString()} assigned images are confirmed.`,
           "ok",
@@ -311,14 +324,12 @@ export function createAutoSaveManager(state, els, runSave) {
       window.clearTimeout(timerId);
       timerId = null;
     }
-    state.autosaveQueued = false;
   }
 
   async function triggerAutoSave() {
     timerId = null;
     if (state.tutorialMode || !state.session || state.filtered.length === 0 || !state.dirty) return false;
     if (state.saving) {
-      state.autosaveQueued = true;
       return false;
     }
     return runSave({ advanceNext: false, isAuto: true });

@@ -83,4 +83,3 @@ export function handleSaveAnnotation(store, bundle, body) {
     deduplicated: false,
   };
 }
-

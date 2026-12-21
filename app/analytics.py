@@ -9,15 +9,17 @@ from typing import Any
 
 from app import db_campaigns
 from app.db import Database, row_to_annotation
+from app.taxonomy import feature_exclusions
 
 
-def campaign_rules(conn):
+def campaign_rules(conn, campaign_id=None):
     rules = {}
-    for cid, raw in conn.execute("SELECT id,taxonomy_json FROM campaigns"):
+    for cid, raw in conn.execute(
+        "SELECT id,taxonomy_json FROM campaigns WHERE ? IS NULL OR id=?",
+        (campaign_id, campaign_id),
+    ):
         taxonomy = json.loads(raw)
-        metadata = taxonomy.get("research_metadata") or {}
-        exclusions = metadata.get("excluded_from_feature_counts", [])
-        rules[cid] = (str(taxonomy.get("version", "")), set(exclusions))
+        rules[cid] = (str(taxonomy.get("version", "")), feature_exclusions(taxonomy))
     return rules
 
 
@@ -26,7 +28,7 @@ def fetch_all_annotations(conn, campaign_id=None, include_drafts=False):
 
     where = "WHERE s.campaign_id=?" if campaign_id else ""
     params = (campaign_id,) if campaign_id else ()
-    rules = campaign_rules(conn)
+    rules = campaign_rules(conn, campaign_id)
     out = []
     tables = ["annotations", "annotation_drafts"] if include_drafts else ["annotations"]
     for table in tables:
@@ -228,7 +230,7 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
     with db.read_conn() as conn:
         conn.execute("BEGIN DEFERRED")
         try:
-            rules = campaign_rules(conn)
+            rules = campaign_rules(conn, campaign_id)
             campaigns = db_campaigns.list_campaigns_in_conn(conn, active_only=False)
             total_images = int(
                 conn.execute(

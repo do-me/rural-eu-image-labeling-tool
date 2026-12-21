@@ -27,6 +27,7 @@ PARQUET_SCHEMA = pa.schema(
         ("session_id", pa.string()),
         ("attempt_no", pa.int32()),
         ("labeler_name", pa.string()),
+        ("labeler_key", pa.string()),
         ("image_id", pa.string()),
         ("blind_id", pa.string()),
         ("original_filename", pa.string()),
@@ -105,6 +106,7 @@ def build_parquet_export_bytes(
         columns["layer1_codes"].append("|".join(sorted_codes))
         columns["layer1_code_count"].append(r["layer1_code_count"])
         for field in (
+            "labeler_key",
             "taxonomy_version",
             "public_id",
             "dominant_tie",

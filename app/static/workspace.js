@@ -17,6 +17,7 @@ import {
 import { getSelectedRadio } from "./taxonomy_ui.js";
 import { bindWorkspaceEvents } from "./workspace_events.js";
 import {
+  confirmLeaveOrFlush,
   jumpToClassCode,
   loadCurrentImage,
   selectTab,
@@ -343,33 +344,6 @@ function mountSummaryPanel(ctx) {
   Object.assign(els, refs);
 }
 
-async function confirmLeaveOrFlush(ctx) {
-  const { state } = ctx;
-  if (state.tutorialMode) return true;
-  if (state.clearedNotSaved) {
-    const cur = state.filtered[state.currentIndex];
-    const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
-    if (!hasSaved) {
-      state.dirty = false;
-      state.clearedNotSaved = false;
-      return true;
-    }
-    const leave = window.confirm(
-      "You cleared this form without saving. Leave and keep your previously saved annotation?"
-    );
-    if (leave) {
-      state.dirty = false;
-      state.clearedNotSaved = false;
-    }
-    return leave;
-  }
-  if (state.dirty || state.saving) await ctx.autoSave.flush();
-  if (!state.dirty) return true;
-  const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
-  if (leave) ctx.autoSave.cancel();
-  return leave;
-}
-
 export function createWorkspaceController(state, els, deps) {
   const { zoomCtrl, photoStage, toast, crossRefs, hooks = {} } = deps;
   const ctx = {
@@ -419,9 +393,12 @@ export function createWorkspaceController(state, els, deps) {
     mountSummaryPanel: () => mountSummaryPanel(ctx),
     mountTaxonomyPanels: () => mountTaxonomyPanels(ctx),
     moveImage: async (delta) => {
-      const nextIdx = state.currentIndex + delta;
-      if (nextIdx < 0 || nextIdx >= state.filtered.length || !(await ctx.confirmLeaveOrFlush())) return;
-      state.currentIndex = nextIdx;
+      const current = state.filtered[state.currentIndex];
+      const next = state.filtered[state.currentIndex + delta];
+      if (!next || !(await ctx.confirmLeaveOrFlush()) || state.filtered[state.currentIndex] !== current) return;
+      const nextIndex = state.filtered.findIndex((item) => item.image_id === next.image_id);
+      if (nextIndex < 0) return;
+      state.currentIndex = nextIndex;
       loadImageWithHooks(ctx);
     },
     rebuildQueue: (targetId, initialTab) => rebuildQueue(ctx, targetId, initialTab),

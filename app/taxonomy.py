@@ -182,6 +182,14 @@ def validate_taxonomy_structure(taxonomy: Any) -> dict[str, Any]:
     return taxonomy
 
 
+def feature_exclusions(taxonomy: dict[str, Any]) -> set[str]:
+    metadata = taxonomy.get("research_metadata")
+    if not isinstance(metadata, dict):
+        return set()
+    codes = metadata.get("excluded_from_feature_counts")
+    return {str(code) for code in codes} if isinstance(codes, list) else set()
+
+
 def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
     usability_opts = taxonomy["stage_0_photo_gate"]["scene_usability"]["options"]
     vp_opts = taxonomy["stage_0_photo_gate"]["viewpoint"]["options"]
@@ -245,15 +253,7 @@ def extract_taxonomy_rules(taxonomy: dict[str, Any]) -> dict[str, Any]:
             if isinstance(ex_grp, str) and ex_grp.strip():
                 exclusive_groups.setdefault(ex_grp.strip(), set()).add(code)
 
-    excluded_codes = {
-        str(c)
-        for c in (
-            (taxonomy.get("research_metadata") or {}).get(
-                "excluded_from_feature_counts"
-            )
-            or []
-        )
-    }
+    excluded_codes = feature_exclusions(taxonomy)
 
     return {
         "valid_gates": valid_gates,

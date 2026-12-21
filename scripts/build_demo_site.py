@@ -121,6 +121,7 @@ def _build_demo_bundle() -> dict[str, Any]:
                     "stage0_viewpoint": ann.get("stage0_viewpoint"),
                     "labels": ann.get("labels") or {},
                     "dominant_code": ann.get("dominant_code"),
+                    "dominant_tie": ann.get("dominant_tie", False),
                     "flagged_uncertain": bool(ann.get("flagged_uncertain", False)),
                     "unmapped_feature": bool(ann.get("unmapped_feature", False)),
                     "historic_or_archival_photo": bool(

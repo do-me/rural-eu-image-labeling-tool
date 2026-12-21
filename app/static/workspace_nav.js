@@ -308,3 +308,30 @@ function showSaveState(ctx, isTutorial, useDraft, saved) {
     setAutoSaveIndicator(els, pillLabel, saved?.status === "submitted" ? "ok" : "muted");
   }
 }
+
+export async function confirmLeaveOrFlush(ctx) {
+  const { state } = ctx;
+  if (state.tutorialMode) return true;
+  if (state.clearedNotSaved) {
+    const cur = state.filtered[state.currentIndex];
+    const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
+    if (!hasSaved) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+      return true;
+    }
+    const leave = window.confirm(
+      "You cleared this form without saving. Leave and keep your previously saved annotation?"
+    );
+    if (leave) {
+      state.dirty = false;
+      state.clearedNotSaved = false;
+    }
+    return leave;
+  }
+  if (state.dirty || state.saving) await ctx.autoSave.flush();
+  if (!state.dirty) return true;
+  const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
+  if (leave) ctx.autoSave.cancel();
+  return leave;
+}

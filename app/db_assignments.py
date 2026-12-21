@@ -225,20 +225,15 @@ def _select_prioritized_ids(
     tier_irr_other: list[tuple[Any, ...]],
     tier_in_progress: list[tuple[Any, ...]],
     tier_extra: list[tuple[Any, ...]],
-) -> tuple[list[str], dict[str, int]]:
+) -> tuple[list[str], dict[str, str]]:
     chosen: list[str] = []
-    breakdown = {
-        "untouched": 0,
-        "irr_overlap": 0,
-        "shared_in_progress": 0,
-        "extra_overlap": 0,
-    }
+    kinds: dict[str, str] = {}
 
     def take(items: list[tuple[Any, ...]], limit: int, bucket: str) -> int:
         taken = 0
         for row in items[: max(0, limit)]:
             chosen.append(str(row[-1]))
-            breakdown[bucket] += 1
+            kinds[chosen[-1]] = bucket
             taken += 1
         return taken
 
@@ -259,7 +254,7 @@ def _select_prioritized_ids(
     if len(chosen) < count:
         take(tier_extra, count - len(chosen), "extra_overlap")
 
-    return chosen, breakdown
+    return chosen, kinds
 
 
 def allocate_images_for_session_in_tx(
@@ -297,25 +292,21 @@ def allocate_images_for_session_in_tx(
     tiers = _rank_candidates(state, sess["labeler_key"], excluded)
     if not state["campaign"]["allow_overlap"]:
         tiers = (*tiers[:3], [], [])
-    chosen_ids, breakdown = _select_prioritized_ids(count, *tiers)
+    chosen_ids, kinds = _select_prioritized_ids(count, *tiers)
 
     now = utc_now_iso()
     if chosen_ids:
-        kinds = {
-            row[-1]: kind
-            for tier, kind in zip(
-                tiers,
-                (
-                    "untouched",
-                    "irr_overlap",
-                    "irr_overlap",
-                    "shared_in_progress",
-                    "extra_overlap",
-                ),
-                strict=True,
-            )
-            for row in tier
-        }
+        # Reassignment ends the displaced lease even if its owner later resumes the session.
+        conn.executemany(
+            "UPDATE session_assignments SET status='released',released_at=? "
+            "WHERE campaign_id=? AND image_id=? AND status='assigned' AND session_id IN "
+            "(SELECT id FROM sessions WHERE last_activity_at < ?)",
+            [
+                (now, sess["campaign_id"], iid, state["stale_cutoff"])
+                for iid in chosen_ids
+                if iid in state["stale_claims"]
+            ],
+        )
         secrets.SystemRandom().shuffle(chosen_ids)
         next_slot = (
             int(
@@ -359,7 +350,6 @@ def allocate_images_for_session_in_tx(
     return {
         "allocated_count": len(chosen_ids),
         "allocated_image_ids": [public_ids[i] for i in chosen_ids],
-        "breakdown": breakdown,
         "total_assigned": total_assigned,
         "campaign_total": campaign_total,
         "remaining_available": sum(len(t) for t in tiers) - len(chosen_ids),

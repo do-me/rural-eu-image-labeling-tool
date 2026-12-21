@@ -60,41 +60,51 @@ class Database:
         self.journal_path.parent.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
         self._init_schema()
-        self._snapshot_event, self._snapshot_time = recovery.last_snapshot(
-            self.backups_dir
+        self._snapshot_event, self._snapshot_time, self._snapshot_campaigns = (
+            recovery.last_snapshot(self.backups_dir)
         )
         self.maintain()
 
     def maintain(self, force=False):
         with self._write_lock:
-            with self.read_conn() as conn:
-                event = recovery.event_watermark(conn)
-                if self.mirror_pending:
-                    try:
-                        recovery.reconcile_mirror(conn, self.journal_path)
-                        self.mirror_pending = False
-                    except OSError:
-                        logger.exception("Journal repair deferred")
-                if not conn.execute("SELECT 1 FROM campaigns LIMIT 1").fetchone():
-                    return
-            if (
-                force
-                or self.backup_pending
-                or recovery.snapshot_due(
-                    self._snapshot_event,
-                    self._snapshot_time,
-                    event,
-                    self.backup_every_n_saves,
-                )
-            ):
+            try:
+                self._maintain_locked(force)
+            except (OSError, sqlite3.Error):
+                self.backup_pending = True
+                logger.exception("Could not check the ledger, will retry")
+
+    def _maintain_locked(self, force):
+        with self.read_conn() as conn:
+            event = recovery.event_watermark(conn)
+            if self.mirror_pending:
                 try:
-                    self.create_hot_backup()
-                except Exception:
-                    self.backup_pending = True
-                    logger.exception("SQLite snapshot deferred")
-                else:
-                    self._snapshot_event, self._snapshot_time = event, time.time()
-                    self.backup_pending = False
+                    recovery.reconcile_mirror(conn, self.journal_path)
+                    self.mirror_pending = False
+                except OSError:
+                    logger.exception("Journal repair deferred")
+            campaigns = recovery.campaign_ids(conn)
+            if not campaigns:
+                return
+        if (
+            force
+            or self.backup_pending
+            or campaigns != self._snapshot_campaigns
+            or recovery.snapshot_due(
+                self._snapshot_event,
+                self._snapshot_time,
+                event,
+                self.backup_every_n_saves,
+            )
+        ):
+            try:
+                self.create_hot_backup()
+            except Exception:
+                self.backup_pending = True
+                logger.exception("SQLite snapshot deferred")
+            else:
+                self._snapshot_event, self._snapshot_time = event, time.time()
+                self._snapshot_campaigns = campaigns
+                self.backup_pending = False
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(

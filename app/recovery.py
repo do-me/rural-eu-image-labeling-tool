@@ -8,6 +8,7 @@ import os
 import sqlite3
 import time
 import uuid
+from contextlib import closing
 from itertools import zip_longest
 from pathlib import Path
 
@@ -77,16 +78,22 @@ def event_watermark(conn):
     )
 
 
-def last_snapshot(directory: Path) -> tuple[int, float]:
+def campaign_ids(conn):
+    return {row[0] for row in conn.execute("SELECT id FROM campaigns")}
+
+
+def last_snapshot(directory: Path) -> tuple[int, float, set[str]]:
     for path in sorted(directory.glob("annotations_*.sqlite"), reverse=True):
         try:
-            with sqlite3.connect(
-                path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True
+            with closing(
+                sqlite3.connect(
+                    path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True
+                )
             ) as conn:
-                return event_watermark(conn), path.stat().st_mtime
+                return event_watermark(conn), path.stat().st_mtime, campaign_ids(conn)
         except (OSError, sqlite3.Error):
             logger.exception("Could not inspect snapshot %s", path)
-    return 0, 0.0
+    return 0, 0.0, set()
 
 
 def snapshot_due(last_event, last_time, now_event, interval):

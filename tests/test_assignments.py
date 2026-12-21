@@ -242,14 +242,14 @@ def test_stale_lease_auto_recycle_admin_release_and_zero_loss(app_client):
     coverage = get_campaign_coverage(client.app.state.db, cid)
     assert coverage["covered_images"] == 10
     assert coverage["coverage_pct"] == 100.0
-    assert coverage["reclaimable_stale_leases"] == 4
+    assert coverage["reclaimable_stale_leases"] == 0
 
-    # Admin explicit stale release reclaims Alice's leftover stale rows cleanly
+    # Allocation already reclaimed the stale rows, so administrative cleanup is idempotent.
     rel_stale = client.post(
         f"/api/admin/campaigns/{cid}/release-stale", headers=headers
     )
     assert rel_stale.status_code == 200, rel_stale.text
-    assert rel_stale.json()["released_count"] == 4
+    assert rel_stale.json()["released_count"] == 0
     assert rel_stale.json()["coverage"]["reclaimable_stale_leases"] == 0
 
     # Even after release, if Alice's stale tab still saves an annotation, zero data loss occurs
@@ -336,6 +336,14 @@ def test_irr_interleaving_soft_rescue_and_archive_guards(app_client):
         "images"
     ]
     assert set(irr_in_alice).issubset({im["image_id"] for im in bob_imgs})
+
+    _save_label(client, s_bob["session_id"], irr_in_alice[0])
+    rows = client.get("/api/admin/export/json", headers=headers).json()["annotations"]
+    assert {
+        r["labeler_key"]: r["allocation_kind"]
+        for r in rows
+        if r["public_id"] == irr_in_alice[0]
+    } == {"alice": "untouched", "bob": "irr_overlap"}
 
     # Dan asks for 6 images while Bob's 8 are fresh-leased -> gets 2 untouched + 4 shared_in_progress
     s_dan = client.post(

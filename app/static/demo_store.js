@@ -96,6 +96,7 @@ function createInitialStore(bundle) {
           stage0_viewpoint: ann.stage0_viewpoint,
           labels: ann.labels,
           dominant_code: ann.dominant_code,
+          dominant_tie: ann.dominant_tie,
           flagged_uncertain: ann.flagged_uncertain,
           unmapped_feature: ann.unmapped_feature,
           historic_or_archival_photo: ann.historic_or_archival_photo,

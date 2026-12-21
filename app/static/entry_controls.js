@@ -188,10 +188,13 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
   els.switchUserBtn.addEventListener("click", async () => {
     if (!(await hooks.confirmLeaveOrFlush())) return;
     try {
+      els.workspaceView.inert = true;
       await fetchJson("/api/sessions/logout", { method: "POST" });
     } catch (error) {
       window.alert(`Could not sign out. ${error.message}`);
       return;
+    } finally {
+      els.workspaceView.inert = false;
     }
     hooks.cancelAutoSave();
     state.pendingLookup = null;

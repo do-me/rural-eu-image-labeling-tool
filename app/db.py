@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import logging
-import os
 import sqlite3
 import threading
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import db_annotations, db_campaigns, db_sessions, recovery
+from app import db_annotations, db_campaigns, db_sessions, history, recovery
 from app.db_schema import (
     SCHEMA_SQL,
     CampaignInactiveError,
@@ -26,6 +24,7 @@ from app.db_schema import (
     row_to_annotation,
     utc_now_iso,
 )
+from app.github_sync import GithubSync
 
 logger = logging.getLogger(__name__)
 
@@ -59,16 +58,50 @@ class Database:
         self.backup_pending = False
         self.journal_path.parent.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
+        if (
+            self.db_path.is_symlink()
+            or not self.db_path.is_file()
+            or self.db_path.stat().st_size == 0
+        ):
+            raise history.HistoryError(
+                "Missing database. Restore storage or run scripts.initialize_storage for a new installation."
+            )
+        self.checked = {}
+        self.photos = {}
+        with self.read_conn() as conn:
+            history.preflight(conn, self.journal_path, self.backups_dir, self.checked)
+        self.quarantined = False
+        self.github = GithubSync()
         self._init_schema()
+        self.github.sync(self)
         self._snapshot_event, self._snapshot_time, self._snapshot_campaigns = (
             recovery.last_snapshot(self.backups_dir)
         )
+        self._snapshot_version = recovery.last_version(self.backups_dir)
+        with self.read_conn() as conn:
+            recovery.missing_photos(
+                conn, self.db_path.parent / "campaigns", self.photos
+            )
+        self.maintain()
+
+    def supervise(self):
+        if self.quarantined:
+            return
+        try:
+            self.github.sync(self)
+        except (history.HistoryError, OSError, sqlite3.Error):
+            logger.exception("Could not verify GitHub history")
         self.maintain()
 
     def maintain(self, force=False):
+        if self.quarantined:
+            return
         with self._write_lock:
             try:
                 self._maintain_locked(force)
+            except history.HistoryError:
+                self.quarantined = True
+                raise
             except (OSError, sqlite3.Error):
                 self.backup_pending = True
                 logger.exception("Could not check the ledger, will retry")
@@ -76,7 +109,12 @@ class Database:
     def _maintain_locked(self, force):
         with self.read_conn() as conn:
             event = recovery.event_watermark(conn)
-            if self.mirror_pending:
+            version = recovery.version(conn)
+            if self.mirror_pending or not recovery.mirror_matches(
+                conn, self.journal_path
+            ):
+                self.mirror_pending = True
+                history.check_journal(conn, self.journal_path)
                 try:
                     recovery.reconcile_mirror(conn, self.journal_path)
                     self.mirror_pending = False
@@ -89,6 +127,10 @@ class Database:
             force
             or self.backup_pending
             or campaigns != self._snapshot_campaigns
+            or (
+                version != self._snapshot_version
+                and time.time() - self._snapshot_time >= 3600
+            )
             or recovery.snapshot_due(
                 self._snapshot_event,
                 self._snapshot_time,
@@ -98,18 +140,26 @@ class Database:
         ):
             try:
                 self.create_hot_backup()
+            except history.HistoryError:
+                raise
             except Exception:
                 self.backup_pending = True
                 logger.exception("SQLite snapshot deferred")
             else:
                 self._snapshot_event, self._snapshot_time = event, time.time()
+                self._snapshot_version = version
                 self._snapshot_campaigns = campaigns
                 self.backup_pending = False
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(
-            self.db_path, timeout=30.0, isolation_level=None, check_same_thread=False
+            self.db_path.resolve().as_uri() + "?mode=rw",
+            uri=True,
+            timeout=30.0,
+            isolation_level=None,
+            check_same_thread=False,
         )
+        conn.create_function("labeler_writer_v2", 0, lambda: 1)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA busy_timeout = 30000")
         conn.execute("PRAGMA synchronous = FULL")
@@ -131,7 +181,11 @@ class Database:
             conn = self.connect()
             try:
                 conn.execute("BEGIN IMMEDIATE")
+                if self.quarantined:
+                    raise history.HistoryError("Resolve conflicting history offline")
                 yield conn
+                if conn.total_changes:
+                    conn.execute("UPDATE storage_generation SET version=version+1")
                 conn.execute("COMMIT")
             except Exception:
                 try:
@@ -152,44 +206,17 @@ class Database:
                 conn.execute("BEGIN IMMEDIATE")
                 migrate_schema(conn)
                 db_annotations.migrate_drafts(conn)
+                history.check_answers(conn)
                 conn.commit()
             finally:
                 conn.close()
 
     def create_hot_backup(self, target_path: Path | None = None) -> Path:
-        stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%f")
-        dest = target_path or (self.backups_dir / f"annotations_{stamp}.sqlite")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".sqlite.tmp")
-        with self._write_lock:
-            src: sqlite3.Connection | None = None
-            dst: sqlite3.Connection | None = None
-            try:
-                src = self.connect()
-                dst = sqlite3.connect(tmp)
-                src.backup(dst)
-                dst.commit()
-                dst.close()
-                dst = None
-                src.close()
-                src = None
-                with open(tmp, "rb") as fh:
-                    os.fsync(fh.fileno())
-                os.replace(tmp, dest)
-                fsync_dir(dest.parent)
-            except Exception:
-                tmp.unlink(missing_ok=True)
-                raise
-            finally:
-                if dst is not None:
-                    dst.close()
-                if src is not None:
-                    src.close()
-            if target_path is None:
-                backups = sorted(self.backups_dir.glob("annotations_*.sqlite"))
-                for old in backups[: max(0, len(backups) - self.max_backups)]:
-                    old.unlink(missing_ok=True)
-        return dest
+        with self._write_lock, self.read_conn() as conn:
+            history.preflight(conn, self.journal_path, self.backups_dir, self.checked)
+            return recovery.publish_snapshot(
+                conn, self.backups_dir, self.max_backups, target_path
+            )
 
     def count_events(self, campaign_id: str | None = None) -> int:
         where = "WHERE campaign_id = ?" if campaign_id else ""
@@ -212,6 +239,10 @@ class Database:
         lease_ttl_hours: int = 72,
         allow_overlap: bool = False,
     ) -> dict[str, Any]:
+        images_dir = self.db_path.parent / "campaigns" / campaign_id / "images"
+        if images_dir.is_dir():
+            for directory in (images_dir, images_dir.parent, images_dir.parent.parent):
+                fsync_dir(directory)
         created = db_campaigns.create_campaign(
             self,
             campaign_id,
@@ -301,7 +332,14 @@ class Database:
             }
             return answers, drafts
 
-    def save_annotation(
+    def save_annotation(self, *args, **kwargs):
+        with self._write_lock:
+            result = self._commit_annotation(*args, **kwargs)
+            if self.github.mode == "strict":
+                self.github.sync(self)
+            return result
+
+    def _commit_annotation(
         self,
         session_id: str,
         image_id: str,
@@ -329,17 +367,18 @@ class Database:
                         "This campaign is archived and no longer accepts labels."
                     )
                 img = conn.execute(
-                    "SELECT ci.id, ci.blind_id, ci.batch FROM campaign_images ci JOIN session_assignments sa "
+                    "SELECT ci.* FROM campaign_images ci JOIN session_assignments sa "
                     "ON sa.image_id=ci.id WHERE ci.public_id=? AND ci.campaign_id=? AND sa.session_id=?",
                     (image_id, sess["campaign_id"], session_id),
                 ).fetchone()
                 if img is None:
                     raise KeyError("Image does not belong to this session's campaign.")
+                recovery.verified_photo(self.db_path.parent / "campaigns", img)
                 duplicate = db_annotations.check_write(
                     conn, req_id, session_id, img["id"], cleaned, base_revision
                 )
                 if duplicate:
-                    return duplicate
+                    return {**duplicate, "request_id": req_id}
                 saved_dict, total_saved, event_id, journal_rec = (
                     db_annotations.write_annotation_records(
                         conn, sess, img, cleaned, req_id, base_revision
@@ -365,6 +404,7 @@ class Database:
                 self.maintain()
 
         return {
+            "request_id": req_id,
             "saved": saved_dict,
             "total_saved": total_saved,
             "event_id": event_id,

@@ -2,7 +2,7 @@
 
 import { setAutoSaveIndicator, showRecovery } from "./autosave.js";
 import {
-  clearLocalDraft,
+  restoreOperations,
   loadLocalDraft,
   populateFormFromSource,
   resetEmptyWorkspace,
@@ -171,6 +171,7 @@ function requestPhoto(ctx, item) {
     if (state.dirty && !state.conflicted && !state.clearedNotSaved) ctx.autoSave.schedule();
   }, () => {
     if (!current()) return;
+    if (state.dirty) showRecovery(ctx, "Photo unavailable. Retry the photo or download your edits before discarding.", false);
     els.retryPhoto.hidden = false;
     els.retryPhoto.onclick = () => requestPhoto(ctx, item);
     ctx.toast.show(`Photo unavailable. Retry or report ID ${item.blind_id} to your administrator.`, "err");
@@ -186,6 +187,9 @@ function renderViewerHeaderAndImage(ctx, item, saved) {
     els.savedBadge.className = "badge badge-accent";
     els.tutorialItemTitle.textContent = `${item.blind_id}: ${item.title}`;
     crossRefs.renderRichText(els.tutorialRationale, item.rationale || "", null);
+  } else if (saved?.verification_pending) {
+    els.savedBadge.textContent = "Local copy saved. GitHub verification pending.";
+    els.savedBadge.className = "badge badge-accent";
   } else if (saved?.status === "submitted") {
     const gateLabel = STAGE0_LABELS[saved.stage0_usability] || saved.stage0_usability;
     els.savedBadge.textContent = `Confirmed (${gateLabel})`;
@@ -218,7 +222,8 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   const { state, els } = ctx;
   ctx.autoSave.cancel();
   state.conflicted = false;
-  state.retryOperation = null;
+  state.operations = [];
+  state.storageBlocked = false;
   state.photoReady = false;
   state.localId = null;
   els.recoveryPanel.hidden = true;
@@ -245,14 +250,10 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   if (els.taxonomySearchBar) els.taxonomySearchBar.inert = false;
   if (els.resetBtn) els.resetBtn.disabled = isTutorial;
   const saved = isTutorial ? item.annotation : state.draftsByImageId[item.image_id] || state.savedByImageId[item.image_id];
-  let draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);
-  if (draft?.client_request_id && draft.client_request_id === saved?.client_request_id) {
-    clearLocalDraft(state.session.session_id, item.image_id, draft.client_request_id);
-    draft = null;
-  }
+  const draft = isTutorial ? null : loadLocalDraft(state.session.session_id, item.image_id);
   const useDraft = Boolean(draft);
-  state.localId = draft?.client_request_id || null;
-  if (draft && (draft.base_revision || 0) !== (saved?.revision || 0)) {
+  state.operations = restoreOperations(state, draft);
+  if (draft?.conflict || (draft && !state.operations.length && (draft.base_revision || 0) !== (saved?.revision || 0))) {
     showRecovery(ctx, "The server has a different revision. Download your edits before reloading.", true);
   }
 
@@ -295,9 +296,17 @@ function showSaveState(ctx, isTutorial, useDraft, saved) {
     setAutoSaveIndicator(els, "Read-only tutorial", "muted");
   } else if (state.conflicted) {
     setAutoSaveIndicator(els, "Conflicting edits", "err");
+  } else if (saved?.verification_pending && !useDraft) {
+    setAutoSaveIndicator(els, "GitHub verification pending", "err");
   } else if (useDraft) {
     setAutoSaveIndicator(els, "Restored draft", "err");
-    toast.show("Restored local edits. Click Confirm to finalize.", "info");
+    if (state.operations.some((op) => op.payload.status === "submitted")) {
+      els.savedBadge.textContent = "Confirmation pending";
+      els.savedBadge.className = "badge badge-muted";
+      setAutoSaveIndicator(els, "Checking pending confirmation", "saving");
+    } else {
+      toast.show("Restored local edits. Click Confirm to finalize.", "info");
+    }
   } else {
     const pillLabel =
       saved?.status === "submitted"
@@ -312,7 +321,7 @@ function showSaveState(ctx, isTutorial, useDraft, saved) {
 export async function confirmLeaveOrFlush(ctx) {
   const { state } = ctx;
   if (state.tutorialMode) return true;
-  if (state.clearedNotSaved) {
+  if (state.clearedNotSaved && !state.operations.length) {
     const cur = state.filtered[state.currentIndex];
     const hasSaved = Boolean(cur && state.savedByImageId[cur.image_id]);
     if (!hasSaved) {
@@ -331,7 +340,6 @@ export async function confirmLeaveOrFlush(ctx) {
   }
   if (state.dirty || state.saving) await ctx.autoSave.flush();
   if (!state.dirty) return true;
-  const leave = window.confirm("You have incomplete or unsaved edits on this image. Leave anyway?");
-  if (leave) ctx.autoSave.cancel();
-  return leave;
+  ctx.toast.show("Resolve the pending save or download and discard your changes before leaving.", "err");
+  return false;
 }

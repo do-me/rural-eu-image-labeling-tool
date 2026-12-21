@@ -1,6 +1,7 @@
 // Annotation workspace controller: state transitions, progressive subtype expansion, and auto-save
 
 import {
+  checkpoint,
   createAutoSaveManager,
   executeAnnotationSave,
   setAutoSaveIndicator,
@@ -59,7 +60,6 @@ function scrollActiveCardIntoView(state, code) {
 function handleFeatureToggle(ctx, code, checked, checkboxId) {
   const { state } = ctx;
   if (state.tutorialMode) return;
-  ctx.markDirty();
   if (checked) {
     if (state.selected.has("QA00") && code !== "QA00") state.selected.delete("QA00");
     const meta = state.labelIndex.get(code);
@@ -97,6 +97,7 @@ function handleFeatureToggle(ctx, code, checked, checkboxId) {
     }
     syncSingletonDominant(state);
   }
+  ctx.markDirty();
   refreshTaxonomyViews(ctx);
   if (checked && state.expandedCardCode === code) {
     scrollActiveCardIntoView(state, code);
@@ -179,7 +180,6 @@ function refreshTaxonomyViews(ctx) {
   renderSubtypeDrawer(state, els, {
     onSubtypeToggle: (_code, entry, slug, checked, isExclusive) => {
       if (state.tutorialMode) return;
-      ctx.markDirty();
       if (checked) {
         if (isExclusive || slug === "type_unclear") entry.subtypes.clear();
         else entry.subtypes.delete("type_unclear");
@@ -187,6 +187,7 @@ function refreshTaxonomyViews(ctx) {
       } else {
         entry.subtypes.delete(slug);
       }
+      ctx.markDirty();
       preserveFocus(() => refreshTaxonomyViews(ctx));
     },
     onCloseDrawer: (closedCode) => {
@@ -304,7 +305,6 @@ function rebuildQueue(ctx, targetImageId = null, initialTab = null) {
 function toggleQa00(ctx) {
   const { state } = ctx;
   if (state.tutorialMode) return;
-  ctx.markDirty();
   if (state.selected.has("QA00")) {
     state.selected.delete("QA00");
     state.dominantCode = "";
@@ -318,6 +318,7 @@ function toggleQa00(ctx) {
     state.dominantExplicit = true;
     state.dominantAutoAssigned = false;
   }
+  ctx.markDirty();
   refreshTaxonomyViews(ctx);
 }
 
@@ -337,7 +338,7 @@ function mountSummaryPanel(ctx) {
     onFlagChange: () => ctx.markDirty(),
     onNotesInput: () => ctx.markDirty(550),
     onNotesBlur: () => {
-      if (state.dirty && !state.tutorialMode) void ctx.autoSave.flush();
+      if (state.dirty && !state.tutorialMode && !state.storageBlocked) void ctx.autoSave.flush();
     },
     onToggleQa00: () => toggleQa00(ctx),
   });
@@ -360,6 +361,7 @@ export function createWorkspaceController(state, els, deps) {
       state.editSeq += 1;
       state.dirty = true;
       state.clearedNotSaved = false;
+      if (!checkpoint(ctx)) return;
       if (ctx.autoSave && !state.conflicted) ctx.autoSave.schedule(delayMs);
     },
     confirmLeaveOrFlush: () => confirmLeaveOrFlush(ctx),
@@ -371,7 +373,6 @@ export function createWorkspaceController(state, els, deps) {
     cancelAutoSave: () => ctx.autoSave.cancel(),
     confirmLeaveOrFlush: () => ctx.confirmLeaveOrFlush(),
     flushAutoSave: () => ctx.autoSave.flush(),
-    flushBeacon: () => ctx.autoSave.flushBeacon(),
     hideBanner: () => toast.hide(),
     jumpToClassCode: (code, expand) => jumpToClassCode(ctx, code, expand, refreshTaxonomyViews),
     markDirty: (delayMs) => ctx.markDirty(delayMs),

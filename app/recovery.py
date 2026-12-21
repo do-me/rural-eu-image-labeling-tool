@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -82,8 +83,30 @@ def campaign_ids(conn):
     return {row[0] for row in conn.execute("SELECT id FROM campaigns")}
 
 
+def version(conn):
+    if conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='storage_generation'"
+    ).fetchone():
+        return conn.execute("SELECT version FROM storage_generation").fetchone()[0]
+    return -1
+
+
+def last_version(directory):
+    from app.history import snapshots
+
+    paths = snapshots(directory)
+    if not paths:
+        return -1
+    with closing(
+        sqlite3.connect(paths[-1].resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as conn:
+        return version(conn)
+
+
 def last_snapshot(directory: Path) -> tuple[int, float, set[str]]:
-    for path in sorted(directory.glob("annotations_*.sqlite"), reverse=True):
+    from app.history import snapshots
+
+    for path in reversed(snapshots(directory)):
         try:
             with closing(
                 sqlite3.connect(
@@ -97,9 +120,67 @@ def last_snapshot(directory: Path) -> tuple[int, float, set[str]]:
 
 
 def snapshot_due(last_event, last_time, now_event, interval):
-    return now_event - last_event >= interval or time.time() - last_time >= 3600
+    return now_event > last_event and (
+        now_event - last_event >= interval or time.time() - last_time >= 3600
+    )
 
 
-def missing_photos(conn, root):
-    rows = conn.execute("SELECT campaign_id,stored_relpath FROM campaign_images")
-    return sum(not (root / cid / "images" / name).is_file() for cid, name in rows)
+def verified_photo(root, row):
+    target = (root / row["campaign_id"] / "images" / row["stored_relpath"]).resolve()
+    if not target.is_relative_to(root.resolve()):
+        raise OSError("Invalid photo path")
+    data = target.read_bytes()
+    if hashlib.sha256(data).hexdigest() != (row["media_sha256"] or row["sha256"]):
+        raise OSError("Photo checksum mismatch")
+    return data
+
+
+def missing_photos(conn, root, cache):
+    from app.history import signature
+
+    missing = 0
+    for row in conn.execute(
+        "SELECT campaign_id,stored_relpath,media_sha256,sha256 FROM campaign_images"
+    ):
+        try:
+            path = root / row["campaign_id"] / "images" / row["stored_relpath"]
+            key = (signature(path), row["media_sha256"] or row["sha256"])
+            if not key[0] or cache.get(path) != key:
+                verified_photo(root, row)
+                cache[path] = key
+        except OSError:
+            missing += 1
+    return missing
+
+
+def publish_snapshot(src, directory, limit, target):
+    from datetime import UTC, datetime
+
+    from app.history import check_answers, snapshots
+
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%f")
+    dest = target or directory / f"annotations_{stamp}.sqlite"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    try:
+        with closing(sqlite3.connect(tmp)) as dst:
+            src.backup(dst)
+            dst.row_factory = sqlite3.Row
+            check_answers(dst)
+            if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise OSError("Snapshot integrity check failed")
+        with tmp.open("rb") as file:
+            os.fsync(file.fileno())
+        os.replace(tmp, dest)
+        fsync_dir(dest.parent)
+    finally:
+        tmp.unlink(missing_ok=True)
+    if target is None:
+        previous = sorted(
+            (p for p in snapshots(directory) if p != dest),
+            key=lambda path: path.stat().st_mtime_ns,
+            reverse=True,
+        )
+        for old in previous[limit - 1 :]:
+            old.unlink()
+    return dest

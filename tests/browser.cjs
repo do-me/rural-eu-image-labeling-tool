@@ -127,7 +127,9 @@ async function confirmDuringAutosave(page) {
     response.url().endsWith("/api/annotations") && response.request().postDataJSON().stage0_usability === "PG_PORTRAIT_SELFIE");
   release();
   assert.equal((await latest).request().postDataJSON().status, "draft");
-  assert.deepEqual((await readState(page)).annotations, {});
+  const result = await readState(page);
+  assert.equal(Object.values(result.annotations)[0].stage0_usability, "PG_INDOOR");
+  assert.equal(Object.values(result.drafts)[0].stage0_usability, "PG_PORTRAIT_SELFIE");
 }
 
 async function navigateDuringSave(page) {
@@ -181,6 +183,7 @@ async function run() {
     return page;
   }
   try {
+    await require("./durability.cjs")({ entry, base, gate, submit, readState, delayFirstRequest });
     await verifyDraft(await entry("Draft"));
     await verifyDraft(await entry("Preview", base + "/preview/"));
     await retryTest(await entry("Blocked"), false);

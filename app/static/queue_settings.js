@@ -208,17 +208,19 @@ export function createQueueSettingsController(state, els, hooks) {
   }
 
   async function withBusy(fn) {
-    if (busy || !state.session) return;
+    if (busy || !state.session || els.workspaceView.inert) return;
     busy = true;
     statusReqSeq += 1;
     renderSettingsSnapshot(state, els, true);
     showModalStatus(els, "");
     try {
       if (!(await hooks.confirmLeaveOrFlush())) return;
+      els.workspaceView.inert = true;
       await fn();
     } catch (err) {
       showModalStatus(els, err.message, "err");
     } finally {
+      els.workspaceView.inert = false;
       busy = false;
       renderSettingsSnapshot(state, els, false);
     }

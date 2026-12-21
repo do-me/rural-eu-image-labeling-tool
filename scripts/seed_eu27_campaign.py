@@ -72,7 +72,10 @@ def _collect_image_records(manifest, images_src_dir, dest_images_dir, campaign_i
         if item.get("sha256") and item["sha256"] != digest:
             raise ValueError(f"Source digest mismatch: {fname}")
         stored_name = f"{seq:06d}.png"
-        (dest_images_dir / stored_name).write_bytes(content)
+        with (dest_images_dir / stored_name).open("xb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
         records.append(
             {
                 "id": f"{campaign_id}__{item['blind_id']}",

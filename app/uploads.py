@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
 import secrets
 import shutil
@@ -140,7 +141,10 @@ def _write_verified_image(ctx: UploadBatchState, orig_name: str, data: bytes) ->
     blind_id = secrets.token_hex(12)
     stored_name = f"{seq:05d}_{secrets.token_hex(4)}.png"
     tmp_path = ctx.images_dir / f".{stored_name}.tmp"
-    tmp_path.write_bytes(content)
+    with tmp_path.open("xb") as file:
+        file.write(content)
+        file.flush()
+        os.fsync(file.fileno())
     tmp_path.replace(ctx.images_dir / stored_name)
 
     ctx.records.append(

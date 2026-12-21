@@ -112,6 +112,8 @@ class Settings:
         )
 
         for directory in (data_dir, journal_dir, backups_dir, campaigns_dir, tmp_dir):
+            if directory.is_symlink():
+                raise RuntimeError("Symlinked storage directories are unsafe")
             directory.mkdir(parents=True, exist_ok=True)
 
         admin_token, generated = _resolve_admin_token(data_dir)

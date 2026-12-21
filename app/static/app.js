@@ -2,6 +2,7 @@
 
 import { collectDomElements, createAppState } from "./app_state.js";
 import { createCrossRefController } from "./crossrefs.js";
+import { findPendingImage } from "./drafts.js";
 import { createEntryController } from "./entry_controls.js";
 import { initAccessibleValidation } from "./form_validation.js";
 import { createInlinePhotoController } from "./photo_stage.js";
@@ -134,8 +135,8 @@ function hydrateTaxonomyState(data) {
   buildDynamicTabs(state, els, workspace.selectTab);
   renderStage0Tab(state, els, {
     onGateChange: () => {
-      workspace.markDirty();
       workspace.applyStage0Locking();
+      workspace.markDirty();
     },
     onViewpointChange: () => {
       workspace.markDirty();
@@ -173,10 +174,13 @@ async function loadTutorial(initialIdx = 1, initialTab = null) {
   }
   let data;
   try {
+    els.workspaceView.inert = true;
     data = await fetchJson("/api/tutorial");
   } catch (err) {
     toast.show(err.message || "Could not load tutorial.", "err");
     return;
+  } finally {
+    els.workspaceView.inert = false;
   }
 
   state.tutorialMode = true;
@@ -236,6 +240,7 @@ const entry = createEntryController(state, els, {
 async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore = null) {
   let data;
   try {
+    els.workspaceView.inert = true;
     data = await fetchJson(`/api/sessions/${encodeURIComponent(sessionId)}/workspace`);
   } catch (err) {
     if (err.status === 401 || err.status === 403 || err.status === 404) {
@@ -245,6 +250,8 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
     showEntryView();
     entry.showEntryError(err.status === 403 ? "This campaign was archived by an administrator." : err.message);
     return;
+  } finally {
+    els.workspaceView.inert = false;
   }
 
   state.tutorialMode = false;
@@ -267,8 +274,9 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
   const restoreFilter = urlRestore?.filter;
   els.statusFilter.value = ["all", "todo", "done"].includes(restoreFilter) ? restoreFilter : "all";
 
-  let targetId = null;
-  if (urlRestore?.img) {
+  let targetId = findPendingImage(sessionId, state.images);
+  if (targetId) els.statusFilter.value = "all";
+  if (!targetId && urlRestore?.img) {
     const match = state.images.find(
       (i) => i.blind_id === urlRestore.img || i.image_id === urlRestore.img
     );

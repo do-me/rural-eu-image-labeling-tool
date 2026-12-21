@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import shutil
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -16,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import STATIC_DIR, Settings, env_int
 from app.db import Database
+from app.history import HistoryError
 from app.routes_admin import build_admin_router
 from app.routes_labeler import build_labeler_router
 from app.security import LoginRateLimiter
@@ -29,19 +29,15 @@ CSP_HEADER = (
 )
 
 
-def _prune_stale_tmp_dirs(cfg: Settings) -> None:
-    if not cfg.tmp_dir.is_dir():
-        return
-    for child in cfg.tmp_dir.iterdir():
-        if child.is_dir():
-            shutil.rmtree(child, ignore_errors=True)
-        else:
-            child.unlink(missing_ok=True)
-
-
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
-    _prune_stale_tmp_dirs(cfg)
+    roots = [cfg.tmp_dir, cfg.campaigns_dir, cfg.backups_dir, cfg.journal_path.parent]
+    if any(p.is_symlink() or p.parent != cfg.data_dir for p in roots) or len(
+        set(roots)
+    ) != len(roots):
+        raise RuntimeError(
+            "Storage directories must be distinct direct children of the data root."
+        )
     db = Database(
         db_path=cfg.db_path,
         journal_path=cfg.journal_path,
@@ -60,7 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=60)
                 except TimeoutError:
-                    await asyncio.to_thread(db.maintain)
+                    await asyncio.to_thread(db.supervise)
 
         task = asyncio.create_task(supervise())
         try:
@@ -78,6 +74,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = cfg
     app.state.db = db
+
+    @app.exception_handler(HistoryError)
+    @app.exception_handler(OSError)
+    async def unavailable(request, exc):
+        logger.error("Storage failure", exc_info=exc)
+        return JSONResponse(
+            {"detail": "Storage unavailable. Retain edits and retry."}, status_code=503
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):

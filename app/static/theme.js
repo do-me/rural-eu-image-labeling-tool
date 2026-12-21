@@ -103,7 +103,8 @@ export async function fetchJson(url, options = {}) {
   if (DEMO_MODE && typeof url === "string" && url.startsWith("/api/")) {
     if (!demoModulePromise) demoModulePromise = import("./demo_backend.js");
     const mod = await demoModulePromise;
-    return mod.handleDemoRequest(url, options);
+    const request = () => mod.handleDemoRequest(url, options);
+    return navigator.locks ? navigator.locks.request("labeler-preview", request) : request();
   }
   const resp = await fetch(url, options);
   const contentType = resp.headers.get("content-type") || "";

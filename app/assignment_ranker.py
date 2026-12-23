@@ -14,11 +14,13 @@ def slot_digest(labeler_key: str, image_id: str) -> str:
 
 
 def compute_pair_overlap(state: dict[str, Any], labeler_key: str) -> Counter[str]:
-    """Count existing and active pairwise co-assignments between labeler_key and each peer."""
+    """Count existing and active pairwise IRR co-assignments (excluding universal anchors)."""
     done_raters = state["done_raters"]
     fresh_claims = state["fresh_claims"]
     counts: Counter[str] = Counter()
     for im in state["images"]:
+        if im["is_anchor"]:
+            continue
         iid = im["id"]
         participants = set(done_raters.get(iid, set())) | set(
             fresh_claims.get(iid, {}).keys()
@@ -74,7 +76,8 @@ def rank_candidates(
         if me_prev == 1:
             buckets["extra"].append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
         elif is_anchor and (done_n + fresh_other) < target:
-            buckets["anchors"].append((neg_prio, tie_hash, seq, iid))
+            select_hash = slot_digest(labeler_key, f"anchor_select:{iid}")
+            buckets["anchors"].append((neg_prio, select_hash, seq, iid))
         elif target >= 2 and (done_n + fresh_other) == 1:
             peers = raters | set(other_fresh_map.keys())
             peer = next(iter(peers), "")
@@ -111,7 +114,12 @@ def rank_candidates(
     return buckets
 
 
-def pick_pair_balanced_irr(candidates: list[tuple[Any, ...]], limit: int) -> list[str]:
+def pick_pair_balanced_irr(
+    candidates: list[tuple[Any, ...]],
+    limit: int,
+    *,
+    max_per_peer: int | None = None,
+) -> list[str]:
     """Greedily pick up to limit IRR items while balancing pairwise peer co-assignments."""
     if limit <= 0 or not candidates:
         return []
@@ -119,11 +127,18 @@ def pick_pair_balanced_irr(candidates: list[tuple[Any, ...]], limit: int) -> lis
     picked: list[str] = []
     added_per_peer: Counter[str] = Counter()
     while remaining and len(picked) < limit:
+        eligible = (
+            [i for i, r in enumerate(remaining) if added_per_peer[r[6]] < max_per_peer]
+            if max_per_peer is not None
+            else list(range(len(remaining)))
+        )
+        if not eligible:
+            break
         best_idx = min(
-            range(len(remaining)),
+            eligible,
             key=lambda i: (
-                remaining[i][0],
                 remaining[i][1] + added_per_peer[remaining[i][6]],
+                remaining[i][0],
                 remaining[i][2],
                 remaining[i][3],
                 remaining[i][4],
@@ -219,8 +234,17 @@ def select_prioritized_ids(
         irr_first_cap = (
             min(len(irr_ready), max(1, count // 5)) if has_untouched else len(irr_ready)
         )
+        # Cap grabs from a single peer during early waves so open IRR pairs fan out across all peers;
+        # relax automatically when untouched singles run low so zero IRR pairs are ever stranded!
+        peer_cap = (
+            2 if (has_untouched and len(buckets["untouched_single"]) >= 120) else None
+        )
         irr_used = add_ids(
-            pick_pair_balanced_irr(irr_ready, min(count - len(chosen), irr_first_cap)),
+            pick_pair_balanced_irr(
+                irr_ready,
+                min(count - len(chosen), irr_first_cap),
+                max_per_peer=peer_cap,
+            ),
             "irr_overlap",
         )
 

@@ -588,3 +588,53 @@ def test_peer_review_regressions_fresh_release_irr_self_and_scoped_admin(app_cli
     )
     assert rel_all.status_code == 200
     assert rel_all.json()["released_count"] == 3
+
+
+def test_anchor_slot_decorrelation_and_irr_only_pair_overlap() -> None:
+    from app.assignment_ranker import (
+        compute_pair_overlap,
+        rank_candidates,
+        select_prioritized_ids,
+        slot_digest,
+    )
+
+    # 1. Universal anchors must NOT distort pairwise IRR overlap counts
+    images = [
+        {
+            "id": f"anc_{i}",
+            "seq": i,
+            "is_anchor": 1,
+            "requires_double_annotation": 0,
+            "target_raters": 10,
+            "priority": 350.0,
+        }
+        for i in range(1, 21)
+    ] + [
+        {
+            "id": f"img_{i}",
+            "seq": 20 + i,
+            "is_anchor": 0,
+            "requires_double_annotation": 1 if i <= 20 else 0,
+            "target_raters": 2 if i <= 20 else 1,
+            "priority": 400.0,
+        }
+        for i in range(1, 81)
+    ]
+    state = {
+        "images": images,
+        "done_raters": {f"anc_{i}": {"alice", "bob"} for i in range(1, 21)},
+        "fresh_claims": {},
+        "stale_claims": {},
+    }
+    assert compute_pair_overlap(state, "alice")["bob"] == 0
+
+    # 2. Anchor selection hash must be decorrelated from slot_order hash (no Q1 clumping!)
+    buckets = rank_candidates(state, "carol", set())
+    chosen, _ = select_prioritized_ids(50, buckets)
+    chosen.sort(key=lambda iid: slot_digest("carol", iid))
+    anchor_positions = [
+        idx for idx, iid in enumerate(chosen, 1) if iid.startswith("anc_")
+    ]
+    assert len(anchor_positions) == 5
+    # With correlated hashes all 5 anchors sat in slots 1..15; decorrelated spans past slot 25
+    assert max(anchor_positions) > 25

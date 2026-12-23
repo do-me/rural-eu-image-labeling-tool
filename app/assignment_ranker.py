@@ -71,7 +71,7 @@ def rank_candidates(
         }
         fresh_other = len(other_fresh_map)
         stale_other = len(stale_claims.get(iid, set()) - {labeler_key})
-        tie_hash = slot_digest(labeler_key, iid)
+        irr_select_hash = slot_digest(labeler_key, f"irr_select:{iid}")
 
         if me_prev == 1:
             buckets["extra"].append((me_prev, done_n, fresh_other, neg_prio, seq, iid))
@@ -87,7 +87,7 @@ def rank_candidates(
                     pair_counts.get(peer, 0),
                     1 if stale_other > 0 else 0,
                     neg_prio,
-                    tie_hash,
+                    irr_select_hash,
                     seq,
                     peer,
                     iid,
@@ -237,7 +237,7 @@ def select_prioritized_ids(
         # Cap grabs from a single peer during early waves so open IRR pairs fan out across all peers;
         # relax automatically when untouched singles run low so zero IRR pairs are ever stranded!
         peer_cap = (
-            2 if (has_untouched and len(buckets["untouched_single"]) >= 120) else None
+            1 if (has_untouched and len(buckets["untouched_single"]) >= 120) else None
         )
         irr_used = add_ids(
             pick_pair_balanced_irr(

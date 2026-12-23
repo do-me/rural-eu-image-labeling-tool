@@ -638,3 +638,55 @@ def test_anchor_slot_decorrelation_and_irr_only_pair_overlap() -> None:
     assert len(anchor_positions) == 5
     # With correlated hashes all 5 anchors sat in slots 1..15; decorrelated spans past slot 25
     assert max(anchor_positions) > 25
+
+
+def test_irr_select_decorrelation_and_peer_cap_one() -> None:
+    from app.assignment_ranker import (
+        rank_candidates,
+        select_prioritized_ids,
+        slot_digest,
+    )
+
+    # 1. irr_ready selection hash must be decorrelated from slot_order hash
+    images = [
+        {
+            "id": f"irr_{i}",
+            "seq": i,
+            "is_anchor": 0,
+            "requires_double_annotation": 1,
+            "target_raters": 2,
+            "priority": 400.0,
+        }
+        for i in range(1, 31)
+    ] + [
+        {
+            "id": f"sgl_{i}",
+            "seq": 30 + i,
+            "is_anchor": 0,
+            "requires_double_annotation": 0,
+            "target_raters": 1,
+            "priority": 400.0,
+        }
+        for i in range(1, 201)
+    ]
+    # 6 distinct peers each own 5 open IRR items -> peer_cap=1 grabs at most 1 per peer (6 total)
+    peers = [f"peer_{p}" for p in range(6)]
+    done_raters = {f"irr_{i}": {peers[(i - 1) // 5]} for i in range(1, 31)}
+    state = {
+        "images": images,
+        "done_raters": done_raters,
+        "fresh_claims": {},
+        "stale_claims": {},
+    }
+    buckets = rank_candidates(state, "dave", set())
+    # Verify irr_ready sort key uses irr_select hash, not raw slot_digest(labeler, iid)
+    irr_rows = buckets["irr_ready"]
+    assert all(r[4] == slot_digest("dave", f"irr_select:{r[-1]}") for r in irr_rows)
+
+    chosen, kinds = select_prioritized_ids(50, buckets)
+    picked_irr = [iid for iid in chosen if kinds[iid] == "irr_overlap"]
+    # peer_cap=1 limits early-wave IRR grabs to at most 1 per peer -> 6 peers = 6 items
+    assert len(picked_irr) == 6
+    picked_peers = [next(iter(done_raters[iid])) for iid in picked_irr]
+    assert len(set(picked_peers)) == 6
+

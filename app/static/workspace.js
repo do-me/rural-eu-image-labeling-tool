@@ -181,8 +181,12 @@ function refreshTaxonomyViews(ctx) {
     onSubtypeToggle: (_code, entry, slug, checked, isExclusive) => {
       if (state.tutorialMode) return;
       if (checked) {
-        if (isExclusive || slug === "type_unclear") entry.subtypes.clear();
-        else entry.subtypes.delete("type_unclear");
+        if (isExclusive || slug === "type_unclear" || slug === "role_unclear") {
+          entry.subtypes.clear();
+        } else {
+          entry.subtypes.delete("type_unclear");
+          entry.subtypes.delete("role_unclear");
+        }
         entry.subtypes.add(slug);
       } else {
         entry.subtypes.delete(slug);

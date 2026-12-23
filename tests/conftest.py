@@ -12,9 +12,9 @@ def isolated_storage(monkeypatch):
     monkeypatch.setenv("LABELER_EXEMPLARS_DIR", "")
     original = Settings.from_env
 
-    def settings(data_dir_override=None):
-        cfg = original(data_dir_override)
-        if data_dir_override and not cfg.db_path.exists():
+    def settings(data_dir_override=None, *, read_only=False):
+        cfg = original(data_dir_override, read_only=read_only)
+        if data_dir_override and not read_only and not cfg.db_path.exists():
             initialize(cfg)
         return cfg
 

@@ -126,6 +126,9 @@ LABELER_DATA_DIR=/opt/rural-eu-image-labeling-tool/data
 LABELER_ADMIN_TOKEN=<paste-generated-admin-token>
 LABELER_SESSION_SECRET=<paste-generated-session-secret>
 LABELER_SECURE_COOKIES=1
+LABELER_REQUIRE_PARTICIPANT_ORIGIN=1
+LABELER_ALLOW_SELF_REGISTRATION=0
+LABELER_MAX_BATCH_ALLOCATION=250
 LABELER_TRUSTED_PROXIES=127.0.0.1,::1
 LABELER_BACKUP_EVERY_N_SAVES=25
 LABELER_MAX_BACKUPS=20
@@ -194,6 +197,8 @@ server {
     server_name labels.example.org;
 
     client_max_body_size 1100M;
+    proxy_read_timeout 1800s;
+    proxy_send_timeout 1800s;
 
     location / {
         proxy_pass http://127.0.0.1:8765;
@@ -258,6 +263,35 @@ mountpoint -q /private/backup-root &&
 The bundle includes a consistent SQLite snapshot, all referenced campaign photos, the active exemplars and SHA-256 checksums. Protect it like the live database, including password hashes. Store configuration, keys and private crosswalks separately. The downloadable SQLite snapshot alone cannot serve photographs.
 
 On a clean restore host, run `uv run --frozen python -m scripts.backup_campaigns --verify /path/to/bundle` **before** starting the service. Copy the verified bundle into an empty `LABELER_DATA_DIR`. Restore the environment and point the exemplars override at the restored exemplars or unset it. Start one worker, check health, resume an attempt, load photos and compare the exported watermark with `checksums.json`. SQLite rebuilds the journal. Keep any later journal separately for reconciliation. It cannot reconstruct missing assignments, accounts or assets.
+
+#### Off-hot-path sync to Nextcloud Storage Share (zero app slowdown)
+
+Never mount Nextcloud WebDAV directly as `LABELER_DATA_DIR`: SQLite WAL requires local NVMe locking and remote WebDAV latency stalls saves. Instead, keep the live app on local NVMe and mirror verified snapshots out-of-band on a low-priority `systemd` timer (`Nice=15`, `IOSchedulingClass=idle`) using `scripts/sync_nextcloud_backups.py` and `rclone`:
+
+1. Create a protected config path owned by the `--no-create-home` `labeler` service user and configure an `rclone` WebDAV remote (using a Nextcloud App Password):
+
+```bash
+sudo install -d -o labeler -g labeler -m 700 /etc/rural-labeler /var/backups/rural-labeler
+sudo -u labeler rclone --config /etc/rural-labeler/rclone.conf config
+sudo chmod 600 /etc/rural-labeler/rclone.conf
+```
+
+2. Set `RCLONE_CONFIG=/etc/rural-labeler/rclone.conf` and `LABELER_NEXTCLOUD_REMOTE=nextcloud:WORK/rural-labeler-backups` in `.env`.
+3. Install and enable the 15-minute timer (for large 2,000-image campaigns on a 2-vCPU VM, prefer seeding via `scripts/seed_eu27_campaign.py` over browser ZIP upload):
+
+```bash
+sudo cp /opt/rural-eu-image-labeling-tool/deploy/rural-labeler-nextcloud-sync.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rural-labeler-nextcloud-sync.timer
+```
+
+How it avoids slowing down the app or losing recovery points:
+- Runs `Settings.from_env(read_only=True)` and opens SQLite `?mode=ro` (filesystem `ReadWritePaths` lets SQLite coordinate WAL `-shm` locks with zero writes to DB pages).
+- Skips completely with zero I/O when `(event_watermark, storage_version, campaign_ids)` have not changed since the last sync, and tracks `storage_version` so password resets, sessions, and flag updates also sync.
+- Uses an exclusive non-blocking lock (`flock`) so overlapping runs never pile up, and reuses the latest verified local bundle during Nextcloud outages so repeated retries never evict older local recovery points.
+- Hardlinks unchanged `campaigns/` and `exemplars/` files locally; syncs `campaigns/` (`rclone copy --size-only`) and mutable `exemplars/` (`rclone copy`) once per media digest change, then verifies both with `rclone check --one-way --size-only`.
+- Uploads only `annotations.sqlite` + `checksums.json` into timestamped + watermarked remote folders (`snapshots/labeler-YYYYMMDDTHHMMSSZ-wmNNNNNNNNNNNN/`) using `--filter` rules and bounded `rclone` network timeouts, surviving fresh VM rebuilds without pruning post-restore snapshots.
+- To restore from Nextcloud, merge `<remote>/snapshots/<latest>/{annotations.sqlite,checksums.json}` with `<remote>/media/{campaigns,exemplars}` into one folder and run `uv run --frozen python -m scripts.backup_campaigns --verify /path/to/restored-bundle`.
 
 ## Docker
 

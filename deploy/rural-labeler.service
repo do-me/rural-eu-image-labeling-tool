@@ -9,6 +9,7 @@ User=labeler
 Group=labeler
 WorkingDirectory=/opt/rural-eu-image-labeling-tool
 EnvironmentFile=/opt/rural-eu-image-labeling-tool/.env
+Environment=TMPDIR=/opt/rural-eu-image-labeling-tool/data/.tmp
 ExecStart=/opt/rural-eu-image-labeling-tool/.venv/bin/python -m app.main
 Restart=always
 RestartSec=3

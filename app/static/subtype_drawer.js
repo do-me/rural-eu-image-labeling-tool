@@ -2,9 +2,11 @@
 
 import { resolveAssetUrl } from "./theme.js";
 
+const UNCLEAR_SLUGS = new Set(["type_unclear", "role_unclear"]);
+
 export function getSubtypeLabel(lbl, slug) {
   if (lbl?.subtype_labels?.[slug]) return lbl.subtype_labels[slug];
-  if (slug === "type_unclear") return "Unclear / cannot tell";
+  if (UNCLEAR_SLUGS.has(slug)) return "Unclear / cannot tell";
   return slug.replaceAll("_", " ");
 }
 
@@ -16,7 +18,7 @@ function buildSubtypeTile(lbl, subSlug, state, callbacks) {
   const subEx = (state.exemplars?._subtypes || {})[`${lbl.code}:${subSlug}`] || null;
 
   const tile = document.createElement("div");
-  tile.className = `subtype-card${subSlug === "type_unclear" ? " is-unclear-opt" : ""}`;
+  tile.className = `subtype-card${UNCLEAR_SLUGS.has(subSlug) ? " is-unclear-opt" : ""}`;
   tile.dataset.subtypeSlug = subSlug;
 
   if (subEx) {
@@ -44,7 +46,7 @@ function buildSubtypeTile(lbl, subSlug, state, callbacks) {
   row.className = "subtype-card-row";
   const inp = document.createElement("input");
   inp.type = "checkbox";
-  if (isExclusive || subSlug === "type_unclear") inp.className = "radio-style-toggle";
+  if (isExclusive || UNCLEAR_SLUGS.has(subSlug)) inp.className = "radio-style-toggle";
   inp.id = `drawer_sub_${lbl.code}_${subSlug}`;
   inp.dataset.code = lbl.code;
   inp.dataset.subtype = subSlug;

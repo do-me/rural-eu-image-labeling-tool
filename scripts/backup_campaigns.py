@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.config import Settings
 from app.history import check_answers
-from app.recovery import campaign_ids, event_watermark
+from app.recovery import campaign_ids, event_watermark, version
 from app.tutorial import resolve_exemplars_dir
 
 
@@ -84,6 +84,36 @@ def verify_backup(
                 raise ValueError(f"Missing or damaged campaign media {path}")
 
 
+def _copy_or_link_tree(
+    src_root: Path,
+    dst_root: Path,
+    previous: Path | None,
+    verified_inodes: dict[tuple[int, int, int, int], str] | None,
+) -> None:
+    dst_root.mkdir(parents=True, exist_ok=True)
+    prev_root = (previous / dst_root.name) if previous else None
+    for src in src_root.rglob("*"):
+        rel = src.relative_to(src_root)
+        target = dst_root / rel
+        if src.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        if not src.is_file():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        prev_file = (prev_root / rel) if prev_root else None
+        if (
+            prev_file is not None
+            and prev_file.is_file()
+            and not prev_file.is_symlink()
+            and _file_digest_cached(prev_file, verified_inodes)
+            == _file_digest_cached(src, verified_inodes)
+        ):
+            target.hardlink_to(prev_file)
+        else:
+            shutil.copyfile(src, target)
+
+
 def create_backup(
     cfg: Settings,
     directory: Path,
@@ -109,6 +139,7 @@ def create_backup(
     with open_snapshot(directory) as conn:
         campaigns = sorted(campaign_ids(conn))
         watermark = event_watermark(conn)
+        storage_ver = int(version(conn))
         for relative, digest in photos(conn):
             target = directory / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -120,7 +151,7 @@ def create_backup(
                 target.hardlink_to(previous / relative)
             else:
                 shutil.copyfile(cfg.data_dir / relative, target)
-    shutil.copytree(exemplars, directory / "exemplars")
+    _copy_or_link_tree(exemplars, directory / "exemplars", previous, verified_inodes)
     hashes = {
         str(p.relative_to(directory)): _file_digest_cached(p, verified_inodes)
         for p in directory.rglob("*")
@@ -129,6 +160,7 @@ def create_backup(
     manifest = {
         "campaign_ids": campaigns,
         "event_watermark": watermark,
+        "storage_version": storage_ver,
         "sha256": hashes,
     }
     (directory / "checksums.json").write_text(json.dumps(manifest, indent=2))

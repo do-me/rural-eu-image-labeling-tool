@@ -132,50 +132,63 @@ async def _parse_campaign_form(
         max_files=cfg.max_upload_files + 2,
         max_fields=cfg.max_upload_files + 10,
     )
-    raw_name = form.get("name")
-    clean_name = " ".join(str(raw_name or "").strip().split())
-    if not clean_name or len(clean_name) > 120:
-        raise HTTPException(
-            status_code=400, detail="Campaign name must be 1 to 120 characters."
-        )
-    description = str(form.get("description") or "").strip()[:600]
-    batch_size = _parse_int_field(
-        form.get("batch_size"), 50, "batch_size", 1, min(10_000, cfg.max_upload_files)
-    )
-    irr_count = _parse_int_field(
-        form.get("irr_count"), 0, "irr_count", 0, cfg.max_upload_files
-    )
-    lease_ttl_hours = _parse_int_field(
-        form.get("lease_ttl_hours"), 72, "lease_ttl_hours", 1, 720
-    )
-
-    files = [
-        item
-        for item in form.getlist("files")
-        if isinstance(item, (UploadFile, StarletteUploadFile))
-    ]
-    tax_item = form.get("taxonomy_file")
-    if isinstance(tax_item, (UploadFile, StarletteUploadFile)) and tax_item.filename:
-        raw_tax = await tax_item.read(2 * 1024 * 1024)
-        await tax_item.close()
-        try:
-            taxonomy = validate_taxonomy_structure(json.loads(raw_tax.decode("utf-8")))
-        except Exception as exc:
+    try:
+        raw_name = form.get("name")
+        clean_name = " ".join(str(raw_name or "").strip().split())
+        if not clean_name or len(clean_name) > 120:
             raise HTTPException(
-                status_code=400, detail=f"Invalid taxonomy JSON: {exc}"
-            ) from exc
-    else:
-        taxonomy = load_default_taxonomy()
-    return (
-        clean_name,
-        description,
-        batch_size,
-        irr_count,
-        lease_ttl_hours,
-        form.get("allow_overlap") == "true",
-        files,
-        taxonomy,
-    )
+                status_code=400, detail="Campaign name must be 1 to 120 characters."
+            )
+        description = str(form.get("description") or "").strip()[:600]
+        batch_size = _parse_int_field(
+            form.get("batch_size"),
+            50,
+            "batch_size",
+            1,
+            min(10_000, cfg.max_upload_files),
+        )
+        irr_count = _parse_int_field(
+            form.get("irr_count"), 0, "irr_count", 0, cfg.max_upload_files
+        )
+        lease_ttl_hours = _parse_int_field(
+            form.get("lease_ttl_hours"), 72, "lease_ttl_hours", 1, 720
+        )
+
+        files = [
+            item
+            for item in form.getlist("files")
+            if isinstance(item, (UploadFile, StarletteUploadFile))
+        ]
+        tax_item = form.get("taxonomy_file")
+        if (
+            isinstance(tax_item, (UploadFile, StarletteUploadFile))
+            and tax_item.filename
+        ):
+            raw_tax = await tax_item.read(2 * 1024 * 1024)
+            await tax_item.close()
+            try:
+                taxonomy = validate_taxonomy_structure(
+                    json.loads(raw_tax.decode("utf-8"))
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=400, detail=f"Invalid taxonomy JSON: {exc}"
+                ) from exc
+        else:
+            taxonomy = load_default_taxonomy()
+        return (
+            clean_name,
+            description,
+            batch_size,
+            irr_count,
+            lease_ttl_hours,
+            form.get("allow_overlap") == "true",
+            files,
+            taxonomy,
+        )
+    except Exception:
+        await form.close()
+        raise
 
 
 def _register_campaign_routes(

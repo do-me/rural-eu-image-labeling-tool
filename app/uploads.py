@@ -106,7 +106,7 @@ def normalize_photo(raw_bytes: bytes) -> tuple[bytes, int, int]:
             with _display_pixels(source) as pixels:
                 pixels.info.clear()
                 out = io.BytesIO()
-                pixels.save(out, format="PNG", compress_level=6)
+                pixels.save(out, format="PNG", compress_level=1)
                 return out.getvalue(), pixels.width, pixels.height
     except ValueError:
         raise
@@ -189,7 +189,11 @@ def _ingest_zip_file(
                 if "__MACOSX/" in norm or Path(norm).name.startswith("."):
                     continue
                 leaf_lower = Path(norm).name.lower()
-                if leaf_lower in ("manifest.csv", "manifest.json"):
+                if leaf_lower in (
+                    "manifest.csv",
+                    "manifest.json",
+                    "blind_annotation_manifest.json",
+                ):
                     if info.file_size > 16 * 1024 * 1024:
                         raise ValueError("ZIP manifest exceeds 16 MB limit.")
                     with zf.open(info, "r") as zfh:

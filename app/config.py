@@ -110,7 +110,9 @@ class Settings:
     require_participant_origin: bool = False
 
     @classmethod
-    def from_env(cls, data_dir_override: Path | None = None) -> Settings:
+    def from_env(
+        cls, data_dir_override: Path | None = None, *, read_only: bool = False
+    ) -> Settings:
         load_dotenv_if_present()
         raw_env_dir = os.environ.get("LABELER_DATA_DIR", "").strip()
         raw_dir = data_dir_override or Path(raw_env_dir or str(REPO_ROOT / "data"))
@@ -129,9 +131,20 @@ class Settings:
         for directory in (data_dir, journal_dir, backups_dir, campaigns_dir, tmp_dir):
             if directory.is_symlink():
                 raise RuntimeError("Symlinked storage directories are unsafe")
-            directory.mkdir(parents=True, exist_ok=True)
+            if not read_only:
+                directory.mkdir(parents=True, exist_ok=True)
 
-        admin_token, generated = _resolve_admin_token(data_dir)
+        if read_only:
+            env_token = os.environ.get("LABELER_ADMIN_TOKEN", "").strip()
+            token_file = data_dir / ".admin_token"
+            admin_token = env_token or (
+                token_file.read_text(encoding="utf-8").strip()
+                if token_file.is_file()
+                else ""
+            )
+            generated = False
+        else:
+            admin_token, generated = _resolve_admin_token(data_dir)
         raw_secret = os.environ.get("LABELER_SESSION_SECRET", "").strip()
         session_secret = (
             raw_secret.encode("utf-8")

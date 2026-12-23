@@ -1,0 +1,23 @@
+[Unit]
+Description=Off-hot-path verified Nextcloud backup sync for Rural EU Image Labeling Tool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=labeler
+Group=labeler
+WorkingDirectory=/opt/rural-eu-image-labeling-tool
+Environment=RCLONE_CONFIG=/etc/rural-labeler/rclone.conf
+Environment=XDG_CACHE_HOME=/tmp/rclone-cache
+EnvironmentFile=/opt/rural-eu-image-labeling-tool/.env
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+# data/ must be writable at the filesystem layer so SQLite WAL ?mode=ro can open/coordinate -shm
+ReadWritePaths=/opt/rural-eu-image-labeling-tool/data /var/backups/rural-labeler
+# Set LABELER_NEXTCLOUD_REMOTE in .env, e.g. nextcloud:WORK/rural-labeler-backups
+ExecStart=/opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.sync_nextcloud_backups /var/backups/rural-labeler --remote ${LABELER_NEXTCLOUD_REMOTE} --local-retain 24 --remote-retain 96 --bwlimit 10M

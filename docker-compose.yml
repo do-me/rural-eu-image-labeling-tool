@@ -5,17 +5,14 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8765:8765"
+    env_file:
+      - path: .env
+        required: false
     environment:
-      LABELER_GITHUB_MODE: "${LABELER_GITHUB_MODE:-}"
-      LABELER_GITHUB_REPO: "${LABELER_GITHUB_REPO:-}"
-      LABELER_GITHUB_REPO_ID: "${LABELER_GITHUB_REPO_ID:-}"
-      LABELER_GITHUB_TOKEN: "${LABELER_GITHUB_TOKEN:-}"
       LABELER_HOST: "0.0.0.0"
       LABELER_PORT: "8765"
       LABELER_DATA_DIR: "/data"
       LABELER_ADMIN_TOKEN: "${LABELER_ADMIN_TOKEN:?Set LABELER_ADMIN_TOKEN in .env}"
-      LABELER_SECURE_COOKIES: "${LABELER_SECURE_COOKIES:-0}"
-      LABELER_TRUSTED_PROXIES: "${LABELER_TRUSTED_PROXIES:-}"
     volumes:
       - labeler_data:/data
     healthcheck:

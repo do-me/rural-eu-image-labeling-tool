@@ -87,4 +87,6 @@ if __name__ == "__main__":
     parser.add_argument("--campaign", action="append", required=True)
     parser.add_argument("--retain", type=int, default=24)
     args = parser.parse_args()
-    print(rotate(Settings.from_env(), args.root, args.campaign, args.retain))
+    print(
+        rotate(Settings.from_env(read_only=True), args.root, args.campaign, args.retain)
+    )

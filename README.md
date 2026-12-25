@@ -145,13 +145,10 @@ sudo chown -R labeler:labeler /opt/rural-eu-image-labeling-tool
 
 ### 3. Transfer the blind image package (exclude any private crosswalk)
 
-> **Important:** Never copy private crosswalk files mapping blind IDs back to coordinates, country, or uploader metadata onto the labeling server so annotation stays strictly blind.
+> **Important:** Never copy private crosswalk files (`PRIVATE_chunk1_2020_master_manifest.parquet`, `PRIVATE_key_crosswalk.csv`) onto the labeling server so annotation stays strictly blind.
 
 ```bash
-rsync -avz --progress \
-  --exclude 'PRIVATE_key_crosswalk.csv' \
-  /path/to/benchmark_annotation_pkg/ \
-  user@your-server:/tmp/benchmark_annotation_pkg/
+scp /path/to/ruralsense_chunk1_2020_v324.zip user@your-server:/tmp/ruralsense_chunk1_2020_v324.zip
 ```
 
 ### 4. Seed the campaign into SQLite
@@ -161,14 +158,14 @@ For an empty installation only, run `sudo -u labeler .venv/bin/python -m scripts
 ```bash
 sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   /opt/rural-eu-image-labeling-tool/scripts/seed_eu27_campaign.py \
-  --pkg-dir /tmp/benchmark_annotation_pkg \
-  --expected-count 2000 \
-  --campaign-id eu27-rural-v324 \
-  --campaign-name "EU-27 Rural Benchmark v3.2.4" \
-  --description "Stratified 2,000-image EU-27 blind rural benchmark"
+  --pkg-zip /tmp/ruralsense_chunk1_2020_v324.zip \
+  --expected-count 2020 \
+  --campaign-id ruralsense-chunk1-v324 \
+  --campaign-name "RuralSense Europe Chunk 1 (v3.2.4)" \
+  --description "Stratified Continental Europe Chunk-1 blind benchmark (2,000 EVAL_LOCKED + 20 anchors)"
 ```
 
-Run the importer with the application stopped. Keep the package until you verify the expected image count and test the backup. Missing, damaged or duplicate entries abort the import. Re-running verifies an existing campaign against the supplied manifest and file hashes.
+`seed_eu27_campaign.py` supports both `--pkg-zip` (flat `manifest.csv` / `manifest.json` + images) and `--pkg-dir` (extracted directory or legacy `images_blind/` + `blind_annotation_manifest.json`). Run the importer with the application stopped. Keep the package until you verify the expected image count and test the backup. Missing, damaged, or duplicate entries abort the import. Re-running verifies an existing campaign against the supplied manifest, flags, and file hashes. For smaller interactive imports, you can alternatively upload a `.zip` through `/admin`.
 
 ### 5. Enable `systemd` and put Caddy or Nginx in front for TLS
 
@@ -270,9 +267,10 @@ On a clean restore host, run `uv run --frozen python -m scripts.backup_campaigns
 
 Never mount Nextcloud WebDAV directly as `LABELER_DATA_DIR`: SQLite WAL requires local NVMe locking and remote WebDAV latency stalls saves. Instead, keep the live app on local NVMe and mirror verified snapshots out-of-band on a low-priority `systemd` timer (`Nice=15`, `IOSchedulingClass=idle`) using `scripts/sync_nextcloud_backups.py` and `rclone`:
 
-1. Create a protected config path owned by the `--no-create-home` `labeler` service user and configure an `rclone` WebDAV remote (using a Nextcloud App Password):
+1. Install `rclone`, create a protected config path owned by the `--no-create-home` `labeler` service user, and configure a WebDAV remote (using a Nextcloud App Password):
 
 ```bash
+sudo apt-get update && sudo apt-get install -y rclone
 sudo install -d -o labeler -g labeler -m 700 /etc/rural-labeler /var/backups/rural-labeler
 sudo -u labeler rclone --config /etc/rural-labeler/rclone.conf config
 sudo chmod 600 /etc/rural-labeler/rclone.conf

@@ -175,7 +175,7 @@ def main():
     if args.verify:
         verify_backup(args.directory)
     else:
-        create_backup(Settings.from_env(), args.directory)
+        create_backup(Settings.from_env(read_only=True), args.directory)
     print(f"Verified backup at {args.directory}")
 
 

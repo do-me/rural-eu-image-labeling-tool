@@ -689,4 +689,3 @@ def test_irr_select_decorrelation_and_peer_cap_one() -> None:
     assert len(picked_irr) == 6
     picked_peers = [next(iter(done_raters[iid])) for iid in picked_irr]
     assert len(set(picked_peers)) == 6
-

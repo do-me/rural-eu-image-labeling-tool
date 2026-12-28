@@ -106,3 +106,59 @@ def apply_zip_manifest(
             req_dbl = bool(rec.get("requires_double_annotation")) or raw_target >= 2
             rec["requires_double_annotation"] = req_dbl
             rec["target_raters"] = max(2 if req_dbl else 1, raw_target)
+
+
+def _default_seed_spec(
+    fname: str, base: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    spec = {
+        "blind_id": Path(fname).stem,
+        "batch": 1,
+        "requires_double_annotation": False,
+        "is_anchor": False,
+        "priority": 0.0,
+        "license_info": "",
+        **(base or {}),
+        "filename": fname,
+    }
+    spec.setdefault("target_raters", 2 if spec["requires_double_annotation"] else 1)
+    return spec
+
+
+def manifest_rows_from_csv_bytes(
+    data: bytes, sanitize_filename
+) -> list[dict[str, Any]]:
+    parsed = parse_zip_manifest_bytes("manifest.csv", data, sanitize_filename)
+    ordered_rows: list[dict[str, Any]] = []
+    seen_files: set[str] = set()
+    for raw_row in csv.DictReader(io.StringIO(data.decode("utf-8-sig"))):
+        raw_fn = str(
+            raw_row.get("filename") or raw_row.get("original_filename") or ""
+        ).strip()
+        if not raw_fn:
+            continue
+        fname = Path(raw_fn).name
+        if fname in seen_files:
+            raise ValueError(f"Duplicate manifest filename: {fname}")
+        seen_files.add(fname)
+        base = parsed.get(fname) or parsed.get(sanitize_filename(raw_fn))
+        ordered_rows.append(_default_seed_spec(fname, base))
+    return ordered_rows
+
+
+def manifest_rows_from_filenames(
+    raw_paths: list[str], allowed_extensions: frozenset[str]
+) -> list[dict[str, Any]]:
+    by_name: dict[str, str] = {}
+    for raw in raw_paths:
+        if any(p == "__MACOSX" or p.startswith(".") for p in Path(raw).parts):
+            continue
+        fname = Path(raw).name
+        if Path(fname).suffix.lower() not in allowed_extensions:
+            continue
+        if fname in by_name:
+            raise ValueError(f"Duplicate image filename in package: {fname}")
+        by_name[fname] = raw
+    if not by_name:
+        raise ValueError("No supported image files found in package.")
+    return [_default_seed_spec(fname) for fname in sorted(by_name)]

@@ -12,6 +12,7 @@ from PIL import Image
 
 from app.config import Settings
 from app.db import Database
+from app.db_leases import get_session_queue_images
 from scripts import seed_eu27_campaign
 
 
@@ -141,3 +142,59 @@ def test_seed_from_flat_manifest_csv_zip_and_reverify(
         )
     with pytest.raises(ValueError, match="Existing campaign differs"):
         seed_eu27_campaign.main(argv)
+
+
+def test_seed_flat_no_manifest_zip_with_overlap_for_multirater_calibration(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data_dir = tmp_path / "data"
+    pkg_zip = tmp_path / "cal_sprint.zip"
+    with zipfile.ZipFile(pkg_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.writestr("__MACOSX/._CAL_001.jpg", b"ignored")
+        zf.writestr("CAL_002.jpg", _jpeg_bytes((20, 100, 140)))
+        zf.writestr("CAL_001.jpg", _jpeg_bytes((140, 80, 30)))
+        zf.writestr("CAL_003.jpg", _jpeg_bytes((50, 150, 50)))
+
+    base_argv = [
+        "--pkg-zip",
+        str(pkg_zip),
+        "--data-dir",
+        str(data_dir),
+        "--expected-count",
+        "3",
+        "--campaign-id",
+        "cal-sprint-v324",
+        "--campaign-name",
+        "Calibration Sprint",
+    ]
+    # Fail closed by default without a manifest
+    with pytest.raises(ValueError, match="No manifest.csv"):
+        seed_eu27_campaign.main(base_argv)
+
+    cal_argv = [*base_argv, "--allow-no-manifest", "--allow-overlap"]
+    seed_eu27_campaign.main(cal_argv)
+    assert "Seeded campaign 'cal-sprint-v324' with 3 images" in capsys.readouterr().out
+
+    # Re-running with matching flags verifies cleanly; omitting --allow-overlap fails
+    seed_eu27_campaign.main(cal_argv)
+    assert "Verified existing campaign with 3 images." in capsys.readouterr().out
+    with pytest.raises(ValueError, match="overlap mode"):
+        seed_eu27_campaign.main([*base_argv, "--allow-no-manifest"])
+
+    # Verify 3+ independent raters all receive all 3 images cleanly
+    settings = Settings.from_env(data_dir)
+    db = Database(
+        db_path=settings.db_path,
+        journal_path=settings.journal_path,
+        backups_dir=settings.backups_dir,
+    )
+    camp = db.get_campaign("cal-sprint-v324")
+    assert camp is not None and camp["allow_overlap"] is True
+    for idx in range(1, 4):
+        sess = db.start_or_resume_session(
+            "cal-sprint-v324", f"Rater {idx}", "fresh", requested_count=3
+        )
+        assert sess["assigned_count"] == 3
+        q = get_session_queue_images(db, sess["session_id"])
+        assert len(q) == 3
+        assert {item["blind_id"] for item in q} == {"CAL_001", "CAL_002", "CAL_003"}

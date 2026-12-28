@@ -205,6 +205,7 @@ def get_campaign(db: Database, campaign_id: str) -> dict[str, Any] | None:
         "is_active": bool(row["is_active"]),
         "default_batch_size": int(row["default_batch_size"]),
         "lease_ttl_hours": int(row["lease_ttl_hours"]),
+        "allow_overlap": bool(row["allow_overlap"]),
         "created_at": row["created_at"],
     }
 

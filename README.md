@@ -67,7 +67,12 @@ Before upgrading, have raters finish saves, close old tabs, stop the service and
 Existing names are locked until assigned a password. With the service stopped, use the same OS user and environment as the application. This command can also preassign a name or reset a password. It prompts twice, invalidates the previous grant and snapshots the database.
 
 ```bash
+# Local development
 uv run --frozen python -m scripts.set_labeler_password "Anna K."
+
+# Bare-metal systemd deployment (with rural-labeler.service stopped)
+cd /opt/rural-eu-image-labeling-tool
+sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.set_labeler_password "Anna K."
 ```
 
 ### Interpretation and API changes
@@ -102,13 +107,14 @@ Follow these steps to deploy a blind annotation campaign (for example, the certi
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin labeler
 
 sudo mkdir -p /opt/rural-eu-image-labeling-tool
 sudo chown "$USER:$USER" /opt/rural-eu-image-labeling-tool
 git clone https://github.com/do-me/rural-eu-image-labeling-tool.git /opt/rural-eu-image-labeling-tool
 cd /opt/rural-eu-image-labeling-tool
-uv sync --frozen
+uv sync --frozen --python /usr/bin/python3
 mkdir -p data
 ```
 
@@ -151,11 +157,12 @@ sudo chown -R labeler:labeler /opt/rural-eu-image-labeling-tool
 scp /path/to/ruralsense_chunk1_2020_v324.zip user@your-server:/tmp/ruralsense_chunk1_2020_v324.zip
 ```
 
-### 4. Seed the campaign into SQLite
+### 4. Seed the campaign into SQLite and create labeler accounts
 
-For an empty installation only, run `sudo -u labeler .venv/bin/python -m scripts.initialize_storage` from the repository root before seeding.
+For an empty installation only, run `sudo -u labeler .venv/bin/python -m scripts.initialize_storage` from `/opt/rural-eu-image-labeling-tool` before seeding.
 
 ```bash
+cd /opt/rural-eu-image-labeling-tool
 sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   /opt/rural-eu-image-labeling-tool/scripts/seed_eu27_campaign.py \
   --pkg-zip /tmp/ruralsense_chunk1_2020_v324.zip \
@@ -165,7 +172,14 @@ sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python \
   --description "Stratified Continental Europe Chunk-1 blind benchmark (2,000 EVAL_LOCKED + 20 anchors)"
 ```
 
-`seed_eu27_campaign.py` supports both `--pkg-zip` (flat `manifest.csv` / `manifest.json` + images) and `--pkg-dir` (extracted directory or legacy `images_blind/` + `blind_annotation_manifest.json`). Run the importer with the application stopped. Keep the package until you verify the expected image count and test the backup. Missing, damaged, or duplicate entries abort the import. Re-running verifies an existing campaign against the supplied manifest, flags, and file hashes. For smaller interactive imports, you can alternatively upload a `.zip` through `/admin`.
+`seed_eu27_campaign.py` supports both `--pkg-zip` (flat `manifest.csv` / `manifest.json` + images) and `--pkg-dir` (extracted directory or legacy `images_blind/` + `blind_annotation_manifest.json`). For flat manifest-less multi-rater calibration ZIPs (such as `calibration_sprint_100_v324.zip` with 3+ raters labeling every image), pass `--allow-no-manifest --allow-overlap` (or upload the `.zip` via `/admin` with **Allow extra overlap** checked). Run the importer with the application stopped. Keep the package until you verify the expected image count and test the backup. Missing, damaged, or duplicate entries abort the import. Re-running verifies an existing campaign against the supplied manifest, overlap mode, flags, and file hashes.
+
+Because Step 2 sets `LABELER_ALLOW_SELF_REGISTRATION=0`, pre-create each labeler account before starting the service (repeat for each rater; for later additions or password resets, stop `rural-labeler.service` first — or set `LABELER_ALLOW_SELF_REGISTRATION=1` with `LABELER_INVITE_CODE` to allow shared-code self-registration):
+
+```bash
+cd /opt/rural-eu-image-labeling-tool
+sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.set_labeler_password "Anna K."
+```
 
 ### 5. Enable `systemd` and put Caddy or Nginx in front for TLS
 
@@ -248,20 +262,20 @@ After a host loss, preserve a clone of the archive and restore the latest full b
 Run from the repository root with the service environment. Mount a dedicated, private backup directory outside the data tree, preferably on another host. Confirm the mount before each scheduled run. The job verifies the files at the destination, compares prior histories and all expected campaign IDs, reuses unchanged photographs via hard links and keeps 24 verified bundles by default. Schedule one job at a time at least hourly and after imports and credential changes. Repeat `--campaign` for every campaign including archived ones. Alert on any failure, an unexpected printed watermark, low space or stale last success. Keep separate immutable copies against administrative mistakes or shared storage failure. Never edit linked files in place.
 
 ```bash
-mountpoint -q /private/backup-root &&
-  uv run --frozen python -m scripts.rotate_backups /private/backup-root --campaign eu27-rural-v324 --retain 24
+cd /opt/rural-eu-image-labeling-tool && mountpoint -q /private/backup-root &&
+  sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.rotate_backups /private/backup-root --campaign ruralsense-chunk1-v324 --retain 24
 ```
 
 For Compose run the job against the service volume. Give UID 10001 access to the backup mount. A host CLI using a different data directory can back up the wrong study.
 
 ```bash
 mountpoint -q /private/backup-root &&
-  docker compose run --rm -v /private/backup-root:/backup labeler python -m scripts.rotate_backups /backup --campaign eu27-rural-v324
+  docker compose run --rm -v /private/backup-root:/backup labeler python -m scripts.rotate_backups /backup --campaign ruralsense-chunk1-v324
 ```
 
 The bundle includes a consistent SQLite snapshot, all referenced campaign photos, the active exemplars and SHA-256 checksums. Protect it like the live database, including password hashes. Store configuration, keys and private crosswalks separately. The downloadable SQLite snapshot alone cannot serve photographs.
 
-On a clean restore host, run `uv run --frozen python -m scripts.backup_campaigns --verify /path/to/bundle` **before** starting the service. Copy the verified bundle into an empty `LABELER_DATA_DIR`. Restore the environment and point the exemplars override at the restored exemplars or unset it. Start one worker, check health, resume an attempt, load photos and compare the exported watermark with `checksums.json`. SQLite rebuilds the journal. Keep any later journal separately for reconciliation. It cannot reconstruct missing assignments, accounts or assets.
+On a clean restore host, run `sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.backup_campaigns --verify /path/to/bundle` from `/opt/rural-eu-image-labeling-tool` **before** starting the service. Copy the verified bundle into an empty `LABELER_DATA_DIR`. Restore the environment and point the exemplars override at the restored exemplars or unset it. Start one worker, check health, resume an attempt, load photos and compare the exported watermark with `checksums.json`. SQLite rebuilds the journal. Keep any later journal separately for reconciliation. It cannot reconstruct missing assignments, accounts or assets.
 
 #### Off-hot-path sync to Nextcloud Storage Share (zero app slowdown)
 
@@ -291,7 +305,7 @@ How it avoids slowing down the app or losing recovery points:
 - Uses an exclusive non-blocking lock (`flock`) so overlapping runs never pile up, and reuses the latest verified local bundle during Nextcloud outages so repeated retries never evict older local recovery points.
 - Hardlinks unchanged `campaigns/` and `exemplars/` files locally; syncs `campaigns/` (`rclone copy --size-only`) and mutable `exemplars/` (`rclone copy`) once per media digest change, then verifies both with `rclone check --one-way --size-only`.
 - Uploads only `annotations.sqlite` + `checksums.json` into timestamped + watermarked remote folders (`snapshots/labeler-YYYYMMDDTHHMMSSZ-wmNNNNNNNNNNNN/`) using `--filter` rules and bounded `rclone` network timeouts, surviving fresh VM rebuilds without pruning post-restore snapshots.
-- To restore from Nextcloud, merge `<remote>/snapshots/<latest>/{annotations.sqlite,checksums.json}` with `<remote>/media/{campaigns,exemplars}` into one folder and run `uv run --frozen python -m scripts.backup_campaigns --verify /path/to/restored-bundle`.
+- To restore from Nextcloud, merge `<remote>/snapshots/<latest>/{annotations.sqlite,checksums.json}` with `<remote>/media/{campaigns,exemplars}` into one folder and run `sudo -u labeler /opt/rural-eu-image-labeling-tool/.venv/bin/python -m scripts.backup_campaigns --verify /path/to/restored-bundle` from `/opt/rural-eu-image-labeling-tool`.
 
 ## Docker
 

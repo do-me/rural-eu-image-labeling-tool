@@ -223,6 +223,12 @@ export function createEntryController(state, els, hooks) {
         els.entryCampaignSelect.appendChild(opt);
       }
       els.campaignPickerGroup.hidden = state.campaigns.length <= 1;
+      if (els.passwordHint) {
+        els.passwordHint.textContent =
+          data.allow_self_registration === false
+            ? "Enter the name and password provided by your administrator."
+            : "Use at least 4 characters. New here? Choose a unique name and a password to use each time you return.";
+      }
       if (els.inviteCodeGroup) els.inviteCodeGroup.hidden = !data.invite_code_required;
       els.entrySubmitBtn.disabled = state.campaigns.length === 0;
       syncEntryQuotaControls(state, els);

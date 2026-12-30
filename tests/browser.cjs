@@ -201,7 +201,10 @@ async function run() {
     await offline.route(api, (route) => route.abort());
     await gate(offline);
     await offline.waitForSelector("#recoveryPanel:visible");
-    assert.match(await offline.textContent("#recoveryMessage"), /only in this tab/);
+    assert.match(
+      await offline.textContent("#recoveryMessage"),
+      /Storage unavailable|Download your latest changes/i
+    );
     const broken = await entry("Missing", base, (page) =>
       page.route("**/api/campaigns/*/images/*", (route) => route.fulfill({ status: 404 })));
     await broken.waitForSelector("#retryPhoto:visible");

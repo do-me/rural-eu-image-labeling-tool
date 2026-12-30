@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from app.config import Settings
 from app.db import Database
 from app.participants import Participants
-from app.recovery import verified_photo
+from app.recovery import verified_photo, verify_photo_cached
 from app.taxonomy import (
     blind_taxonomy_for_rater,
     extract_taxonomy_rules,
@@ -73,18 +73,26 @@ def register_media_routes(
         target = (base_dir / rec["stored_relpath"]).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Image file missing on disk.")
-        try:
-            content = verified_photo(cfg.campaigns_dir, rec)
-        except OSError as exc:
-            raise HTTPException(503, "Photo integrity check failed.") from exc
         if not rec["media_sha256"]:
+            try:
+                content = verified_photo(cfg.campaigns_dir, rec)
+            except OSError as exc:
+                raise HTTPException(503, "Photo integrity check failed.") from exc
             try:
                 content, _, _ = normalize_photo(content)
             except ValueError as exc:
                 raise HTTPException(422, "Image failed validation.") from exc
-            return Response(content, media_type="image/png")
-        return Response(
-            content,
+            return Response(
+                content,
+                media_type="image/png",
+                headers={"Cache-Control": "private, no-store"},
+            )
+        try:
+            verify_photo_cached(cfg.campaigns_dir, rec, db.photos, db._state_lock)
+        except OSError as exc:
+            raise HTTPException(503, "Photo integrity check failed.") from exc
+        return FileResponse(
+            target,
             media_type="image/png",
             headers={"Cache-Control": "private, no-store"},
         )
@@ -97,7 +105,7 @@ def register_media_routes(
         target = (base_dir / filename).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Exemplar not found.")
-        return FileResponse(target, headers={"Cache-Control": "public, no-cache"})
+        return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
 
     @router.get("/api/tutorial")
     def get_tutorial() -> dict[str, Any]:
@@ -120,4 +128,4 @@ def register_media_routes(
         target = (base_dir / filename).resolve()
         if not target.is_relative_to(base_dir) or not target.is_file():
             raise HTTPException(status_code=404, detail="Tutorial image not found.")
-        return FileResponse(target, headers={"Cache-Control": "public, no-cache"})
+        return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})

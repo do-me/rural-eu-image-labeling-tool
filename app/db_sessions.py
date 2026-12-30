@@ -50,6 +50,13 @@ def lookup_labeler_sessions(
                    ) AS unfinished_count
             FROM sessions s
             WHERE s.campaign_id = ? AND s.labeler_key = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM annotation_events e WHERE e.session_id = s.id AND e.action = 'delete'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM session_assignments sa_del
+                  WHERE sa_del.session_id = s.id AND sa_del.allocation_kind = 'admin_deleted'
+              )
             ORDER BY s.attempt_no DESC
             """,
             (campaign_id, labeler_key),
@@ -168,6 +175,7 @@ def start_or_resume_session(
     session_id: str | None = None,
     requested_count: int | None = None,
     all_remaining: bool = False,
+    max_batch_allocation: int = 0,
 ) -> dict[str, Any]:
     if mode not in ("continue", "fresh"):
         raise ValueError("Session mode must be 'continue' or 'fresh'.")
@@ -199,6 +207,8 @@ def start_or_resume_session(
             target_count = min(int(requested_count), max(1, total_images))
         else:
             target_count = int(camp["default_batch_size"])
+        if max_batch_allocation > 0:
+            target_count = min(target_count, int(max_batch_allocation))
 
         existing = conn.execute(
             """
@@ -206,7 +216,9 @@ def start_or_resume_session(
                    (SELECT COUNT(*) FROM annotation_drafts d WHERE d.session_id=s.id) AS draft_count,
                    (SELECT COUNT(*) FROM annotations a WHERE a.session_id = s.id AND a.status = 'submitted') AS labeled_count,
                    (SELECT COUNT(*) FROM session_assignments sa
-                    WHERE sa.session_id = s.id AND sa.status IN ('assigned', 'completed')) AS assigned_count
+                    WHERE sa.session_id = s.id AND sa.status IN ('assigned', 'completed')) AS assigned_count,
+                   (SELECT COUNT(*) FROM annotation_events e WHERE e.session_id = s.id AND e.action = 'delete') AS delete_count,
+                   (SELECT COUNT(*) FROM session_assignments sa_del WHERE sa_del.session_id = s.id AND sa_del.allocation_kind = 'admin_deleted') AS admin_deleted_count
             FROM sessions s
             WHERE s.campaign_id = ? AND s.labeler_key = ?
             ORDER BY s.attempt_no DESC
@@ -214,7 +226,13 @@ def start_or_resume_session(
             (campaign_id, labeler_key),
         ).fetchall()
 
-        if mode == "continue" and existing:
+        active_existing = [
+            r
+            for r in existing
+            if int(r["delete_count"]) == 0 and int(r["admin_deleted_count"]) == 0
+        ]
+
+        if mode == "continue" and active_existing:
             return _resume_existing_session(
                 conn,
                 ResumeRequest(
@@ -225,8 +243,10 @@ def start_or_resume_session(
                     target_count=target_count,
                     now=now,
                 ),
-                existing,
+                active_existing,
             )
+        if mode == "continue" and session_id is not None:
+            raise KeyError("Unknown attempt for this participant.")
 
         if existing:
             release_labeler_unfinished_in_tx(

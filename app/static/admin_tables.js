@@ -89,7 +89,11 @@ export function renderCampaignsTable(tbody, campaigns, handlers) {
   for (const c of campaigns) tbody.appendChild(buildCampaignRow(c, handlers));
 }
 
-export function renderLabelersTable(tbody, labelers, onReleaseSession) {
+export function renderLabelersTable(tbody, labelers, handlers) {
+  const onReleaseSession =
+    typeof handlers === "function" ? handlers : handlers?.onReleaseSession;
+  const onDeleteLabels =
+    typeof handlers === "function" ? null : handlers?.onDeleteLabels;
   tbody.textContent = "";
   if (labelers.length === 0) {
     const tr = document.createElement("tr");
@@ -124,13 +128,31 @@ export function renderLabelersTable(tbody, labelers, onReleaseSession) {
     }
 
     const actTd = document.createElement("td");
-    if (r.unfinished_images > 0 && r.labeler_key) {
+    const wrap = document.createElement("div");
+    wrap.className = "table-actions";
+    if (r.unfinished_images > 0 && r.labeler_key && onReleaseSession) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn btn-sm btn-secondary";
       btn.textContent = "Release unfinished";
       btn.addEventListener("click", () => onReleaseSession(r, btn));
-      actTd.appendChild(btn);
+      wrap.appendChild(btn);
+    }
+    const hasRemovable =
+      r.labels_saved > 0 ||
+      (r.draft_count ?? 0) > 0 ||
+      (r.assigned_images ?? 0) > 0 ||
+      (r.unfinished_images ?? 0) > 0;
+    if (hasRemovable && r.labeler_key && onDeleteLabels) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-sm btn-ghost";
+      delBtn.textContent = "Delete labels";
+      delBtn.addEventListener("click", () => onDeleteLabels(r, delBtn));
+      wrap.appendChild(delBtn);
+    }
+    if (wrap.childElementCount > 0) {
+      actTd.appendChild(wrap);
     } else {
       actTd.textContent = "-";
       actTd.className = "field-hint";

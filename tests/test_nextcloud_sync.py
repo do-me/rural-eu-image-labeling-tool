@@ -5,7 +5,6 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import io
-import json
 import subprocess
 from pathlib import Path
 
@@ -144,7 +143,13 @@ def test_sync_incremental_storage_version_media_check_and_timestamp_prune(
     assert not any("--include" in c for c in calls)
     assert any("check" in c and "media/campaigns" in c[-1] for c in calls)
     assert any("check" in c and "media/exemplars" in c[-1] for c in calls)
-    assert any("check" in c and "--filter" in c for c in calls)
+    assert any("check" in c and "--filter" in c and "/_staging-" in c[-1] for c in calls)
+    assert any(
+        "moveto" in c
+        and "/_staging-" in c[-2]
+        and c[-1].endswith(f"/snapshots/{r1['remote_snapshot']}")
+        for c in calls
+    )
     # Timestamped snapshot must outrank pre-crash numeric labeler-000000000149!
     assert r1["pruned_remote"] == ["labeler-000000000149"]
 
@@ -290,3 +295,91 @@ def test_outage_reuses_local_bundle_without_rotating_and_logs_stderr(
     assert ok["synced"] is True
     assert ok["reused_local_bundle"] is True
     assert ok["bundle"] == "labeler-000000000001"
+
+
+def test_prune_failure_preserves_state_and_sweeps_orphaned_partials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg, _, cid = _seed_tiny_db(tmp_path)
+    backup_root = tmp_path / "backups"
+    backup_root.mkdir()
+    orphan = backup_root / ".partial-oom-leftover"
+    orphan.mkdir()
+    (orphan / "junk").write_text("x", encoding="utf-8")
+
+    purged: list[str] = []
+
+    def flaky_prune_run(cmd, check=True, capture_output=True, text=True, timeout=None):
+        if "lsf" in cmd:
+            raise subprocess.CalledProcessError(1, cmd, stderr="503 maintenance")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", flaky_prune_run)
+    r1 = sync_to_nextcloud(
+        cfg,
+        backup_root,
+        "nextcloud:WORK/rural-labeler",
+        expected_campaigns=[cid],
+        remote_retain=2,
+        rclone_bin="/usr/bin/rclone",
+    )
+    assert not orphan.exists()
+    assert r1["synced"] is True
+    assert r1["pruned_remote"] == []
+    assert (backup_root / ".nextcloud_sync_state.json").is_file()
+
+    # Next run must NOT re-upload duplicate snapshot just because prune failed!
+    calls: list[list[str]] = []
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: (
+            calls.append(cmd),
+            subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
+        )[1],
+    )
+    r2 = sync_to_nextcloud(
+        cfg,
+        backup_root,
+        "nextcloud:WORK/rural-labeler",
+        expected_campaigns=[cid],
+        remote_retain=2,
+        rclone_bin="/usr/bin/rclone",
+    )
+    assert r2["synced"] is False
+    assert r2["reason"] == "unchanged"
+    assert calls == []
+
+    # Forced run cleans up stale remote .staging-* dirs alongside old snapshots
+    def cleanup_run(cmd, check=True, capture_output=True, text=True, timeout=None):
+        if "lsf" in cmd:
+            return subprocess.CompletedProcess(
+                cmd,
+                0,
+                stdout=(
+                    "_staging-labeler-20261201T000000Z-wm000000000000/\n"
+                    "labeler-20261223T010000Z-wm000000000000/\n"
+                    "labeler-20261222T010000Z-wm000000000000/\n"
+                    "labeler-20261221T010000Z-wm000000000000/\n"
+                ),
+                stderr="",
+            )
+        if "purge" in cmd:
+            purged.append(cmd[-1])
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", cleanup_run)
+    r3 = sync_to_nextcloud(
+        cfg,
+        backup_root,
+        "nextcloud:WORK/rural-labeler",
+        expected_campaigns=[cid],
+        remote_retain=2,
+        force=True,
+        rclone_bin="/usr/bin/rclone",
+    )
+    assert r3["synced"] is True
+    assert any(
+        p.endswith("/_staging-labeler-20261201T000000Z-wm000000000000") for p in purged
+    )
+    assert r3["pruned_remote"] == ["labeler-20261221T010000Z-wm000000000000"]

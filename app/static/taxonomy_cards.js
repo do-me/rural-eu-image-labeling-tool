@@ -63,6 +63,7 @@ function buildExemplarStrip(lbl, exItems, onZoomImage) {
     img.alt = caption;
     img.loading = "lazy";
     img.decoding = "async";
+    img.fetchPriority = "low";
     btn.appendChild(img);
     strip.appendChild(btn);
   }

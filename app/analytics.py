@@ -86,6 +86,7 @@ def _new_labeler_entry(
         "labeler_key": labeler_key,
         "labeler_name": labeler_name,
         "labels_saved": 0,
+        "draft_count": 0,
         "unique_images": set(),
         "attempts": set(),
         "assigned_image_ids": set(),
@@ -110,6 +111,7 @@ def _seed_labelers_from_sessions(
             _new_labeler_entry(lk, sr["labeler_name"], None, sr["last_activity_at"]),
         )
         entry["attempts"].add((sr["campaign_id"], int(sr["attempt_no"])))
+        entry["draft_count"] += int(sr["draft_count"])
         if sr["last_activity_at"] > (entry["last_activity_at"] or ""):
             entry["last_activity_at"] = sr["last_activity_at"]
     for ar in assign_rows:
@@ -147,6 +149,7 @@ def _finalize_labelers_summary(
                 "labeler_key": entry["labeler_key"],
                 "labeler_name": entry["labeler_name"],
                 "labels_saved": entry["labels_saved"],
+                "draft_count": entry["draft_count"],
                 "unique_images": uniq,
                 "assigned_images": len(entry["assigned_image_ids"]),
                 "unfinished_images": len(entry["unfinished_image_ids"]),
@@ -267,7 +270,8 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
             session_rows = conn.execute(
                 f"""
                 SELECT s.id, s.campaign_id, s.attempt_no, s.labeler_key, s.labeler_name,
-                       s.last_activity_at
+                       s.last_activity_at,
+                       (SELECT COUNT(*) FROM annotation_drafts d WHERE d.session_id = s.id) AS draft_count
                 FROM sessions s {where_s}
                 """,
                 params,

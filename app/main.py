@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -56,7 +57,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=60)
                 except TimeoutError:
-                    await asyncio.to_thread(db.supervise)
+                    try:
+                        await asyncio.to_thread(db.supervise)
+                    except Exception:
+                        logger.exception("Background supervision cycle failed")
 
         task = asyncio.create_task(supervise())
         try:
@@ -76,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db = db
 
     @app.exception_handler(HistoryError)
+    @app.exception_handler(sqlite3.Error)
     @app.exception_handler(OSError)
     async def unavailable(request, exc):
         logger.error("Storage failure", exc_info=exc)

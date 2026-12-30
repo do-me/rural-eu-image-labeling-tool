@@ -77,6 +77,7 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
         labeler_key: sess.labeler_key,
         labeler_name: sess.labeler_name,
         labels_saved: 0,
+        draft_count: 0,
         unique_images: new Set(),
         assigned: new Set(),
         unfinished: new Set(),
@@ -89,6 +90,7 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
       byKey.set(sess.labeler_key, entry);
     }
     entry.attempts.add(`${sess.campaign_id}:${sess.attempt_no}`);
+    entry.draft_count += Object.keys(sess.drafts || {}).length;
     if (sess.last_activity_at > (entry.last_activity_at || "")) {
       entry.last_activity_at = sess.last_activity_at;
     }
@@ -118,6 +120,7 @@ function buildLabelersSummary(store, totalImages, campaignFilter) {
         labeler_key: e.labeler_key,
         labeler_name: e.labeler_name,
         labels_saved: e.labels_saved,
+        draft_count: e.draft_count,
         unique_images: e.unique_images.size,
         assigned_images: e.assigned.size,
         unfinished_images: e.unfinished.size,
@@ -331,6 +334,71 @@ export function handleDemoAdminRequest(pathname, queryString, method, options, b
     }
     saveDemoStore(store);
     return { ok: true, released_count: released, completed_count: completed, affected_sessions: affected };
+  }
+  if (pathname === "/api/admin/labelers/delete-labels" && method === "POST") {
+    const body = parseBody(options);
+    const key = String(body.labeler_key || "").trim().toLowerCase();
+    const now = new Date().toISOString();
+    let deletedAnnotations = 0;
+    let deletedDrafts = 0;
+    let releasedAssignments = 0;
+    let affectedSessions = 0;
+    let deleteEvents = 0;
+    for (const sess of Object.values(store.sessions)) {
+      if (sess.labeler_key !== key) continue;
+      if (body.campaign_id && sess.campaign_id !== body.campaign_id) continue;
+      const annMap = sess.annotations || {};
+      const draftMap = sess.drafts || {};
+      const imageIds = new Set([...Object.keys(annMap), ...Object.keys(draftMap)]);
+      let touched = false;
+      for (const iid of imageIds) {
+        const hadAnn = Object.prototype.hasOwnProperty.call(annMap, iid);
+        const hadDraft = Object.prototype.hasOwnProperty.call(draftMap, iid);
+        const prevRev = Math.max(annMap[iid]?.revision || 0, draftMap[iid]?.revision || 0);
+        store.events.push({
+          event_id: store.next_event_id++,
+          client_request_id: `demo-delete-${store.next_event_id}`,
+          campaign_id: sess.campaign_id,
+          session_id: sess.session_id,
+          attempt_no: sess.attempt_no,
+          labeler_key: sess.labeler_key,
+          labeler_name: sess.labeler_name,
+          image_id: iid,
+          blind_id: annMap[iid]?.blind_id || draftMap[iid]?.blind_id || iid.slice(0, 12),
+          action: "delete",
+          revision: prevRev + 1,
+          payload: { deleted_by: "admin", deleted_draft: hadDraft, deleted_submitted: hadAnn },
+          created_at: now,
+        });
+        deleteEvents += 1;
+        if (hadAnn) deletedAnnotations += 1;
+        if (hadDraft) deletedDrafts += 1;
+        touched = true;
+      }
+      sess.annotations = {};
+      sess.drafts = {};
+      const assignedBefore = (sess.assigned_ids || []).length;
+      if (assignedBefore > 0) {
+        releasedAssignments += assignedBefore;
+        sess.assigned_ids = [];
+        touched = true;
+      }
+      if (touched) {
+        sess.admin_deleted = true;
+        affectedSessions += 1;
+      }
+    }
+    saveDemoStore(store);
+    return {
+      ok: true,
+      labeler_key: key,
+      campaign_id: body.campaign_id || null,
+      deleted_annotations: deletedAnnotations,
+      deleted_drafts: deletedDrafts,
+      released_assignments: releasedAssignments,
+      affected_sessions: affectedSessions,
+      delete_events: deleteEvents,
+    };
   }
   const staleMatch = pathname.match(/^\/api\/admin\/campaigns\/([^/]+)\/release-stale$/);
   if (staleMatch && method === "POST") {

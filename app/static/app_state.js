@@ -53,6 +53,7 @@ export function createAppState() {
     saving: false,
     dirty: false,
     clearedNotSaved: false,
+    authExpired: false,
     editSeq: 0,
     inFlightSavePromise: null,
     statusFilter: "all",

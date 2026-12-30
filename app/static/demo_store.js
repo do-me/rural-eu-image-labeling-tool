@@ -52,10 +52,15 @@ export function normalizeLabelerName(raw) {
 export async function loadDemoBundle() {
   if (!bundlePromise) {
     const bundleUrl = new URL("../demo-bundle.json", import.meta.url).href;
-    bundlePromise = fetch(bundleUrl).then(async (resp) => {
-      if (!resp.ok) throw httpError(500, "Could not load demo-bundle.json.");
-      return resp.json();
-    });
+    bundlePromise = fetch(bundleUrl)
+      .then(async (resp) => {
+        if (!resp.ok) throw httpError(500, "Could not load demo-bundle.json.");
+        return resp.json();
+      })
+      .catch((err) => {
+        bundlePromise = null;
+        throw err;
+      });
   }
   return bundlePromise;
 }

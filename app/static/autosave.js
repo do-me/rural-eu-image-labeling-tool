@@ -126,7 +126,15 @@ export function showRecovery(ctx, message, conflict) {
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   };
   els.loadServer.onclick = () => {
-    if (state.saving || !window.confirm("Discard your edits in this tab and reload the saved version?")) return;
+    if (state.saving) return;
+    if (state.authExpired && !state.storageBlocked) {
+      ctx.autoSave.cancel();
+      state.dirty = false;
+      state.operations = [];
+      window.location.reload();
+      return;
+    }
+    if (!window.confirm("Discard your edits in this tab and reload the saved version?")) return;
     ctx.autoSave.cancel();
     clearLocalDraft(state.localId);
     state.dirty = false;
@@ -174,6 +182,7 @@ async function sendFirst(ctx, uiHooks) {
     verifyReceipt(data, payload);
   } catch (error) {
     const authExpired = error.status === 401;
+    if (authExpired) state.authExpired = true;
     const retryable = !error.status || error.status >= 500 || [408, 429].includes(error.status);
     const detail = authExpired
       ? "Your session expired. Sign in again to resume and submit your cached edits."
@@ -194,11 +203,12 @@ async function sendFirst(ctx, uiHooks) {
     if (retryable) ctx.autoSave.retry();
     return false;
   }
+  state.authExpired = false;
   state.operations.shift();
   handlePostSuccess(state, els, data, { advanceNext, isAuto, sentEditSeq: seq,
     sentImageId: payload.image_id }, uiHooks);
   if (state.dirty && state.session?.session_id === payload.session_id &&
-      state.filtered[state.currentIndex]?.image_id === payload.image_id) return checkpoint(ctx);
+      state.filtered[state.currentIndex]?.image_id === payload.image_id) checkpoint(ctx);
   return true;
 }
 

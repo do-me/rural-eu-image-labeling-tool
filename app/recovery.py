@@ -204,6 +204,7 @@ def publish_snapshot(src, directory, limit, target):
     try:
         with closing(sqlite3.connect(tmp)) as dst:
             src.backup(dst)
+            dst.execute("PRAGMA journal_mode=DELETE")
             dst.row_factory = sqlite3.Row
             check_answers(dst)
             if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

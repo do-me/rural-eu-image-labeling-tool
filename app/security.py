@@ -7,7 +7,7 @@ import hashlib
 import hmac
 import threading
 import time
-from collections import defaultdict
+from collections import OrderedDict
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request, Response
@@ -29,15 +29,29 @@ class LoginRateLimiter:
     ) -> None:
         self._max_attempts = max_attempts
         self._window = window_seconds
-        self._failures: dict[str, list[float]] = defaultdict(list)
+        self._failures: OrderedDict[str, list[float]] = OrderedDict()
         self._last_sweep = time.monotonic()
         self._lock = threading.Lock()
 
-    def _sweep_if_needed(self, now: float) -> None:
-        if (
-            len(self._failures) < MAX_TRACKED_CLIENTS
-            and (now - self._last_sweep) < self._window
-        ):
+    def _evict_if_over_cap(self, target_size: int) -> None:
+        if len(self._failures) <= target_size:
+            return
+        # Prefer evicting oldest non-locked keys so actively throttled clients stay blocked.
+        for key in list(self._failures.keys()):
+            if len(self._failures) <= target_size:
+                return
+            if len(self._failures[key]) < self._max_attempts:
+                self._failures.pop(key, None)
+        while len(self._failures) > target_size:
+            self._failures.popitem(last=False)
+
+    def _sweep_if_needed(self, now: float, *, adding_new: bool = False) -> None:
+        limit = MAX_TRACKED_CLIENTS - 1 if adding_new else MAX_TRACKED_CLIENTS
+        over_cap = len(self._failures) > limit
+        if not over_cap and (now - self._last_sweep) < self._window:
+            return
+        if over_cap and (now - self._last_sweep) < 5.0:
+            self._evict_if_over_cap(limit)
             return
         stale = [
             key
@@ -46,6 +60,7 @@ class LoginRateLimiter:
         ]
         for key in stale:
             self._failures.pop(key, None)
+        self._evict_if_over_cap(limit)
         self._last_sweep = now
 
     def check_allowed(self, client_key: str) -> None:
@@ -68,8 +83,15 @@ class LoginRateLimiter:
     def record_failure(self, client_key: str) -> None:
         now = time.monotonic()
         with self._lock:
-            self._sweep_if_needed(now)
-            self._failures[client_key].append(now)
+            existing = self._failures.get(client_key)
+            if existing is None:
+                self._sweep_if_needed(now, adding_new=True)
+                self._failures[client_key] = [now]
+            else:
+                recent = [t for t in existing if now - t < self._window]
+                recent.append(now)
+                self._failures[client_key] = recent
+                self._failures.move_to_end(client_key)
 
     def clear(self, client_key: str) -> None:
         with self._lock:
@@ -181,9 +203,9 @@ def _expected_request_host(request: Request, trusted_proxies: frozenset[str]) ->
     peer = request.client.host if request.client else ""
     if trusted_proxies and peer in trusted_proxies:
         xfh = ",".join(request.headers.getlist("X-Forwarded-Host"))
-        first_hop = next((h.strip() for h in xfh.split(",") if h.strip()), "")
-        if first_hop:
-            return first_hop
+        hops = [h.strip() for h in xfh.split(",") if h.strip()]
+        if hops:
+            return hops[-1]
     return request.headers.get("Host", "").strip()
 
 

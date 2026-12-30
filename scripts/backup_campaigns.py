@@ -134,7 +134,7 @@ def create_backup(
     ):
         src.execute("PRAGMA busy_timeout = 30000")
         dst.execute("PRAGMA busy_timeout = 30000")
-        src.backup(dst)
+        src.backup(dst, pages=256, sleep=0.01)
         dst.execute("PRAGMA journal_mode=DELETE")
     with open_snapshot(directory) as conn:
         campaigns = sorted(campaign_ids(conn))

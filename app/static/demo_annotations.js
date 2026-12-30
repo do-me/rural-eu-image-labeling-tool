@@ -17,6 +17,12 @@ export function handleSaveAnnotation(store, bundle, body) {
   if (!sess) throw httpError(404, "Unknown labeling session.");
   const camp = store.campaigns[sess.campaign_id];
   if (!camp?.is_active) throw httpError(403, "This campaign is archived.");
+  if (sess.admin_deleted) {
+    throw httpError(
+      409,
+      "This session was cleared by an administrator. Sign in again to start a new session."
+    );
+  }
   const img = bundle.demo_images.find((item) => item.image_id === body.image_id);
   if (!img) throw httpError(404, "Image not found.");
 

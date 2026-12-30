@@ -326,7 +326,7 @@ function bindGlobalShortcuts(state, els, photoStage, actions) {
 
   document.addEventListener("keydown", (e) => {
     if (
-      isImeEvent(e) || els.workspaceView.inert || state.storageBlocked ||
+      isImeEvent(e) || els.workspaceView.inert || els.layer1ScrollArea?.inert ||
       els.workspaceView.hidden ||
       els.lightboxDialog.open ||
       els.rulesDialog.open ||

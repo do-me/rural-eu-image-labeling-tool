@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import shutil
 from collections.abc import Callable
@@ -39,6 +40,8 @@ from app.security import (
 )
 from app.taxonomy import load_default_taxonomy, validate_taxonomy_structure
 from app.uploads import ingest_campaign_uploads, make_campaign_id
+
+logger = logging.getLogger(__name__)
 
 
 class AdminLoginRequest(BaseModel):
@@ -127,7 +130,7 @@ def _register_auth_routes(
 
 async def _parse_campaign_form(
     request: Request, cfg: Settings
-) -> tuple[str, str, int, int, int, bool, list[UploadFile], dict[str, Any]]:
+) -> tuple[Any, str, str, int, int, int, bool, list[UploadFile], dict[str, Any]]:
     form = await request.form(
         max_files=cfg.max_upload_files + 2,
         max_fields=cfg.max_upload_files + 10,
@@ -177,6 +180,7 @@ async def _parse_campaign_form(
         else:
             taxonomy = load_default_taxonomy()
         return (
+            form,
             clean_name,
             description,
             batch_size,
@@ -186,7 +190,7 @@ async def _parse_campaign_form(
             files,
             taxonomy,
         )
-    except Exception:
+    except BaseException:
         await form.close()
         raise
 
@@ -206,6 +210,7 @@ def _register_campaign_routes(
     @router.post("/api/admin/campaigns", dependencies=[Depends(require_admin)])
     async def admin_create_campaign(request: Request) -> JSONResponse:
         (
+            form,
             clean_name,
             description,
             batch_size,
@@ -234,11 +239,26 @@ def _register_campaign_routes(
                 allow_overlap=allow_overlap,
             )
         except Exception as exc:
-            if owns_directory and db.get_campaign(campaign_id) is None:
-                shutil.rmtree(cfg.campaigns_dir / campaign_id)
+            if owns_directory:
+                try:
+                    existing = await run_in_threadpool(db.get_campaign, campaign_id)
+                    if existing is None:
+                        await run_in_threadpool(
+                            shutil.rmtree,
+                            cfg.campaigns_dir / campaign_id,
+                            True,
+                        )
+                except Exception:
+                    logger.warning(
+                        "Failed to clean up aborted campaign directory %s",
+                        campaign_id,
+                        exc_info=True,
+                    )
             if isinstance(exc, ValueError):
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             raise
+        finally:
+            await form.close()
 
         return JSONResponse(
             status_code=201,
@@ -367,6 +387,15 @@ def _register_lease_routes(
     def admin_release_labeler(req: LabelerReleaseRequest) -> dict[str, Any]:
         cid = validate_optional_campaign_id(req.campaign_id)
         res = db_leases.release_labeler_unfinished(db, req.labeler_key, campaign_id=cid)
+        return {"ok": True, **res}
+
+    @router.post(
+        "/api/admin/labelers/delete-labels",
+        dependencies=[Depends(require_admin)],
+    )
+    def admin_delete_labeler_labels(req: LabelerReleaseRequest) -> dict[str, Any]:
+        cid = validate_optional_campaign_id(req.campaign_id)
+        res = db.delete_labeler_labels(req.labeler_key, campaign_id=cid)
         return {"ok": True, **res}
 
 

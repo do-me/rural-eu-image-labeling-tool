@@ -188,13 +188,27 @@ function bindReturnAndSwitchControls(state, els, hooks, fetchActiveCampaigns) {
     els.labelerNameInput.focus();
   });
   els.switchUserBtn.addEventListener("click", async () => {
-    if (!(await hooks.confirmLeaveOrFlush())) return;
+    if (state.authExpired) {
+      if (
+        state.storageBlocked &&
+        (state.dirty || state.operations.length > 0) &&
+        !window.confirm(
+          "Your session expired and local browser storage is unavailable. Sign out and discard unsaved edits in this tab?"
+        )
+      ) {
+        return;
+      }
+    } else if (!(await hooks.confirmLeaveOrFlush())) {
+      return;
+    }
     try {
       els.workspaceView.inert = true;
       await fetchJson("/api/sessions/logout", { method: "POST" });
     } catch (error) {
-      window.alert(`Could not sign out. ${error.message}`);
-      return;
+      if (!state.authExpired || error.status !== 401) {
+        window.alert(`Could not sign out. ${error.message}`);
+        return;
+      }
     } finally {
       els.workspaceView.inert = false;
     }

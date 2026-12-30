@@ -68,9 +68,10 @@ workspace = createWorkspaceController(state, els, {
   hooks: { openQueueSettings: () => queueSettings?.open() },
 });
 
-function showEntryView() {
+function showEntryView({ preserveView = false } = {}) {
   state.dirty = false;
   state.clearedNotSaved = false;
+  state.authExpired = false;
   state.tutorialMode = false;
   state.session = null;
   state.previousWorkspaceView = null;
@@ -98,8 +99,10 @@ function showEntryView() {
   document.body.classList.add("page-scroll");
   els.returnPromptBox.hidden = true;
   els.entryForm.hidden = false;
-  clearUrlState();
-  clearStoredWorkspaceView();
+  if (!preserveView) {
+    clearUrlState();
+    clearStoredWorkspaceView();
+  }
   els.labelerNameInput.focus();
 }
 
@@ -245,17 +248,19 @@ async function loadWorkspace(sessionId, jumpToFirstUnlabeled = true, urlRestore 
     els.workspaceView.inert = true;
     data = await fetchJson(`/api/sessions/${encodeURIComponent(sessionId)}/workspace`);
   } catch (err) {
-    if (err.status === 401 || err.status === 403 || err.status === 404) {
+    const fatal = err.status === 401 || err.status === 403 || err.status === 404;
+    if (fatal) {
       storageRemove("session", "rl_active_session_id");
       clearStoredWorkspaceView();
     }
-    showEntryView();
+    showEntryView({ preserveView: !fatal });
     entry.showEntryError(err.status === 403 ? "This campaign was archived by an administrator." : err.message);
     return;
   } finally {
     els.workspaceView.inert = false;
   }
 
+  state.authExpired = false;
   state.tutorialMode = false;
   state.session = data.session;
   state.previousSessionId = data.session.session_id;

@@ -179,14 +179,20 @@ function preloadNextPhoto(nextUrl) {
   }
   const controller = new AbortController();
   preloadedPhoto = { url: nextUrl, objectUrl: null, controller };
-  fetch(nextUrl, { credentials: "same-origin", signal: controller.signal })
+  fetch(nextUrl, { credentials: "same-origin", priority: "low", signal: controller.signal })
     .then((resp) => (resp.ok ? resp.blob() : null))
     .then((blob) => {
-      if (!blob || preloadedPhoto.url !== nextUrl) return;
+      if (preloadedPhoto.controller !== controller) return;
+      if (!blob) {
+        clearPreloadedPhoto();
+        return;
+      }
       preloadedPhoto.objectUrl = URL.createObjectURL(blob);
     })
     .catch((err) => {
-      if (err?.name !== "AbortError") clearPreloadedPhoto();
+      if (preloadedPhoto.controller === controller && err?.name !== "AbortError") {
+        clearPreloadedPhoto();
+      }
     });
 }
 
@@ -280,6 +286,7 @@ export function loadCurrentImage(ctx, initialTab, hooks) {
   if (state.filtered.length === 0) {
     setAutoSaveIndicator(els, "Auto-save on", "muted");
     state.tabBeforeSearch = null;
+    clearAllPhotoObjectUrls();
     if (els.activePhotoLicense) {
       els.activePhotoLicense.textContent = "";
       els.activePhotoLicense.hidden = true;

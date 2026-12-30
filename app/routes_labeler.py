@@ -63,7 +63,7 @@ def _build_workspace_response(
     if not SESSION_ID_RE.match(session_id):
         raise HTTPException(status_code=400, detail="Invalid session id.")
     sess = db.get_session(session_id)
-    if sess is None:
+    if sess is None or db.is_session_deleted(session_id):
         raise HTTPException(status_code=404, detail="Session not found.")
     campaign = db.get_campaign(sess["campaign_id"])
     if campaign is None:
@@ -130,12 +130,13 @@ def _register_session_routes(
 ) -> None:
     @router.get("/api/health")
     def health(response: Response) -> dict[str, Any]:
-        with db.read_conn() as conn:
+        with db._write_lock, db.read_conn() as conn:
             watermark = conn.execute(
                 "SELECT coalesce(max(event_id),0) FROM annotation_events"
             ).fetchone()[0]
-            if not db.check_mirror_cached(conn, watermark):
+            if not db.mirror_pending and not db.check_mirror_cached(conn, watermark):
                 db.mirror_pending = True
+        with db.read_conn() as conn:
             missing = missing_photos(conn, cfg.campaigns_dir, db.photos, db._state_lock)
             campaign_count = int(
                 conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0]
@@ -252,6 +253,7 @@ def _register_login_routes(router, cfg, db, auth):
                 session_id=req.session_id,
                 requested_count=effective_count,
                 all_remaining=effective_all,
+                max_batch_allocation=cfg.max_batch_allocation,
             )
             auth.grant(response, sess["session_id"], credential)
             return {"session": sess}
@@ -277,7 +279,7 @@ def _register_queue_routes(
             raise HTTPException(status_code=400, detail="Invalid session id.")
         auth.require(request, session_id)
         sess = db.get_session(session_id)
-        if sess is None:
+        if sess is None or db.is_session_deleted(session_id):
             raise HTTPException(status_code=404, detail="Session not found.")
         camp = db.get_campaign(sess["campaign_id"])
         if camp is None:

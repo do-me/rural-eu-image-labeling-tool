@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, SecretStr
 
 
 class SessionLookupRequest(BaseModel):
-    password: SecretStr
+    password: SecretStr = Field(..., max_length=256)
     campaign_id: str = Field(..., min_length=1, max_length=64)
     labeler_name: str = Field(..., min_length=1, max_length=64)
 

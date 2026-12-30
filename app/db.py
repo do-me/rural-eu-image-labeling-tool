@@ -14,6 +14,7 @@ from typing import Any
 from app import (
     db_annotations,
     db_campaigns,
+    db_leases,
     db_maintenance,
     db_sessions,
     history,
@@ -24,6 +25,7 @@ from app.db_schema import (
     CampaignInactiveError,
     RequestIdConflictError,
     append_journal_line,
+    append_journal_lines,
     build_event_payload,
     fsync_dir,
     migrate_schema,
@@ -107,7 +109,12 @@ class Database:
             self.github.sync(self)
         except (history.HistoryError, OSError, sqlite3.Error):
             logger.exception("Could not verify GitHub history")
-        self.maintain()
+        try:
+            self.maintain()
+        except history.HistoryError:
+            logger.error(
+                "Database quarantined due to conflicting history during supervision"
+            )
 
     def maintain(self, force=False):
         if self.quarantined:
@@ -158,7 +165,7 @@ class Database:
                 if conn.total_changes:
                     conn.execute("UPDATE storage_generation SET version=version+1")
                 conn.execute("COMMIT")
-            except Exception:
+            except BaseException:
                 try:
                     if conn.in_transaction:
                         conn.execute("ROLLBACK")
@@ -278,6 +285,7 @@ class Database:
         session_id: str | None = None,
         requested_count: int | None = None,
         all_remaining: bool = False,
+        max_batch_allocation: int = 0,
     ) -> dict[str, Any]:
         return db_sessions.start_or_resume_session(
             self,
@@ -287,7 +295,45 @@ class Database:
             session_id=session_id,
             requested_count=requested_count,
             all_remaining=all_remaining,
+            max_batch_allocation=max_batch_allocation,
         )
+
+    def delete_labeler_labels(
+        self, labeler_key: str, campaign_id: str | None = None
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._write_lock:
+            if self.mirror_pending or self.backup_pending:
+                self.maintain()
+            with self.write_tx() as conn:
+                summary, journal_recs = db_leases.delete_labeler_labels_in_tx(
+                    conn, labeler_key, now, campaign_id=campaign_id
+                )
+            if journal_recs:
+                try:
+                    if not self.mirror_pending:
+                        append_journal_lines(self.journal_path, journal_recs)
+                        with self._state_lock:
+                            self._mirror_verified = (
+                                history.signature(self.journal_path),
+                                journal_recs[-1]["event_id"],
+                            )
+                except OSError:
+                    self.mirror_pending = True
+                    with self._state_lock:
+                        self._mirror_verified = None
+                    logger.exception(
+                        "Committed admin label deletion but NDJSON mirror append failed."
+                    )
+            if journal_recs or summary["released_assignments"] > 0:
+                self.maintain(force=True)
+        if journal_recs and self.github.mode == "strict":
+            self.github.sync(self)
+        return summary
+
+    def is_session_deleted(self, session_id: str) -> bool:
+        with self.read_conn() as conn:
+            return db_leases.session_is_admin_deleted_in_tx(conn, session_id)
 
     def get_session(self, session_id: str) -> dict[str, Any] | None:
         with self.read_conn() as conn:
@@ -369,13 +415,22 @@ class Database:
                     raise CampaignInactiveError(
                         "This campaign is archived and no longer accepts labels."
                     )
+                if db_leases.session_is_admin_deleted_in_tx(conn, session_id):
+                    raise RequestIdConflictError(
+                        "This session was cleared by an administrator. Sign in again to start a new session."
+                    )
                 img = conn.execute(
-                    "SELECT ci.* FROM campaign_images ci JOIN session_assignments sa "
-                    "ON sa.image_id=ci.id WHERE ci.public_id=? AND ci.campaign_id=? AND sa.session_id=?",
+                    "SELECT ci.*, sa.allocation_kind AS sa_allocation_kind FROM campaign_images ci "
+                    "JOIN session_assignments sa ON sa.image_id=ci.id "
+                    "WHERE ci.public_id=? AND ci.campaign_id=? AND sa.session_id=?",
                     (image_id, sess["campaign_id"], session_id),
                 ).fetchone()
                 if img is None:
                     raise KeyError("Image does not belong to this session's campaign.")
+                if img["sa_allocation_kind"] == "admin_deleted":
+                    raise RequestIdConflictError(
+                        "This session was cleared by an administrator. Sign in again to start a new session."
+                    )
                 recovery.verify_photo_cached(
                     self.db_path.parent / "campaigns",
                     img,

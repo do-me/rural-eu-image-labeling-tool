@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
+import uuid
 from typing import TYPE_CHECKING, Any
 
 from app.db_assignments import compute_campaign_coverage_in_tx, stale_cutoff_iso
@@ -70,6 +72,10 @@ def release_session_unfinished(
         ).fetchone()
         if sess is None:
             raise KeyError("Unknown labeling session.")
+        if require_active and session_is_admin_deleted_in_tx(conn, session_id):
+            raise KeyError(
+                "This session was cleared by an administrator. Sign in again to start a new session."
+            )
         if require_active:
             camp = conn.execute(
                 "SELECT is_active FROM campaigns WHERE id = ?", (sess["campaign_id"],)
@@ -255,3 +261,167 @@ def release_stale_campaign_leases(db: Database, campaign_id: str) -> dict[str, A
         "affected_sessions": affected_sessions,
         "coverage": coverage,
     }
+
+
+def session_is_admin_deleted_in_tx(conn: sqlite3.Connection, session_id: str) -> bool:
+    """Return True if an administrator cleared this session's labels or assignments."""
+    if conn.execute(
+        "SELECT 1 FROM annotation_events WHERE session_id = ? AND action = 'delete' LIMIT 1",
+        (session_id,),
+    ).fetchone():
+        return True
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM session_assignments WHERE session_id = ? AND allocation_kind = 'admin_deleted' LIMIT 1",
+            (session_id,),
+        ).fetchone()
+    )
+
+
+def delete_labeler_labels_in_tx(
+    conn: sqlite3.Connection,
+    labeler_key: str,
+    now: str,
+    campaign_id: str | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Tombstone and remove all annotations/drafts and release all assignments for a labeler."""
+    lk = labeler_key.strip().casefold()
+    clauses = ["labeler_key = ?"]
+    params: list[Any] = [lk]
+    if campaign_id:
+        clauses.append("campaign_id = ?")
+        params.append(campaign_id)
+    sessions = conn.execute(
+        f"SELECT id, campaign_id, labeler_key, labeler_name, attempt_no "
+        f"FROM sessions WHERE {' AND '.join(clauses)} ORDER BY attempt_no ASC, id ASC",
+        tuple(params),
+    ).fetchall()
+    if not sessions:
+        return (
+            {
+                "labeler_key": lk,
+                "campaign_id": campaign_id,
+                "deleted_annotations": 0,
+                "deleted_drafts": 0,
+                "released_assignments": 0,
+                "affected_sessions": 0,
+                "delete_events": 0,
+            },
+            [],
+        )
+
+    sess_by_id = {r["id"]: r for r in sessions}
+    sess_ids = list(sess_by_id.keys())
+    ph = ",".join("?" for _ in sess_ids)
+
+    blind_by_img: dict[str, str] = {}
+    ann_pairs: set[tuple[str, str]] = set()
+    for r in conn.execute(
+        f"SELECT a.session_id, a.image_id, ci.blind_id FROM annotations a "
+        f"JOIN campaign_images ci ON ci.id = a.image_id WHERE a.session_id IN ({ph})",
+        tuple(sess_ids),
+    ).fetchall():
+        ann_pairs.add((r["session_id"], r["image_id"]))
+        blind_by_img[r["image_id"]] = r["blind_id"]
+
+    draft_pairs: set[tuple[str, str]] = set()
+    for r in conn.execute(
+        f"SELECT d.session_id, d.image_id, ci.blind_id FROM annotation_drafts d "
+        f"JOIN campaign_images ci ON ci.id = d.image_id WHERE d.session_id IN ({ph})",
+        tuple(sess_ids),
+    ).fetchall():
+        draft_pairs.add((r["session_id"], r["image_id"]))
+        blind_by_img[r["image_id"]] = r["blind_id"]
+
+    all_pairs = sorted(ann_pairs | draft_pairs)
+
+    journal_recs: list[dict[str, Any]] = []
+    affected_sessions: set[str] = set()
+    for sid, iid in all_pairs:
+        sess = sess_by_id[sid]
+        had_ann = (sid, iid) in ann_pairs
+        had_draft = (sid, iid) in draft_pairs
+        max_rev = int(
+            conn.execute(
+                "SELECT COALESCE(MAX(revision), 0) FROM annotation_events "
+                "WHERE session_id = ? AND image_id = ?",
+                (sid, iid),
+            ).fetchone()[0]
+        )
+        revision = max_rev + 1
+        req_id = f"admin-delete-{uuid.uuid4().hex}"
+        payload = {
+            "deleted_by": "admin",
+            "deleted_draft": had_draft,
+            "deleted_submitted": had_ann,
+        }
+        cur = conn.execute(
+            "INSERT INTO annotation_events (client_request_id, campaign_id, session_id, attempt_no, "
+            "labeler_key, labeler_name, image_id, blind_id, action, revision, payload_json, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'delete', ?, ?, ?)",
+            (
+                req_id,
+                sess["campaign_id"],
+                sid,
+                int(sess["attempt_no"]),
+                sess["labeler_key"],
+                sess["labeler_name"],
+                iid,
+                blind_by_img[iid],
+                revision,
+                json.dumps(payload, ensure_ascii=False, sort_keys=True),
+                now,
+            ),
+        )
+        event_id = int(cur.lastrowid)
+        journal_recs.append(
+            {
+                "event_id": event_id,
+                "client_request_id": req_id,
+                "campaign_id": sess["campaign_id"],
+                "session_id": sid,
+                "attempt_no": int(sess["attempt_no"]),
+                "labeler_key": sess["labeler_key"],
+                "labeler_name": sess["labeler_name"],
+                "image_id": iid,
+                "blind_id": blind_by_img[iid],
+                "action": "delete",
+                "revision": revision,
+                "payload": payload,
+                "created_at": now,
+            }
+        )
+        affected_sessions.add(sid)
+
+    if ann_pairs:
+        conn.execute(
+            f"DELETE FROM annotations WHERE session_id IN ({ph})", tuple(sess_ids)
+        )
+    if draft_pairs:
+        conn.execute(
+            f"DELETE FROM annotation_drafts WHERE session_id IN ({ph})", tuple(sess_ids)
+        )
+
+    released_assignments = 0
+    for sid in sess_ids:
+        cur = conn.execute(
+            "UPDATE session_assignments SET status = 'released', released_at = ?, allocation_kind = 'admin_deleted' "
+            "WHERE session_id = ? AND status IN ('assigned', 'completed')",
+            (now, sid),
+        )
+        if cur.rowcount > 0:
+            released_assignments += int(cur.rowcount)
+            affected_sessions.add(sid)
+
+    return (
+        {
+            "labeler_key": lk,
+            "campaign_id": campaign_id,
+            "deleted_annotations": len(ann_pairs),
+            "deleted_drafts": len(draft_pairs),
+            "released_assignments": released_assignments,
+            "affected_sessions": len(affected_sessions),
+            "delete_events": len(journal_recs),
+        },
+        journal_recs,
+    )

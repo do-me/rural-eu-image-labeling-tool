@@ -87,10 +87,21 @@ def check_write(conn, req_id, sid, iid, cleaned, base_revision):
         "SELECT * FROM annotation_drafts WHERE session_id=? AND image_id=?", keys
     ).fetchone()
     revision = max((row["revision"] for row in (draft, current) if row), default=0)
-    recorded = conn.execute(
-        "SELECT max(revision) FROM annotation_events WHERE session_id=? AND image_id=?",
+    latest_ev = conn.execute(
+        "SELECT revision, action FROM annotation_events WHERE session_id=? AND image_id=? "
+        "ORDER BY revision DESC LIMIT 1",
         keys,
-    ).fetchone()[0]
+    ).fetchone()
+    recorded = int(latest_ev["revision"]) if latest_ev is not None else None
+    deleted_latest = latest_ev is not None and latest_ev["action"] == "delete"
+    if deleted_latest:
+        if draft is not None or current is not None:
+            raise RequestIdConflictError(
+                "Inconsistent revision history. Contact the administrator."
+            )
+        raise RequestIdConflictError(
+            "This session's labels were cleared by an administrator. Sign in again to start a new session."
+        )
     if (recorded is not None and revision != recorded) or (
         draft and current and draft["revision"] <= current["revision"]
     ):
@@ -211,7 +222,13 @@ def write_annotation_records(
             else "create"
         )
     )
-    revision = base_revision + 1
+    recorded_max = int(
+        conn.execute(
+            "SELECT COALESCE(MAX(revision), 0) FROM annotation_events WHERE session_id=? AND image_id=?",
+            (sess["id"], img["id"]),
+        ).fetchone()[0]
+    )
+    revision = max(base_revision, recorded_max) + 1
     created_at = existing["created_at"] if existing is not None else now
     event_payload = build_event_payload(cleaned)
 

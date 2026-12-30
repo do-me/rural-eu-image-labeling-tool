@@ -6,6 +6,7 @@ import { STAGE0_LABELS, fetchJson, initThemeControls, isDemoMode } from "./theme
 
 const DEFAULT_UPLOAD_HINT =
   "Select multiple JPG/PNG/WEBP files or a .zip archive. Original filenames are preserved.";
+let refreshSeq = 0;
 
 const els = {
   adminLoginView: document.getElementById("adminLoginView"),
@@ -161,6 +162,41 @@ async function releaseLabelerSession(row, triggerBtn) {
   }
 }
 
+async function deleteLabelerLabels(row, triggerBtn) {
+  if (!row.labeler_key) return;
+  const cid = els.campaignFilter.value || null;
+  const scopeDesc = cid ? `campaign ${cid}` : "all campaigns";
+  const typed = window.prompt(
+    `Delete all saved labels (${row.labels_saved.toLocaleString()}), drafts, and active assignments for "${row.labeler_name}" in ${scopeDesc}? Images will return to the shared pool (deletion events are preserved in the audit log).\n\nType "${row.labeler_name}" to confirm:`
+  );
+  if (typed === null) return;
+  if (typed.trim().toLowerCase() !== row.labeler_name.trim().toLowerCase()) {
+    showAdminBanner(
+      `Deletion cancelled: typed name did not match "${row.labeler_name}".`,
+      "err"
+    );
+    return;
+  }
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    const res = await fetchJson("/api/admin/labelers/delete-labels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ labeler_key: row.labeler_key, campaign_id: cid }),
+    });
+    showAdminBanner(
+      `Deleted ${res.deleted_annotations.toLocaleString()} label(s) and ${res.deleted_drafts.toLocaleString()} draft(s) from ${row.labeler_name}, and released ${res.released_assignments.toLocaleString()} assignment(s) across ${res.affected_sessions} session(s).`,
+      "ok"
+    );
+    await refreshDashboard();
+  } catch (err) {
+    if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
+    else showAdminBanner(err.message, "err");
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
+  }
+}
+
 async function toggleCampaignStatus(campaignId, isActive, triggerBtn) {
   if (triggerBtn) triggerBtn.disabled = true;
   try {
@@ -180,10 +216,12 @@ async function toggleCampaignStatus(campaignId, isActive, triggerBtn) {
 }
 
 async function refreshDashboard() {
+  const seq = ++refreshSeq;
   const cid = els.campaignFilter.value;
   const q = cid ? `?campaign_id=${encodeURIComponent(cid)}` : "";
   try {
     const data = await fetchJson(`/api/admin/stats${q}`);
+    if (seq !== refreshSeq) return;
     const s = data.summary;
 
     els.kpiTotalLabels.textContent = s.total_labels.toLocaleString();
@@ -217,7 +255,10 @@ async function refreshDashboard() {
         a.href = "#";
       }
     }
-    renderLabelersTable(els.labelersTableBody, data.labelers || [], releaseLabelerSession);
+    renderLabelersTable(els.labelersTableBody, data.labelers || [], {
+      onReleaseSession: releaseLabelerSession,
+      onDeleteLabels: deleteLabelerLabels,
+    });
 
     renderHorizontalBarChart(
       els.chartLabelers,
@@ -255,6 +296,7 @@ async function refreshDashboard() {
 
     renderDailyBarChart(els.chartDaily, data.daily_activity || []);
   } catch (err) {
+    if (seq !== refreshSeq) return;
     if (err.status === 401) showLoginView("Admin session expired. Sign in again to continue.");
     else showAdminBanner(err.message, "err");
   }

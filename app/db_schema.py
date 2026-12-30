@@ -326,15 +326,20 @@ def fsync_dir(dir_path: Path) -> None:
         os.close(dir_fd)
 
 
-def append_journal_line(journal_path: Path, record: dict[str, Any]) -> None:
-    """Append one fsynced NDJSON record; truncates back on short-write / ENOSPC."""
-    line = (
-        json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
-    ).encode("utf-8")
+def append_journal_lines(journal_path: Path, records: list[dict[str, Any]]) -> None:
+    """Append one or more fsynced NDJSON records in a single write/fsync barrier."""
+    if not records:
+        return
+    payload = b"".join(
+        (json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n").encode(
+            "utf-8"
+        )
+        for rec in records
+    )
     fd = os.open(journal_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o640)
     start_size = os.fstat(fd).st_size
     try:
-        write_all_fd(fd, line)
+        write_all_fd(fd, payload)
         os.fsync(fd)
     except OSError:
         try:
@@ -350,3 +355,8 @@ def append_journal_line(journal_path: Path, record: dict[str, Any]) -> None:
         os.close(fd)
     if start_size == 0:
         fsync_dir(journal_path.parent)
+
+
+def append_journal_line(journal_path: Path, record: dict[str, Any]) -> None:
+    """Append one fsynced NDJSON record; truncates back on short-write / ENOSPC."""
+    append_journal_lines(journal_path, [record])

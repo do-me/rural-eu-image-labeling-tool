@@ -176,14 +176,40 @@ def check_answers(conn):
             WHERE s.id IS NULL OR i.id IS NULL OR c.id IS NULL OR {scope} LIMIT 1""").fetchone()
         if mismatch:
             raise HistoryError("Missing or inconsistent campaign, session or image")
-    rows = conn.execute("""WITH latest AS (
-      SELECT session_id,image_id,max(revision) AS revision,
-             max(CASE WHEN action IN ('create','update') THEN revision END) AS submitted
-      FROM annotation_events GROUP BY session_id,image_id)
-      SELECT e.* FROM latest l JOIN annotation_events e USING(session_id,image_id)
-      WHERE e.revision=l.submitted OR e.revision=l.revision""")
+    rows = conn.execute("""WITH bounds AS (
+      SELECT session_id, image_id,
+             max(revision) AS revision,
+             coalesce(max(CASE WHEN action = 'delete' THEN revision END), 0) AS deleted_rev
+      FROM annotation_events GROUP BY session_id, image_id),
+      latest AS (
+      SELECT b.session_id, b.image_id, b.revision, b.deleted_rev,
+             max(CASE WHEN e.action IN ('create','update') AND e.revision > b.deleted_rev THEN e.revision END) AS submitted
+      FROM bounds b JOIN annotation_events e USING(session_id, image_id)
+      GROUP BY b.session_id, b.image_id)
+      SELECT e.*, l.deleted_rev, l.submitted AS submitted_rev FROM latest l
+      JOIN annotation_events e USING(session_id, image_id)
+      WHERE e.revision = l.submitted OR e.revision = l.revision""")
     for event in rows:
-        draft = event["action"] == "draft"
+        action = event["action"]
+        if action == "delete":
+            for tbl in ("annotations", "annotation_drafts"):
+                if conn.execute(
+                    f"SELECT 1 FROM {tbl} WHERE session_id=? AND image_id=?",
+                    (event["session_id"], event["image_id"]),
+                ).fetchone():
+                    raise HistoryError("Deleted answer still present in projection")
+            continue
+        draft = action == "draft"
+        if (
+            draft
+            and event["deleted_rev"] > 0
+            and event["submitted_rev"] is None
+            and conn.execute(
+                "SELECT 1 FROM annotations WHERE session_id=? AND image_id=?",
+                (event["session_id"], event["image_id"]),
+            ).fetchone()
+        ):
+            raise HistoryError("Deleted answer still present in projection")
         table = "annotation_drafts" if draft else "annotations"
         row = conn.execute(
             f"SELECT * FROM {table} WHERE session_id=? AND image_id=?",

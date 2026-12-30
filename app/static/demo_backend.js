@@ -88,7 +88,9 @@ function handleLookup(store, bundle, body) {
   if (!camp) throw httpError(404, `Unknown campaign: ${body.campaign_id}`);
   if (!camp.is_active) throw httpError(403, "This campaign is archived.");
   const { key, display } = normalizeLabelerName(body.labeler_name);
-  const sessions = listLabelerSessions(store, camp.id, key).map(summarizeSession);
+  const sessions = listLabelerSessions(store, camp.id, key)
+    .filter((s) => !s.admin_deleted)
+    .map(summarizeSession);
   const resumable = sessions.filter((s) => s.labeled_count > 0 || s.draft_count > 0);
   const coverage = computeCampaignCoverage(store, bundle, camp.id);
   return {
@@ -156,8 +158,18 @@ function handleStartSession(store, bundle, body) {
     ? totalImages
     : Math.min(totalImages, Math.max(1, Number(body.requested_count) || camp.default_batch_size));
   const existing = listLabelerSessions(store, camp.id, key);
-  if (mode === "continue" && existing.length > 0) {
-    return resumeExistingSession(store, bundle, { camp, key, existing, body, targetCount });
+  const activeExisting = existing.filter((s) => !s.admin_deleted);
+  if (mode === "continue" && activeExisting.length > 0) {
+    return resumeExistingSession(store, bundle, {
+      camp,
+      key,
+      existing: activeExisting,
+      body,
+      targetCount,
+    });
+  }
+  if (mode === "continue" && body.session_id) {
+    throw httpError(404, "Unknown attempt.");
   }
 
   for (const prior of existing) {
@@ -203,7 +215,7 @@ function handleStartSession(store, bundle, body) {
 
 function handleWorkspace(store, bundle, sid) {
   const sess = store.sessions[sid];
-  if (!sess) throw httpError(404, "Session not found.");
+  if (!sess || sess.admin_deleted) throw httpError(404, "Session not found.");
   const camp = store.campaigns[sess.campaign_id];
   if (!camp) throw httpError(404, "Campaign not found.");
   if (!camp.is_active) throw httpError(403, "This campaign is archived.");
@@ -261,7 +273,7 @@ function handleSessionSubroute(store, bundle, method, match, body) {
   const action = match[2];
   if (action === "workspace" && method === "GET") return handleWorkspace(store, bundle, sid);
   const sess = store.sessions[sid];
-  if (!sess) throw httpError(404, "Session not found.");
+  if (!sess || sess.admin_deleted) throw httpError(404, "Session not found.");
   const camp = store.campaigns[sess.campaign_id];
   if (!camp?.is_active) throw httpError(403, "This campaign is archived.");
   const coverage = computeCampaignCoverage(store, bundle, camp.id);

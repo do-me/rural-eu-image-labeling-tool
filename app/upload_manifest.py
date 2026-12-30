@@ -55,7 +55,7 @@ def parse_zip_manifest_bytes(
         if row.get("target_raters") not in (None, ""):
             spec["target_raters"] = max(1, min(100, int(row["target_raters"])))
         if row.get("batch") not in (None, ""):
-            spec["batch"] = max(1, int(row["batch"]))
+            spec["batch"] = min(2_147_483_647, max(1, int(row["batch"])))
         if row.get("license_info") not in (None, ""):
             spec["license_info"] = str(row["license_info"]).strip()[:240]
         by_name[Path(raw_fn).name] = spec
@@ -64,11 +64,13 @@ def parse_zip_manifest_bytes(
 
 
 def apply_zip_manifest(
-    records: list[dict[str, Any]], manifest_map: dict[str, dict[str, Any]]
+    records: list[dict[str, Any]],
+    manifest_map: dict[str, dict[str, Any]],
+    existing_blinds: set[str] | None = None,
 ) -> None:
     if not manifest_map:
         return
-    used_blinds: set[str] = {
+    used_blinds: set[str] = set(existing_blinds or ()) | {
         rec["blind_id"]
         for rec in records
         if not manifest_map.get(rec["original_filename"])

@@ -233,7 +233,11 @@ def _ingest_zip_file(
         raise ValueError(
             "Uploaded ZIP archive is invalid, encrypted, or uses an unsupported codec."
         ) from exc
-    apply_zip_manifest(ctx.records[start_count:], manifest_map)
+    apply_zip_manifest(
+        ctx.records[start_count:],
+        manifest_map,
+        existing_blinds={rec["blind_id"] for rec in ctx.records[:start_count]},
+    )
     has_explicit_irr = any(
         ("requires_double_annotation" in spec)
         or ("target_raters" in spec)
@@ -383,4 +387,9 @@ async def ingest_campaign_uploads(
             skipped,
         )
     finally:
+        for up in files:
+            try:
+                await up.close()
+            except Exception:
+                pass
         shutil.rmtree(spool_dir, ignore_errors=True)

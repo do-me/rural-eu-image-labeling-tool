@@ -214,6 +214,16 @@ def allocate_images_for_session_in_tx(
     ).fetchone()
     if sess is None:
         raise KeyError("Unknown labeling session.")
+    if conn.execute(
+        "SELECT 1 FROM annotation_events WHERE session_id = ? AND action = 'delete' LIMIT 1",
+        (session_id,),
+    ).fetchone() or conn.execute(
+        "SELECT 1 FROM session_assignments WHERE session_id = ? AND allocation_kind = 'admin_deleted' LIMIT 1",
+        (session_id,),
+    ).fetchone():
+        raise KeyError(
+            "This session was cleared by an administrator. Sign in again to start a new session."
+        )
 
     state = _load_campaign_state_in_tx(conn, sess["campaign_id"])
     if not state["campaign"]["is_active"]:

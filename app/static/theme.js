@@ -101,7 +101,12 @@ export function initThemeControls() {
 
 export async function fetchJson(url, options = {}) {
   if (DEMO_MODE && typeof url === "string" && url.startsWith("/api/")) {
-    if (!demoModulePromise) demoModulePromise = import("./demo_backend.js");
+    if (!demoModulePromise) {
+      demoModulePromise = import("./demo_backend.js").catch((err) => {
+        demoModulePromise = null;
+        throw err;
+      });
+    }
     const mod = await demoModulePromise;
     const request = () => mod.handleDemoRequest(url, options);
     return navigator.locks ? navigator.locks.request("labeler-preview", request) : request();

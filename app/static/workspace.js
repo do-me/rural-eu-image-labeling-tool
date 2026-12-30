@@ -342,7 +342,7 @@ function mountSummaryPanel(ctx) {
     onFlagChange: () => ctx.markDirty(),
     onNotesInput: () => ctx.markDirty(550),
     onNotesBlur: () => {
-      if (state.dirty && !state.tutorialMode && !state.storageBlocked) void ctx.autoSave.flush();
+      if (state.dirty && !state.tutorialMode && !els.layer1ScrollArea?.inert) void ctx.autoSave.flush();
     },
     onToggleQa00: () => toggleQa00(ctx),
   });
@@ -365,7 +365,7 @@ export function createWorkspaceController(state, els, deps) {
       state.editSeq += 1;
       state.dirty = true;
       state.clearedNotSaved = false;
-      if (!checkpoint(ctx)) return;
+      checkpoint(ctx);
       if (ctx.autoSave && !state.conflicted) ctx.autoSave.schedule(delayMs);
     },
     confirmLeaveOrFlush: () => confirmLeaveOrFlush(ctx),

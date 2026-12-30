@@ -6,12 +6,14 @@ import os
 import re
 import shutil
 import sqlite3
+import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from app.config import Settings
 from app.db_schema import fsync_dir
 from app.history import check_snapshot
+from app.tutorial import resolve_exemplars_dir
 from scripts.backup_campaigns import (
     create_backup,
     open_snapshot,
@@ -41,9 +43,37 @@ def rotate(cfg, root, expected, retain=24):
     previous = bundles[0] if bundles else None
     if previous:
         verify_backup(previous, verified_inodes)
-    if shutil.disk_usage(root).free < max(
-        100 * 1024**2, 2 * cfg.db_path.stat().st_size
+    db_bytes = cfg.db_path.stat().st_size
+    wal_path = cfg.db_path.with_name(cfg.db_path.name + "-wal")
+    try:
+        db_bytes += wal_path.stat().st_size
+    except FileNotFoundError:
+        pass
+    exemplars = resolve_exemplars_dir(cfg.exemplars_dir).resolve()
+    media_bytes = 0
+    for tree, prev_sub in (
+        (cfg.campaigns_dir, previous / "campaigns" if previous else None),
+        (exemplars, previous / "exemplars" if previous else None),
     ):
+        if not tree.is_dir():
+            continue
+        for p in tree.rglob("*"):
+            try:
+                st = p.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            if prev_sub is not None:
+                rel = p.relative_to(tree)
+                try:
+                    prev_st = (prev_sub / rel).lstat()
+                    if stat.S_ISREG(prev_st.st_mode) and prev_st.st_size == st.st_size:
+                        continue
+                except FileNotFoundError:
+                    pass
+            media_bytes += st.st_size
+    if shutil.disk_usage(root).free < max(100 * 1024**2, 2 * db_bytes) + media_bytes:
         raise OSError("Insufficient backup storage reserve")
     number = int(previous.name.split("-")[1]) + 1 if previous else 1
     with TemporaryDirectory(dir=root, prefix=".partial-") as staging:

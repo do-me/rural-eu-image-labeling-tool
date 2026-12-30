@@ -12,6 +12,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -29,8 +30,21 @@ logger = logging.getLogger(__name__)
 REMOTE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*:[A-Za-z0-9_./-]*$")
 LOCAL_BUNDLE_RE = re.compile(r"^labeler-[0-9]{12}$")
 REMOTE_TS_BUNDLE_RE = re.compile(r"^labeler-[0-9]{8}T[0-9]{6}Z-wm[0-9]{12}$")
+REMOTE_STAGING_PREFIX = "_staging-"
 BWLIMIT_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?[kKmMgG]?$")
-RCLONE_NET_FLAGS = ("--contimeout", "30s", "--timeout", "2m", "--retries", "3")
+RCLONE_NET_FLAGS = (
+    "--contimeout",
+    "15s",
+    "--timeout",
+    "2m",
+    "--retries",
+    "2",
+    "--low-level-retries",
+    "2",
+    "--retries-sleep",
+    "5s",
+)
+MAX_PRUNES_PER_RUN = 10
 SNAP_FILTERS = (
     "--max-depth",
     "1",
@@ -93,12 +107,21 @@ def _load_state(path: Path) -> dict[str, Any]:
 def _save_state_atomic(path: Path, state: dict[str, Any]) -> None:
     tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
     payload = (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    with tmp.open("wb") as stream:
-        stream.write(payload)
-        stream.flush()
-        os.fsync(stream.fileno())
-    tmp.replace(path)
-    fsync_dir(path.parent)
+    try:
+        with tmp.open("wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        tmp.replace(path)
+        fsync_dir(path.parent)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _sweep_orphaned_partials(backup_root: Path) -> None:
+    for entry in backup_root.iterdir():
+        if entry.name.startswith(".partial-") and entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry, ignore_errors=True)
 
 
 def _run_rclone(
@@ -120,35 +143,37 @@ def _run_rclone(
 def _prune_remote_snapshots(
     remote_snapshots: str, *, keep_name: str, target: UploadTarget
 ) -> list[str]:
-    if target.remote_retain < 2:
-        return []
     listed = _run_rclone(
         ["lsf", "--dirs-only", remote_snapshots],
         rclone_bin=target.rclone_bin,
         dry_run=target.dry_run,
         timeout_sec=120,
     )
-    names = sorted(
-        (
-            line.strip().rstrip("/")
-            for line in listed.stdout.splitlines()
-            if REMOTE_TS_BUNDLE_RE.fullmatch(line.strip().rstrip("/"))
-            or LOCAL_BUNDLE_RE.fullmatch(line.strip().rstrip("/"))
-        ),
-        key=lambda n: (1 if REMOTE_TS_BUNDLE_RE.fullmatch(n) else 0, n),
-        reverse=True,
-    )
+    entries = [line.strip().rstrip("/") for line in listed.stdout.splitlines()]
+    stale_staging = [n for n in entries if n.startswith(REMOTE_STAGING_PREFIX)]
+    to_purge: list[str] = []
+    if target.remote_retain >= 2:
+        names = sorted(
+            (
+                name
+                for name in entries
+                if REMOTE_TS_BUNDLE_RE.fullmatch(name)
+                or LOCAL_BUNDLE_RE.fullmatch(name)
+            ),
+            key=lambda n: (1 if REMOTE_TS_BUNDLE_RE.fullmatch(n) else 0, n),
+            reverse=True,
+        )
+        to_purge = [n for n in names[target.remote_retain :] if n != keep_name]
     pruned: list[str] = []
-    for old_name in names[target.remote_retain :]:
-        if old_name == keep_name:
-            continue
+    for old_name in (stale_staging + to_purge)[:MAX_PRUNES_PER_RUN]:
         _run_rclone(
             ["purge", f"{remote_snapshots}/{old_name}"],
             rclone_bin=target.rclone_bin,
             dry_run=target.dry_run,
             timeout_sec=120,
         )
-        pruned.append(old_name)
+        if not old_name.startswith(REMOTE_STAGING_PREFIX):
+            pruned.append(old_name)
     return pruned
 
 
@@ -194,7 +219,7 @@ def _select_or_rotate_bundle(
 
 def _upload_bundle(
     dest: Path, remote_snap_name: str, target: UploadTarget, *, upload_media: bool
-) -> list[str]:
+) -> None:
     if upload_media:
         for sub, extra in (("campaigns", ["--size-only"]), ("exemplars", [])):
             src_sub = dest / sub
@@ -224,6 +249,9 @@ def _upload_bundle(
                 dry_run=target.dry_run,
                 timeout_sec=300,
             )
+    remote_staging_dir = (
+        f"{target.remote}/snapshots/{REMOTE_STAGING_PREFIX}{remote_snap_name}"
+    )
     remote_snap_dir = f"{target.remote}/snapshots/{remote_snap_name}"
     _run_rclone(
         [
@@ -234,7 +262,7 @@ def _upload_bundle(
             target.bwlimit,
             *SNAP_FILTERS,
             str(dest),
-            remote_snap_dir,
+            remote_staging_dir,
         ],
         rclone_bin=target.rclone_bin,
         dry_run=target.dry_run,
@@ -247,16 +275,17 @@ def _upload_bundle(
             "--size-only",
             *SNAP_FILTERS,
             str(dest),
-            remote_snap_dir,
+            remote_staging_dir,
         ],
         rclone_bin=target.rclone_bin,
         dry_run=target.dry_run,
         timeout_sec=120,
     )
-    if target.remote_retain <= 0:
-        return []
-    return _prune_remote_snapshots(
-        f"{target.remote}/snapshots", keep_name=remote_snap_name, target=target
+    _run_rclone(
+        ["moveto", remote_staging_dir, remote_snap_dir],
+        rclone_bin=target.rclone_bin,
+        dry_run=target.dry_run,
+        timeout_sec=120,
     )
 
 
@@ -309,7 +338,7 @@ def _perform_locked_sync(
     remote_snap_name = (
         f"labeler-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-wm{bundle_wm:012d}"
     )
-    pruned = _upload_bundle(dest, remote_snap_name, target, upload_media=upload_media)
+    _upload_bundle(dest, remote_snap_name, target, upload_media=upload_media)
     if not target.dry_run:
         _save_state_atomic(
             state_path,
@@ -323,6 +352,13 @@ def _perform_locked_sync(
                 "media_digest": media_digest,
             },
         )
+    pruned: list[str] = []
+    try:
+        pruned = _prune_remote_snapshots(
+            f"{target.remote}/snapshots", keep_name=remote_snap_name, target=target
+        )
+    except subprocess.SubprocessError as exc:
+        logger.warning("Remote snapshot pruning deferred: %s", exc)
     return {
         "synced": True,
         "dry_run": target.dry_run,
@@ -354,6 +390,7 @@ def sync_to_nextcloud(
         raise ValueError("Retain counts must be at least 2 (or 0 to disable pruning)")
     if not backup_root.is_dir() or backup_root.is_symlink():
         raise ValueError("Provide an existing dedicated local backup directory")
+    backup_root = backup_root.resolve()
     exe = rclone_bin or shutil.which("rclone")
     if not exe and not dry_run:
         raise FileNotFoundError("rclone binary not found on PATH")
@@ -369,6 +406,7 @@ def sync_to_nextcloud(
             fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return {"synced": False, "reason": "locked"}
+        _sweep_orphaned_partials(backup_root)
         return _perform_locked_sync(
             cfg,
             backup_root,
@@ -393,17 +431,30 @@ def main() -> None:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    result = sync_to_nextcloud(
-        Settings.from_env(read_only=True),
-        args.backup_root,
-        args.remote,
-        expected_campaigns=args.campaign,
-        local_retain=args.local_retain,
-        remote_retain=args.remote_retain,
-        bwlimit=args.bwlimit,
-        force=args.force,
-        dry_run=args.dry_run,
-    )
+    try:
+        result = sync_to_nextcloud(
+            Settings.from_env(read_only=True),
+            args.backup_root,
+            args.remote,
+            expected_campaigns=args.campaign,
+            local_retain=args.local_retain,
+            remote_retain=args.remote_retain,
+            bwlimit=args.bwlimit,
+            force=args.force,
+            dry_run=args.dry_run,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        print(
+            json.dumps(
+                {
+                    "synced": False,
+                    "reason": "remote_unavailable",
+                    "error": type(exc).__name__,
+                },
+                sort_keys=True,
+            )
+        )
+        sys.exit(1)
     print(json.dumps(result, sort_keys=True))
 
 

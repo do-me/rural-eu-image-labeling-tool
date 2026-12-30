@@ -21,6 +21,7 @@ from app.security import (
 
 COOKIE = "rl_participant"
 ROUNDS = 600_000
+_DUMMY_SALT = "00" * 16
 
 
 def password_record(password: str, salt: str | None = None) -> str:
@@ -59,6 +60,14 @@ class Participants:
             ).fetchone()
         if record is None:
             if not register:
+                if not self.cfg.allow_self_registration:
+                    password_record(password, _DUMMY_SALT)
+                    self.limiter.record_failure(throttle)
+                    self.ip_limiter.record_failure(client)
+                    raise HTTPException(
+                        401,
+                        "Incorrect password for this name. New labelers should choose a distinct name.",
+                    )
                 return ""
             if not self.cfg.allow_self_registration:
                 self.ip_limiter.record_failure(client)

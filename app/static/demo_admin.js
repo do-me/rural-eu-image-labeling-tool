@@ -28,6 +28,7 @@ function collectRows(store, bundle, campaignFilter, includeDrafts = false) {
   const byId = new Map(bundle.demo_images.map((im) => [im.image_id, im]));
   const rows = [];
   for (const sess of Object.values(store.sessions)) {
+    if (sess.admin_deleted) continue;
     if (campaignFilter && sess.campaign_id !== campaignFilter) continue;
     const answers = Object.values(sess.annotations || {});
     if (includeDrafts) answers.push(...Object.values(sess.drafts || {}));
@@ -70,6 +71,7 @@ function collectRows(store, bundle, campaignFilter, includeDrafts = false) {
 function buildLabelersSummary(store, totalImages, campaignFilter) {
   const byKey = new Map();
   for (const sess of Object.values(store.sessions)) {
+    if (sess.admin_deleted) continue;
     if (campaignFilter && sess.campaign_id !== campaignFilter) continue;
     let entry = byKey.get(sess.labeler_key);
     if (!entry) {
@@ -167,7 +169,7 @@ function buildAdminStats(store, bundle, campaignFilter) {
     const cRows = collectRows(store, bundle, c.id);
     const raters = new Set(
       Object.values(store.sessions)
-        .filter((s) => s.campaign_id === c.id)
+        .filter((s) => s.campaign_id === c.id && !s.admin_deleted)
         .map((s) => s.labeler_key)
     );
     return {

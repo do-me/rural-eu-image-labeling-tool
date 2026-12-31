@@ -273,6 +273,14 @@ def get_admin_stats(db: Database, campaign_id: str | None = None) -> dict[str, A
                        s.last_activity_at,
                        (SELECT COUNT(*) FROM annotation_drafts d WHERE d.session_id = s.id) AS draft_count
                 FROM sessions s {where_s}
+                {"AND" if where_s else "WHERE"} NOT EXISTS (
+                    SELECT 1 FROM annotation_events e
+                    WHERE e.session_id = s.id AND e.action = 'delete'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM session_assignments sa_del
+                    WHERE sa_del.session_id = s.id AND sa_del.allocation_kind = 'admin_deleted'
+                )
                 """,
                 params,
             ).fetchall()

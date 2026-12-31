@@ -114,7 +114,17 @@ def list_campaigns_in_conn(conn: Any, active_only: bool = True) -> list[dict[str
                (SELECT COUNT(*) FROM session_assignments sa WHERE sa.campaign_id=c.id AND sa.allocation_kind IN ('extra_overlap','shared_in_progress') AND sa.status != 'released') AS extra_assignments,
                (SELECT COUNT(*) FROM campaign_images ci WHERE ci.campaign_id = c.id) AS image_count,
                (SELECT COUNT(*) FROM annotations a WHERE a.campaign_id = c.id AND a.status = 'submitted') AS label_count,
-               (SELECT COUNT(DISTINCT s.labeler_key) FROM sessions s WHERE s.campaign_id = c.id) AS labeler_count
+               (SELECT COUNT(DISTINCT s.labeler_key) FROM sessions s
+                WHERE s.campaign_id = c.id
+                  AND NOT EXISTS (
+                      SELECT 1 FROM annotation_events e
+                      WHERE e.session_id = s.id AND e.action = 'delete'
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM session_assignments sa_del
+                      WHERE sa_del.session_id = s.id AND sa_del.allocation_kind = 'admin_deleted'
+                  )
+               ) AS labeler_count
         FROM campaigns c {where} ORDER BY c.created_at DESC, c.id ASC
         """
     ).fetchall()

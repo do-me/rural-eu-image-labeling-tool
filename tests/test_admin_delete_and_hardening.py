@@ -145,16 +145,24 @@ def test_admin_delete_labeler_labels_end_to_end_and_ledger_integrity(
             assert body["delete_events"] == 2
             assert body["affected_sessions"] == 1
 
-            # Campaign 1 is completely clean and untouched; Campaign 2 label remains intact
+            # Campaign 1 is completely clean and untouched (deleted user hidden from dashboard); Campaign 2 label remains intact
             stats1 = client.get(
                 f"/api/admin/stats?campaign_id={cid}", headers=ADMIN_HDR
             ).json()
             assert stats1["summary"]["total_labels"] == 0
             assert stats1["summary"]["untouched_images"] == 3
             assert stats1["summary"]["leased_in_progress"] == 0
-            assert stats1["labelers"][0]["labels_saved"] == 0
-            assert stats1["labelers"][0]["draft_count"] == 0
-            assert stats1["labelers"][0]["assigned_images"] == 0
+            assert stats1["summary"]["unique_labelers"] == 0
+            assert stats1["labelers"] == []
+            camp_by_id = {c["id"]: c for c in stats1["campaigns"]}
+            assert camp_by_id[cid]["labeler_count"] == 0
+            assert camp_by_id[cid2]["labeler_count"] == 1
+
+            stats_all = client.get("/api/admin/stats", headers=ADMIN_HDR).json()
+            assert stats_all["summary"]["unique_labelers"] == 1
+            assert stats_all["labelers"][0]["labeler_key"] == "tester"
+            assert stats_all["labelers"][0]["labels_saved"] == 1
+            assert stats_all["labelers"][0]["attempts"] == 1
 
             exp1 = client.get(
                 f"/api/admin/export/json?campaign_id={cid}&include_drafts=true",

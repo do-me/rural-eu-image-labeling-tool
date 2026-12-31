@@ -82,6 +82,7 @@ async function beginSession(els, hooks, params) {
     });
     els.labelerPasswordInput.value = "";
     if (els.inviteCodeInput) els.inviteCodeInput.value = "";
+    storageRemove("session", "rl_pending_invite");
     storageSet("session", "rl_active_session_id", data.session.session_id);
     storageSet("local", "rl_last_labeler_name", data.session.labeler_name);
     await hooks.loadWorkspace(data.session.session_id, mode === "continue");

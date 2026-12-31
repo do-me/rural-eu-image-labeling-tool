@@ -30,12 +30,14 @@ export function readUrlState() {
   const params = new URLSearchParams(window.location.search);
   const tutorial = params.get("tutorial") === "1";
   const idxRaw = Number.parseInt(params.get("idx") || "", 10);
+  const invite = (params.get("invite") || params.get("invite_code") || "").trim().slice(0, 128);
   return {
     tutorial,
     idx: Number.isInteger(idxRaw) && idxRaw >= 1 ? idxRaw : 1,
     img: (params.get("img") || "").trim(),
     tab: (params.get("tab") || "").trim(),
     filter: (params.get("filter") || "").trim(),
+    invite,
   };
 }
 

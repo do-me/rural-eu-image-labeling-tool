@@ -351,6 +351,13 @@ async function init() {
   if (rememberedName) els.labelerNameInput.value = rememberedName;
 
   const urlState = readUrlState();
+  if (urlState.invite) {
+    storageSet("session", "rl_pending_invite", urlState.invite);
+  }
+  const pendingInvite = urlState.invite || storageGet("session", "rl_pending_invite") || "";
+  if (pendingInvite && els.inviteCodeInput && !els.inviteCodeInput.value) {
+    els.inviteCodeInput.value = pendingInvite;
+  }
   if (urlState.tutorial) {
     await loadTutorial(urlState.idx, urlState.tab || null);
     return;

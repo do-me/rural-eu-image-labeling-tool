@@ -38,9 +38,14 @@ def test_r2_p0a_invite_code_exposed_in_api_and_frontend(
 
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     js = (STATIC_DIR / "entry_controls.js").read_text(encoding="utf-8")
+    url_js = (STATIC_DIR / "url_state.js").read_text(encoding="utf-8")
+    app_js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
     assert 'id="inviteCodeInput"' in html
     assert "invite_code_required" in js
     assert "invite_code:" in js
+    assert 'params.get("invite")' in url_js
+    assert "rl_pending_invite" in app_js
+    assert "rl_pending_invite" in js
 
 
 def test_r2_p1a_target_raters_irr_sync_downgrade_and_blind_id_collision(
